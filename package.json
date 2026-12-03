@@ -15,7 +15,11 @@
     "admin:lint": "eslint admin",
     "admin:preview": "npm exec -- vite preview admin",
     "test:e2e": "playwright test",
-    "test:e2e:ui": "playwright test --ui"
+    "test:e2e:ui": "playwright test --ui",
+    "supabase:push": "node scripts/push-supabase-migrations.mjs",
+    "supabase:functions:deploy": "node scripts/deploy-supabase-functions.mjs",
+    "deploy:netlify": "node scripts/deploy-netlify.mjs",
+    "deploy:netlify:draft": "node scripts/deploy-netlify.mjs --draft"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1098.0",

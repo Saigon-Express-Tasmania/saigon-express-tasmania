@@ -1,1 +1,72 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
 @AGENTS.md
+
+## Repository layout
+
+One repo, three deployables that share a single Supabase project:
+
+- **`src/`** — public website: Next.js 16 App Router (React 19, Tailwind 4, next-intl). Deployed to Netlify from the `prod` branch.
+- **`admin/`** — admin dashboard: Vite + React SPA (HashRouter, shadcn/ui). Uses the root `node_modules`; `admin/vite.config.ts` pins React to the root copy and aliases a few modules from `src/` (franchise-resource viewers/types). Deployed to Netlify from the `admin` branch.
+- **`supabase/`** — Postgres migrations, Deno Edge Functions (`supabase/functions/*`, shared code in `_shared/`), and HTML email templates (`supabase/emails/`).
+
+`scripts/` holds one-off Node data/migration/seed scripts (scraping, image optimization, R2 uploads); `refs/` is untracked reference data. Both, along with `admin/` and `supabase/`, are excluded from the root `tsconfig.json`, ESLint config, and Next's dev watcher.
+
+## Commands
+
+```powershell
+npm run dev              # public site on :3000
+npm run build            # Next build (Turbopack)
+npm run build:netlify    # Next build with --webpack (used for Netlify)
+npm run lint             # ESLint for the Next app (ignores admin/scripts/supabase)
+
+npm run admin:dev        # admin SPA via Vite (:5173)
+npm run admin:build      # tsc -b admin + vite build
+npm run admin:lint
+
+npm run test:e2e                          # Playwright; starts `next dev` on :3099
+npx playwright test e2e/broken-links.spec.ts -g "<title>"   # single test
+$env:PLAYWRIGHT_REUSE_SERVER = "1"; $env:PLAYWRIGHT_BASE_URL = "http://localhost:3000"; npx playwright test   # against an already-running server
+```
+
+There are no unit tests in the repo (vitest is installed but unused); the only test suite is the Playwright crawler in `e2e/`.
+
+Supabase (CLI via `npx supabase@latest`, project must be linked):
+
+```powershell
+npm run supabase:push                                       # db push pending migrations
+npm run supabase:functions:deploy                           # every function in supabase/config.toml
+npm run supabase:functions:deploy -- checkout stripe-webhook   # a subset
+```
+
+Deploy: `deploy.bat` builds both apps, then fast-forwards `main` into the `prod` and `admin` branches and pushes them (must be on a clean `main`); Netlify builds from those branches. `npm run deploy:netlify[:draft]` is a direct Netlify CLI deploy of the public site using `.env.production`. New Edge Functions must get a `[functions.<name>]` block in `supabase/config.toml` to be included in the deploy-all script.
+
+## Public site architecture (`src/`)
+
+- **Routing**: every page lives under `src/app/[locale]/` (`en` default with no prefix, `vi` prefixed — see `src/config/localize.ts`, `src/i18n/routing.ts`). Locale middleware is `src/proxy.ts` (Next 16 renamed `middleware.ts` → `proxy.ts`). Use `Link`/navigation helpers from `@/components/link` / `@/i18n/navigation`, not `next/link` directly.
+- **Page pattern**: `app/[locale]/**/page.tsx` are thin async server components that fetch data and pass it as props to a `"use client"` view in `src/views/` (e.g. `menu/page.tsx` → `views/Menu.tsx`). Put page UI in views, data loading in the page.
+- **Data layer**: `src/lib/supabase/*.ts` wraps queries. `server.ts` is a server-side client using the publishable (anon) key, so RLS applies everywhere — there is no service-role key in the Next app. Read paths are cached with `unstable_cache` keyed by tags in `CACHE_TAGS` (`src/config/settings.ts`) with `SHORT_`/`LONG_REVALIDATE_SECONDS`. Do not put boot-time/`Date.now()` values in cache keys (see `cache-instance.ts`) — it defeats Netlify's durable data cache.
+- **Cache invalidation**: the admin calls `POST /api/revalidate` (`src/app/api/revalidate/route.ts`) with `CACHE_REVALIDATE_SECRET` and tag names; tags must be in `REVALIDATE_TAG_LIST`. When adding a new cached dataset, add its tag to `CACHE_TAGS` so the admin can invalidate it.
+- **i18n / site content**: static strings in `messages/{en,vi}.json`; admin-editable overrides and site settings are loaded at runtime from Supabase (`localization.json` in the storage bucket + settings table, `src/lib/supabase/site-content.ts`) and exposed via `SiteContentContext`.
+- **Commerce**: three separate carts/flows — à la carte menu (`CartContext`), catering (`CateringCartContext`, guest + member), and wholesale B2B (`WholesaleCartContext`, tiers, daily inventory). Checkout, order creation, Stripe, courier quotes (Transdirect), and emails all run in Edge Functions; the site calls them via `src/lib/supabase/edge-functions.ts`. Stripe test/live is selected by `NEXT_PUBLIC_STRIPE_MODE`; the secret keys live only in Edge Function secrets. GST/tax and delivery-fee logic is duplicated between `src/lib`, `admin/src/lib`, and `supabase/functions/_shared` — keep them in sync.
+- **Member portal** (`/member/*`) serves franchise partners and wholesale members (resources hub, menu academy, catering shop); access is driven by privileges in `user_profiles` (`src/lib/privileges.ts`).
+
+## Admin architecture (`admin/`)
+
+Pages in `admin/src/pages/`, routes in `admin/src/App.tsx`. Talks to Supabase directly with the signed-in admin's session (RLS via `public.is_admin()`), invokes Edge Functions (`admin-partner`, `send-email`, `email-template`), and uploads media straight to Cloudflare R2 from the browser (`admin/src/lib/r2-client.ts`, `VITE_R2_*` env). After content edits it triggers the public site's `/api/revalidate`.
+
+## Edge Functions (`supabase/functions/`)
+
+All functions set `verify_jwt = false` in `supabase/config.toml` and handle auth themselves (`_shared/auth.ts`). Important bundling rule (from `.cursor/rules`): import `_shared` modules with **static** `import` statements using `.ts` extensions — dynamic `import()` of shared files is not bundled and fails at runtime with `ERR_MODULE_NOT_FOUND`. A new `_shared` module must be reachable through static imports from each consuming function's `index.ts`; redeploy every affected function after changing shared code.
+
+## Environment
+
+Copy `.env.example` → `.env.local` (Next) and `admin/.env.example` → `admin/.env` (admin). Key vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_SUPABASE_STORAGE_BUCKET`, `CACHE_REVALIDATE_SECRET` (must match admin's `VITE_CACHE_REVALIDATE_SECRET`), `USE_UNPUBLISHED_PRODUCTS`. Storage bucket and RLS setup SQL is in `README.md`.
+
+## Conventions
+
+- Path alias `@/*` → `src/*` (Next) and `admin/src/*` (admin).
+- Prettier: 2 spaces, double quotes.
+- Remote image hosts must be listed in `next.config.ts` `images.remotePatterns` (product media now comes from the R2 CDN `cdn.saigonexpress.com.au`).

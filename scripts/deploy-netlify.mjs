@@ -27,8 +27,6 @@ const netlifyStateFile = path.join(root, ".netlify", "state.json");
 
 const requiredEnvKeys = [
   "APP_URL",
-  "DEFAULT_LOCALE",
-  "SUPPORTED_LOCALES",
   "NEXT_PUBLIC_SUPABASE_URL",
   "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
   "NEXT_PUBLIC_SUPABASE_STORAGE_BUCKET",
