@@ -1,4 +1,3 @@
-import { DEFAULT_LOCALE } from "@/config/localize";
 import type { CateringPack } from "@/lib/supabase/catering-packs";
 
 export const CATERING_CATEGORIES_ANCHOR = "catering-categories";
@@ -11,23 +10,20 @@ export function parseNumericCateringItemId(raw: string): number | null {
   return id;
 }
 
-export function cateringItemDetailPath(
-  item: Pick<CateringPack, "id">,
-  locale: string,
-): string {
-  const segment = String(item.id);
-  return locale === DEFAULT_LOCALE
-    ? `/catering/${segment}`
-    : `/${locale}/catering/${segment}`;
+/**
+ * Locale-less path of a catering item page. Pass it to the locale-aware
+ * `Link` / router from `@/i18n/navigation`, which add the `/vi` prefix.
+ */
+export function cateringItemDetailPath(item: Pick<CateringPack, "id">): string {
+  return `/catering/${item.id}`;
 }
 
+/** Locale-less path of the catering list (see `cateringItemDetailPath`). */
 export function cateringListPath(
-  locale: string,
   category?: string | null,
   anchor?: string,
 ): string {
-  const base =
-    locale === DEFAULT_LOCALE ? "/catering" : `/${locale}/catering`;
+  const base = "/catering";
   const trimmed = category?.trim();
   let path = base;
   if (trimmed) {

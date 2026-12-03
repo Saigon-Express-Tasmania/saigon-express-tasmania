@@ -10,9 +10,37 @@ const nextConfig: NextConfig = {
       { source: "/en-US/:path*", destination: "/:path*", permanent: true },
       { source: "/vi-VN", destination: "/vi", permanent: true },
       { source: "/vi-VN/:path*", destination: "/vi/:path*", permanent: true },
+      // URLs of the previous site.
+      {
+        source: "/wholesale-shop",
+        destination: "/wholesale/landing-shop",
+        permanent: true,
+      },
+      { source: "/portals", destination: "/member", permanent: true },
+      { source: "/portals/:path*", destination: "/member", permanent: true },
+      { source: "/user-portal", destination: "/member", permanent: true },
+      { source: "/user-dashboard", destination: "/member", permanent: true },
+      {
+        source: "/wholesale-member-portal",
+        destination: "/member",
+        permanent: true,
+      },
+      {
+        source: "/wholesale-member-dashboard",
+        destination: "/member",
+        permanent: true,
+      },
+      {
+        source: "/order-feedback",
+        destination: "/order-tracking",
+        permanent: true,
+      },
     ];
   },
   images: {
+    formats: ["image/avif", "image/webp"],
+    // `quality` props outside this list are rejected in Next 16.
+    qualities: [75, 90],
     remotePatterns: [
       {
         protocol: "https",
@@ -41,6 +69,11 @@ const nextConfig: NextConfig = {
       {
         protocol: "https",
         hostname: "cdn.saigonexpress.com.au",
+      },
+      {
+        // Same R2 bucket under the older domain; admin uploads can still use it.
+        protocol: "https",
+        hostname: "cdn.saigonexpresstasmania.com.au",
       },
     ],
   },

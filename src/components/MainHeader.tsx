@@ -15,6 +15,7 @@ import { Menu, ClipboardList, ShoppingCart, X, ChevronDown, User } from "lucide-
 import { useTranslations } from "next-intl";
 import { usePathname } from "next/navigation";
 import { PORTAL_LINKS, NAV_LINKS, isNavDropdown } from "@/config/nav-links";
+import LocaleSwitcher from "@/components/LocaleSwitcher";
 import {
   Popover,
   PopoverContent,
@@ -297,6 +298,11 @@ export default function MainHeader({ storeLocations }: MainHeaderProps) {
           </nav>
 
           <div className="flex items-center gap-3">
+            <LocaleSwitcher
+              className="text-brand-dark"
+              linkClassName="hover:text-brand-red"
+              activeClassName="text-brand-red"
+            />
             {/* My Account */}
             <Link
               href={myAccountHref}

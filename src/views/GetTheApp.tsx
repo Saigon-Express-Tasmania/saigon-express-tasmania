@@ -129,11 +129,8 @@ export default function GetTheApp() {
         style={{ background: "oklch(13% 0.008 30)" }}
       >
         <div className="container">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
-          >
+          {/* No entrance animation: the hero h1 must not start hidden. */}
+          <motion.div initial={false}>
             <AppImage
               src={LOGO_URL}
               alt={t("hero.logoAlt")}

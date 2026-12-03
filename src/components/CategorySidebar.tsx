@@ -19,6 +19,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { softLinkClick } from "@/lib/soft-link-click";
 import { cn } from "@/lib/utils";
 import type { SiteCategory, SiteCategoryGroup } from "@/types";
 import * as TooltipPrimitive from "@radix-ui/react-tooltip";
@@ -58,6 +59,12 @@ export type CategorySidebarProps = {
   showAllOption?: boolean;
   /** Prefetch catalog for a category (e.g. on hover/focus). Pass `null` for All. */
   onCategoryPrefetch?: (categoryId: number | null) => void;
+  /**
+   * URL of a category (`null` = All). When provided, categories render as
+   * real links so crawlers can follow them; a plain click still calls
+   * `onCategorySelect`.
+   */
+  getCategoryHref?: (categoryId: number | null) => string | null;
 };
 
 type CategorySidebarAsideProps = {
@@ -92,6 +99,7 @@ type SidebarCategoryButtonProps = {
   selected: boolean;
   onSelect: () => void;
   onPrefetch?: () => void;
+  href?: string | null;
   itemButtonClass: (selected: boolean) => string;
   itemHoverClass?: string;
   renderCategoryLeading?: (category: SiteCategory) => ReactNode;
@@ -102,25 +110,45 @@ function SidebarCategoryButton({
   selected,
   onSelect,
   onPrefetch,
+  href,
   itemButtonClass,
   itemHoverClass,
   renderCategoryLeading,
 }: SidebarCategoryButtonProps) {
   const description = category.description?.trim();
+  const className = cn(itemButtonClass(selected), !selected && itemHoverClass);
+  const content = (
+    <>
+      {renderCategoryLeading?.(category)}
+      <span className={CATEGORY_SIDEBAR_LABEL_CLASS}>{category.name}</span>
+    </>
+  );
 
   return (
     <TooltipPrimitive.Root>
       <TooltipTrigger asChild>
-        <button
-          type="button"
-          onClick={onSelect}
-          onMouseEnter={onPrefetch}
-          onFocus={onPrefetch}
-          className={cn(itemButtonClass(selected), !selected && itemHoverClass)}
-        >
-          {renderCategoryLeading?.(category)}
-          <span className={CATEGORY_SIDEBAR_LABEL_CLASS}>{category.name}</span>
-        </button>
+        {href ? (
+          <a
+            href={href}
+            aria-current={selected ? "page" : undefined}
+            onClick={softLinkClick(onSelect)}
+            onMouseEnter={onPrefetch}
+            onFocus={onPrefetch}
+            className={className}
+          >
+            {content}
+          </a>
+        ) : (
+          <button
+            type="button"
+            onClick={onSelect}
+            onMouseEnter={onPrefetch}
+            onFocus={onPrefetch}
+            className={className}
+          >
+            {content}
+          </button>
+        )}
       </TooltipTrigger>
       <TooltipContent
         side="right"
@@ -168,6 +196,7 @@ export default function CategorySidebar({
   renderCategoryLeading,
   showAllOption = true,
   onCategoryPrefetch,
+  getCategoryHref,
 }: CategorySidebarProps) {
   const styles = getCategoryNavVariantStyles(variant);
 
@@ -307,6 +336,7 @@ export default function CategorySidebar({
                         ? () => onCategoryPrefetch(item.category.id)
                         : undefined
                     }
+                    href={getCategoryHref?.(item.category.id)}
                     itemButtonClass={itemButtonClass}
                     renderCategoryLeading={renderCategoryLeading}
                   />
@@ -383,6 +413,7 @@ export default function CategorySidebar({
                                   ? () => onCategoryPrefetch(category.id)
                                   : undefined
                               }
+                              href={getCategoryHref?.(category.id)}
                               itemButtonClass={itemButtonClass}
                               itemHoverClass={accent.itemHover}
                               renderCategoryLeading={renderCategoryLeading}

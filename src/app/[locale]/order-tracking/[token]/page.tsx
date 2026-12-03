@@ -25,12 +25,12 @@ export async function generateMetadata({
 
   if (!order) {
     return {
-      title: "Track Your Order | Saigon Express Tasmania",
+      title: "Track Your Order",
     };
   }
 
   return {
-    title: `Track Order ${formatTrackedOrderId(order.id)} | Saigon Express Tasmania`,
+    title: `Track Order ${formatTrackedOrderId(order.id)}`,
     description: `Track the status of order ${formatTrackedOrderId(order.id)}.`,
   };
 }

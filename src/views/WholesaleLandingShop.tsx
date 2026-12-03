@@ -81,6 +81,8 @@ export default function WholesaleLandingShop({
     handleCategorySelect,
     handlePageChange,
     prefetchCategory,
+    getCategoryHref,
+    getPageHref,
     clearSearch,
   } = useProductCatalogNavigation({
     categories: categoriesContent,
@@ -263,6 +265,7 @@ export default function WholesaleLandingShop({
                 activeCategoryId={displayCategoryId}
                 onCategorySelect={handleCategorySelect}
                 onCategoryPrefetch={prefetchCategory}
+                getCategoryHref={getCategoryHref}
                 categories={barCategories}
                 categoryGroups={categoryGroups}
                 variant="wholesale"
@@ -329,7 +332,7 @@ export default function WholesaleLandingShop({
           <ProductCatalogPendingState isPending={isPending}>
           {/* Product grid */}
           <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-2 sm:gap-4 lg:gap-5 xl:gap-6">
-            {pageProducts.map((p, i) => {
+            {pageProducts.map((p) => {
               const img = pickWholesaleImageUrl(
                 p.imageUrls,
                 [512, 1024, 1448],
@@ -363,10 +366,8 @@ export default function WholesaleLandingShop({
               return (
                 <motion.div
                   key={p.id}
-                  initial={{ opacity: 0, y: 16 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ delay: (i % 4) * 0.07 }}
+                  // Rendered visible: products must not wait for JS to appear.
+                  initial={false}
                   className="group rounded-2xl overflow-hidden border border-border bg-card hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300"
                 >
                   <div className="relative h-44 overflow-hidden bg-muted">
@@ -457,6 +458,7 @@ export default function WholesaleLandingShop({
             page={page}
             totalPages={totalPages}
             onPageChange={handlePageChange}
+            getPageHref={getPageHref}
             disabled={isPending}
           />
         </div>

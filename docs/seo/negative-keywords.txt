@@ -1,0 +1,43 @@
+# Negative keywords for Google Ads campaigns (one per line).
+# Lines starting with "#" are comments. Sections note where an exception applies.
+# Match types use Google Ads syntax: word = broad, "word" = phrase, [word] = exact.
+# Never add a broad "saigon" (blocks "saigon express") or "free" (blocks "gluten free").
+
+# --- All campaigns ---
+recipe
+recipes
+how to make
+homemade
+"free food"
+"free meals"
+[saigon]
+"saigon vietnam"
+"saigon city"
+ho chi minh
+vietnam travel
+flights
+hotel
+visa
+saigon express melbourne
+saigon express sydney
+saigon express perth
+saigon express brisbane
+saigon express adelaide
+
+# --- Unless the store or delivery area covers these towns ---
+launceston
+devonport
+burnie
+
+# --- Takeaway / restaurant campaigns only ---
+wholesale
+franchise
+jobs
+salary
+
+# --- All except the wholesale campaign ---
+ingredients
+bulk
+
+# --- All except a nutrition / health campaign ---
+calories

@@ -9,6 +9,7 @@ import {
   resolvePickupStoreMapEmbedUrl,
 } from "@/lib/google-maps-embed";
 import { categoryDisplaySortRank } from "@/lib/category-sort";
+import { storeAnchorId } from "@/lib/json-ld/homepage";
 import type { StoreLocation } from "@/types";
 
 // Parse hours JSON from DB: { mon: "11:00 AM - 8:30 PM", ... }
@@ -114,6 +115,7 @@ export default function StoreFinder({ stores }: StoreFinderProps) {
                 return (
                   <div
                     key={store.id}
+                    id={storeAnchorId(store.id)}
                     onClick={() => handleStoreClick(store.id)}
                     className={`cursor-pointer transition-all duration-200 border ${
                       isSelected

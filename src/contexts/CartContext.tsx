@@ -32,6 +32,8 @@ export type MenuItem = {
   foodContent?: FoodContent;
   customizationIds?: number[];
   customizationsDisabled?: boolean;
+  /** Last change in the admin (ISO timestamp); used for sitemap `lastmod`. */
+  updatedAt?: string | null;
 };
 
 export type CartItem = {

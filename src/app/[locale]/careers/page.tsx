@@ -1,12 +1,26 @@
-import { Suspense } from "react";
-import Careers from "@/views/Careers";
+import JsonLd from "@/components/JsonLd";
+import { buildJobPostingNode } from "@/lib/json-ld/jobs";
+import { schemaGraph } from "@/lib/json-ld/shared";
+import { staticPageMetadata } from "@/lib/seo-metadata";
 import { getJobListings } from "@/lib/supabase/job-listings";
+import Careers from "@/views/Careers";
 
-export default async function LocaleCareersPage() {
-  const jobs = await getJobListings();
+export const generateMetadata = staticPageMetadata("careers");
+
+type PageProps = {
+  params: Promise<{ locale: string }>;
+};
+
+export default async function LocaleCareersPage({ params }: PageProps) {
+  const [{ locale }, jobs] = await Promise.all([params, getJobListings()]);
+  const jobPostings = jobs
+    .map((job) => buildJobPostingNode(job, locale))
+    .filter((node) => node !== null);
+
   return (
-    <Suspense fallback={null}>
+    <>
+      <JsonLd data={jobPostings.length > 0 ? schemaGraph(...jobPostings) : null} />
       <Careers jobs={jobs} />
-    </Suspense>
+    </>
   );
 }

@@ -2,6 +2,7 @@
 
 import LazyImage from "@/components/LazyImage";
 import BlogPostNewsLogo from "@/components/BlogPostNewsLogo";
+import Breadcrumbs from "@/components/Breadcrumbs";
 import Link from "@/components/link";
 import { ShareDealButton } from "@/components/ShareDealButton";
 import type { BlogPost, BlogPostDetail } from "@/types";
@@ -59,6 +60,7 @@ function RelatedPostCard({ post }: { post: BlogPost }) {
 
 export default function NewsItem({ post }: { post: BlogPostDetail }) {
   const t = useTranslations("News");
+  const tCrumbs = useTranslations("Breadcrumbs");
   const locale = useLocale();
   const [displayViewCount, setDisplayViewCount] = useState(post.viewCount);
 
@@ -136,6 +138,15 @@ export default function NewsItem({ post }: { post: BlogPostDetail }) {
       </div>
 
       <article className="mx-auto max-w-3xl px-4 py-10 sm:py-16">
+        <Breadcrumbs
+          label={tCrumbs("label")}
+          className="mb-6"
+          items={[
+            { label: tCrumbs("home"), href: "/" },
+            { label: tCrumbs("news"), href: "/news" },
+            { label: post.title },
+          ]}
+        />
         <div className="mb-4 flex flex-wrap items-center gap-3">
           {post.newsLogoImageUrl ? (
             <BlogPostNewsLogo

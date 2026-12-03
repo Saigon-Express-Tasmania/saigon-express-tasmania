@@ -176,6 +176,19 @@ export function useProductCatalogNavigation({
   const displayCategoryId =
     pendingCategoryId !== undefined ? pendingCategoryId : activeCategoryId;
 
+  /** Crawlable URL of a category's first page (`null` = All). */
+  const getCategoryHref = useCallback(
+    (categoryId: number | null) => buildHref({ categoryId, page: 1 }),
+    [buildHref],
+  );
+
+  /** Crawlable URL of a page within the active category. */
+  const getPageHref = useCallback(
+    (targetPage: number) =>
+      buildHref({ categoryId: activeCategoryId, page: targetPage }),
+    [activeCategoryId, buildHref],
+  );
+
   return {
     search,
     setSearch,
@@ -186,6 +199,8 @@ export function useProductCatalogNavigation({
     handleCategorySelect,
     handlePageChange,
     prefetchCategory,
+    getCategoryHref,
+    getPageHref,
     clearSearch: () => {
       setSearch("");
       replaceCatalogUrl({ categoryId: activeCategoryId, page: 1, q: "" });

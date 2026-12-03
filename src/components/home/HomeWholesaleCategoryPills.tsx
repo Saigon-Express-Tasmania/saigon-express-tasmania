@@ -14,7 +14,7 @@ export default async function HomeWholesaleCategoryPills() {
         <Link
           key={`wholesale-category-${content.id}`}
           className="inline-flex items-center px-3 py-1.5 rounded-full border border-white/20 text-white/70 text-xs font-medium"
-          href={`/wholesale/landing-shop?category=${encodeURIComponent(content.name)}`}
+          href={`/wholesale/landing-shop?category=${encodeURIComponent(content.alias)}`}
         >
           {content.name}
         </Link>

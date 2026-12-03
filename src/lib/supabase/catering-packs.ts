@@ -67,6 +67,8 @@ export type CateringPack = {
   isAvailable: boolean;
   customizationIds: number[];
   customizationsDisabled: boolean;
+  /** Last change in the admin (ISO timestamp); used for sitemap `lastmod`. */
+  updatedAt: string | null;
 };
 
 function mapTierPrices(input: CateringProductRow["prices"]): CateringTierPrice[] {
@@ -130,6 +132,7 @@ export function mapCateringPackRow(
       ? row.customization_ids.map((id) => Number(id))
       : [],
     customizationsDisabled: Boolean(row.customizations_disabled),
+    updatedAt: row.updated_at ?? null,
   };
 }
 

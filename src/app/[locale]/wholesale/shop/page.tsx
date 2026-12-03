@@ -11,6 +11,9 @@ import {
   type ShopCatalogSearchParams,
 } from "@/lib/shop-catalog-page";
 import { getCategoryCatalogByKind } from "@/lib/supabase/categories";
+import { NOINDEX_METADATA } from "@/lib/seo-metadata";
+
+export const metadata = NOINDEX_METADATA;
 
 type PageProps = {
   params: Promise<{ locale: string }>;

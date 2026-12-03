@@ -1,15 +1,32 @@
 import { LOGO_URL } from "@/lib/site-images";
-import { SITE_ORIGIN } from "@/lib/site-origin";
+import { CANONICAL_SITE_ORIGIN as SITE_ORIGIN } from "@/lib/site-origin";
 import {
   SEO_BRAND,
   SEO_CONTACT_EMAIL,
   SEO_CONTACT_PHONE,
   SEO_SITE_NAME,
+  absoluteUrl,
 } from "@/lib/seo-metadata";
 import type { StoreLocation } from "@/types";
+import { ORG_ID, WEBSITE_ID, schemaLanguage } from "./shared";
 
-const ORG_ID = `${SITE_ORIGIN}/#organization`;
-const WEBSITE_ID = `${SITE_ORIGIN}/#website`;
+/** Anchor of a store card on `/stores` (see `views/StoreFinder.tsx`). */
+export function storeAnchorId(storeId: number | string): string {
+  return `store-${storeId}`;
+}
+
+export type HomeJsonLdOptions = {
+  locale?: string;
+  /** Admin-editable site settings (`settings` table). */
+  settings?: Record<string, string>;
+};
+
+function setting(
+  settings: Record<string, string> | undefined,
+  key: string,
+): string | null {
+  return settings?.[key]?.trim() || null;
+}
 
 const ORGANIZATION_ADDRESS = {
   "@type": "PostalAddress" as const,
@@ -167,7 +184,12 @@ function displayLocationName(name: string): string {
   return name;
 }
 
-function buildOrganizationNode() {
+function buildOrganizationNode(settings?: Record<string, string>) {
+  const socialProfiles = [
+    setting(settings, "facebook_page_link"),
+    setting(settings, "instagram_page_link"),
+  ].filter((url): url is string => url != null);
+
   return {
     "@type": "Organization",
     "@id": ORG_ID,
@@ -177,10 +199,10 @@ function buildOrganizationNode() {
     image: HOME_HERO_IMAGE,
     description:
       "Tasmania's premier authentic Vietnamese food franchise, offering dine-in, online ordering, catering, and wholesale products.",
-    telephone: SEO_CONTACT_PHONE,
-    email: SEO_CONTACT_EMAIL,
+    telephone: setting(settings, "contact_us_phone_number") ?? SEO_CONTACT_PHONE,
+    email: setting(settings, "contact_us_email") ?? SEO_CONTACT_EMAIL,
     address: ORGANIZATION_ADDRESS,
-    sameAs: [...SOCIAL_PROFILES],
+    sameAs: socialProfiles.length > 0 ? socialProfiles : [...SOCIAL_PROFILES],
     offers: [
       {
         "@type": "Offer",
@@ -207,13 +229,13 @@ function buildOrganizationNode() {
   };
 }
 
-function buildWebsiteNode() {
+function buildWebsiteNode(locale: string) {
   return {
     "@type": "WebSite",
     "@id": WEBSITE_ID,
     url: `${SITE_ORIGIN}/`,
     name: SEO_BRAND,
-    inLanguage: "en-AU",
+    inLanguage: schemaLanguage(locale),
     publisher: {
       "@id": ORG_ID,
     },
@@ -221,8 +243,8 @@ function buildWebsiteNode() {
       "@type": "OrderAction",
       target: {
         "@type": "EntryPoint",
-        urlTemplate: `${SITE_ORIGIN}/menu`,
-        inLanguage: "en",
+        urlTemplate: absoluteUrl("/menu", locale),
+        inLanguage: locale,
         actionPlatform: [
           "http://schema.org/DesktopWebPlatform",
           "http://schema.org/IOSPlatform",
@@ -237,7 +259,7 @@ function buildWebsiteNode() {
   };
 }
 
-function buildRestaurantNode(location: StoreLocation) {
+export function buildRestaurantNode(location: StoreLocation, locale = "en") {
   const openingHoursSpecification = parseOpeningHours(location.hours);
   const postalAddress = buildPostalAddress(location.address, location.suburb);
 
@@ -246,12 +268,12 @@ function buildRestaurantNode(location: StoreLocation) {
     "@id": `${SITE_ORIGIN}/#location-${location.id}`,
     name: displayLocationName(location.name),
     image: HOME_HERO_IMAGE,
-    url: `${SITE_ORIGIN}/stores`,
+    url: `${absoluteUrl("/stores", locale)}#${storeAnchorId(location.id)}`,
     parentOrganization: {
       "@id": ORG_ID,
     },
     servesCuisine: ["Vietnamese", "Asian", "Plant-based"],
-    menu: `${SITE_ORIGIN}/menu`,
+    menu: absoluteUrl("/menu", locale),
     ...(location.phone ? { telephone: location.phone } : {}),
     ...(location.email ? { email: location.email } : {}),
     address: postalAddress,
@@ -270,21 +292,33 @@ function buildRestaurantNode(location: StoreLocation) {
   };
 }
 
-export function buildHomeJsonLd(storeLocations: StoreLocation[]) {
+export function buildHomeJsonLd(
+  storeLocations: StoreLocation[],
+  { locale = "en", settings }: HomeJsonLdOptions = {},
+) {
   const restaurants = storeLocations
     .filter((location) => location.isActive)
-    .map(buildRestaurantNode);
+    .map((location) => buildRestaurantNode(location, locale));
 
   return {
     "@context": "https://schema.org",
     "@graph": [
-      buildOrganizationNode(),
-      buildWebsiteNode(),
+      buildOrganizationNode(settings),
+      buildWebsiteNode(locale),
       ...restaurants,
     ],
   };
 }
 
-export function serializeHomeJsonLd(storeLocations: StoreLocation[]): string {
-  return JSON.stringify(buildHomeJsonLd(storeLocations));
+/** Restaurant nodes for the store finder page. */
+export function buildStoresJsonLd(
+  storeLocations: StoreLocation[],
+  locale: string,
+) {
+  return {
+    "@context": "https://schema.org",
+    "@graph": storeLocations
+      .filter((location) => location.isActive)
+      .map((location) => buildRestaurantNode(location, locale)),
+  };
 }

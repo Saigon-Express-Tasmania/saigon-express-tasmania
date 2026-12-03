@@ -172,10 +172,25 @@ export default function ReviewsSection({ reviews }: ReviewsSectionProps) {
 
     const SPEED = 0.4; // px per frame
 
+    // Respect the OS "reduce motion" setting: leave the track static.
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
     // ✅ FIX: Calculate width ONCE outside of the loop
     let halfWidth = track.scrollWidth / 2;
 
+    // Only animate while the carousel is on screen, so the loop does not
+    // run every frame for the whole time the page is open.
+    let isVisible = false;
+    const visibilityObserver = new IntersectionObserver(([entry]) => {
+      const nowVisible = entry.isIntersecting;
+      if (nowVisible && !isVisible) {
+        animRef.current = requestAnimationFrame(animate);
+      }
+      isVisible = nowVisible;
+    });
+
     const animate = () => {
+      if (!isVisible) return;
       if (!isPaused) {
         posRef.current += SPEED;
 
@@ -188,7 +203,7 @@ export default function ReviewsSection({ reviews }: ReviewsSectionProps) {
       animRef.current = requestAnimationFrame(animate);
     };
 
-    animRef.current = requestAnimationFrame(animate);
+    visibilityObserver.observe(track);
 
     // ✅ FIX: Update the cached width only if the browser window resizes
     const handleResize = () => {
@@ -197,6 +212,7 @@ export default function ReviewsSection({ reviews }: ReviewsSectionProps) {
     window.addEventListener("resize", handleResize);
 
     return () => {
+      visibilityObserver.disconnect();
       cancelAnimationFrame(animRef.current);
       window.removeEventListener("resize", handleResize);
     };

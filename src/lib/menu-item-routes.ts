@@ -1,4 +1,3 @@
-import { DEFAULT_LOCALE } from "@/config/localize";
 import type { MenuItem } from "@/contexts/CartContext";
 
 export const MENU_CATEGORIES_ANCHOR = "categories";
@@ -19,22 +18,20 @@ export function menuItemDetailSegment(
   return String(item.id);
 }
 
-export function menuItemDetailPath(
-  item: Pick<MenuItem, "slug" | "id">,
-  locale: string,
-): string {
-  const segment = menuItemDetailSegment(item);
-  return locale === DEFAULT_LOCALE
-    ? `/menu/${segment}`
-    : `/${locale}/menu/${segment}`;
+/**
+ * Locale-less path of a menu item page. Pass it to the locale-aware `Link` /
+ * router from `@/i18n/navigation`, which add the `/vi` prefix themselves.
+ */
+export function menuItemDetailPath(item: Pick<MenuItem, "slug" | "id">): string {
+  return `/menu/${menuItemDetailSegment(item)}`;
 }
 
+/** Locale-less path of the menu list (see `menuItemDetailPath`). */
 export function menuListPath(
-  locale: string,
   category?: string | null,
   anchor?: string,
 ): string {
-  const base = locale === DEFAULT_LOCALE ? "/menu" : `/${locale}/menu`;
+  const base = "/menu";
   const trimmed = category?.trim();
   let path = base;
   if (trimmed) {

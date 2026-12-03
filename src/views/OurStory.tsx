@@ -361,11 +361,13 @@ export default function OurStory() {
     <div className="min-h-screen bg-white">
       {/* ── Hero ── */}
       <section className="relative h-[62vh] min-h-[440px] flex items-end overflow-hidden">
-        <div
-          className="absolute inset-0 bg-cover bg-center"
-          style={{
-            backgroundImage: `url('/manus-storage/saigo_express__hero_Native_5d9afb69.jpg')`,
-          }}
+        <AppImage
+          src="/manus-storage/saigo_express__hero_Native_5d9afb69.jpg"
+          alt=""
+          fill
+          priority
+          sizes="100vw"
+          className="object-cover object-center"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/60 to-transparent" />
 

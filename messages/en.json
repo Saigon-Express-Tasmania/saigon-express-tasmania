@@ -1,4 +1,119 @@
 {
+  "Metadata": {
+    "pages": {
+      "home": {
+        "title": "Saigon Express Tasmania | Authentic Vietnamese Food",
+        "description": "Taste Tasmania's premier authentic Vietnamese food at Saigon Express. Discover fresh Pho, wholesome plant-based dishes, and vibrant flavours. Order online!"
+      },
+      "menu": {
+        "title": "Order Vietnamese Food Online",
+        "description": "Craving bold Vietnamese flavours? Order Saigon Express online for quick pickup or delivery across Tasmania. Enjoy authentic, value-driven meals in every bite."
+      },
+      "catering": {
+        "title": "Vietnamese Event Catering Tasmania",
+        "description": "Elevate your next Tasmanian event with Saigon Express catering. We offer authentic Vietnamese party packs, fresh rolls, and custom menus for any occasion."
+      },
+      "wholesale": {
+        "title": "Wholesale Vietnamese Food Products",
+        "description": "Vietnamese wholesale food products for Tasmanian cafés, restaurants and retailers. Become a Saigon Express wholesale member for trade pricing and easy online ordering."
+      },
+      "wholesaleShop": {
+        "title": "Wholesale Shop",
+        "description": "Browse the Saigon Express wholesale range of Vietnamese food products and order online for your Tasmanian business."
+      },
+      "franchise": {
+        "title": "Restaurant Franchise Opportunities",
+        "description": "Join the Saigon Express family! Explore our Tasmanian restaurant franchise opportunities and bring authentic Vietnamese street food to your community."
+      },
+      "careers": {
+        "title": "Careers at Saigon Express",
+        "description": "Join the Saigon Express team. See current hospitality job openings at our Vietnamese restaurants across Tasmania and apply online."
+      },
+      "contact": {
+        "title": "Contact Us",
+        "description": "Get in touch with Saigon Express Tasmania about orders, catering, wholesale, franchising or general enquiries. We'd love to hear from you."
+      },
+      "faq": {
+        "title": "Frequently Asked Questions",
+        "description": "Answers to common questions about Saigon Express Tasmania — ordering, delivery, catering, dietary options, store locations and more."
+      },
+      "getTheApp": {
+        "title": "Get the Saigon Express App",
+        "description": "Download the Saigon Express app to order your favourite Vietnamese food faster from our Tasmanian stores."
+      },
+      "news": {
+        "title": "News & Updates",
+        "description": "The latest news, stories and updates from Saigon Express Tasmania — new dishes, store news, community events and more."
+      },
+      "nutrition": {
+        "title": "Nutrition, Dietary & Allergen Information",
+        "description": "Fresh, healthy, authentic Vietnamese food in Hobart. Find our vegetarian, vegan, halal-suitable and allergen-friendly options, plus full nutritional guides."
+      },
+      "ourStory": {
+        "title": "Our Story",
+        "description": "Discover the story behind Saigon Express — bringing authentic Vietnamese street food, made fresh daily, to communities across Tasmania."
+      },
+      "privacyPolicy": {
+        "title": "Privacy Policy",
+        "description": "How Saigon Express Tasmania collects, uses and protects your personal information when you order, enquire or browse our website."
+      },
+      "promotions": {
+        "title": "Promotions & Deals",
+        "description": "Current promotions, specials and deals at Saigon Express Tasmania. Save on your favourite Vietnamese dishes in store and online."
+      },
+      "stores": {
+        "title": "Store Locations & Opening Hours",
+        "description": "Find your nearest Saigon Express in Tasmania — North Hobart, Hobart CBD, Sandy Bay, Kingston, Glebe Hill and Sorell. Addresses, opening hours and directions."
+      },
+      "termsOfService": {
+        "title": "Terms of Service",
+        "description": "The terms and conditions for using the Saigon Express Tasmania website and ordering our food, catering and wholesale products."
+      }
+    },
+    "menuItem": {
+      "fallbackDescription": "Order {name} from Saigon Express Tasmania — authentic Vietnamese food made fresh daily.",
+      "notFoundTitle": "Menu Item Not Found"
+    },
+    "cateringItem": {
+      "title": "{name} — Catering",
+      "fallbackDescription": "Order {name} for your next event from Saigon Express Catering — authentic Vietnamese catering across Tasmania.",
+      "notFoundTitle": "Catering Item Not Found"
+    },
+    "newsItem": {
+      "fallbackDescription": "Read {title} on Saigon Express Tasmania news and updates.",
+      "notFoundTitle": "Article Not Found"
+    },
+    "category": {
+      "title": "{category} — {page}",
+      "pageSuffix": "Page {page}"
+    },
+    "orderTracking": {
+      "title": "Track Your Order",
+      "description": "Enter your unique tracking token to view detailed order status."
+    },
+    "notFound": {
+      "title": "Page Not Found"
+    }
+  },
+  "Breadcrumbs": {
+    "label": "Breadcrumb",
+    "home": "Home",
+    "menu": "Menu",
+    "catering": "Catering",
+    "news": "News"
+  },
+  "LocaleSwitcher": {
+    "label": "Language",
+    "en": "English",
+    "vi": "Tiếng Việt",
+    "switchTo": "Switch language to {language}"
+  },
+  "ErrorPage": {
+    "heading": "Something went wrong",
+    "body": "Sorry, we couldn't load this page. Please try again.",
+    "retry": "Try again",
+    "goHome": "Go Home"
+  },
   "NavLinks": {
     "home": "Home",
     "our_food": "Menu",

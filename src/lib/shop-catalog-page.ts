@@ -128,6 +128,31 @@ export function resolveShopCatalogQueryOrRedirect(opts: {
   };
 }
 
+/**
+ * Redirect a page number past the end of the list (e.g. a stale `?page=9`)
+ * to the last valid page, so it never renders as an empty or broken page.
+ */
+export function redirectIfCatalogPageOutOfRange(opts: {
+  resolved: ResolvedShopCatalogQuery;
+  totalPages: number;
+  /** Locale-unprefixed path, e.g. `/menu`. */
+  pathname: string;
+  locale: string;
+}): void {
+  const { resolved, totalPages, pathname, locale } = opts;
+  if (resolved.empty) return;
+
+  const requestedPage = resolved.pageParams.page;
+  if (requestedPage <= Math.max(1, totalPages)) return;
+
+  const query = buildProductCatalogQuery({
+    categoryAlias: resolved.category?.alias,
+    page: totalPages > 1 ? totalPages : undefined,
+    q: resolved.search || undefined,
+  });
+  redirect({ href: query ? `${pathname}?${query}` : pathname, locale });
+}
+
 export type ShopCatalogPageProps = {
   categoriesContent: SiteCategory[];
   categoryGroups: SiteCategoryGroup[];

@@ -88,6 +88,8 @@ export default function CateringMenuCatalog({
     handleCategorySelect,
     handlePageChange,
     prefetchCategory,
+    getCategoryHref,
+    getPageHref,
     clearSearch,
   } = useProductCatalogNavigation({
     categories: categoriesContent,
@@ -190,6 +192,7 @@ export default function CateringMenuCatalog({
               activeCategoryId={displayCategoryId}
               onCategorySelect={handleCategorySelect}
               onCategoryPrefetch={prefetchCategory}
+              getCategoryHref={getCategoryHref}
               categories={barCategories}
               categoryGroups={categoryGroups}
               variant="brand"
@@ -299,7 +302,7 @@ export default function CateringMenuCatalog({
 
                 const itemHref =
                   locale != null
-                    ? cateringItemDetailPath(item, locale)
+                    ? cateringItemDetailPath(item)
                     : null;
 
                 return (
@@ -450,6 +453,7 @@ export default function CateringMenuCatalog({
             page={page}
             totalPages={totalPages}
             onPageChange={handlePageChange}
+            getPageHref={getPageHref}
             disabled={isPending}
           />
 

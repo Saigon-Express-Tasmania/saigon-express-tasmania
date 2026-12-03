@@ -9,14 +9,15 @@ import {
   buildProductCatalogPageResult,
 } from "@/lib/product-catalog-page";
 import {
+  redirectIfCatalogPageOutOfRange,
   resolveShopCatalogQueryOrRedirect,
   type ShopCatalogSearchParams,
 } from "@/lib/shop-catalog-page";
 import { resolveCateringCategoryFromUrlParam } from "@/lib/catering-category-url";
-import { pageMetadata } from "@/lib/seo-metadata";
+import { catalogPageMetadata } from "@/lib/seo-catalog-metadata";
 import Catering from "@/views/Catering";
 
-export const metadata = pageMetadata("catering");
+export const generateMetadata = catalogPageMetadata("catering", "catering");
 
 type PageProps = {
   params: Promise<{ locale: string }>;
@@ -52,6 +53,13 @@ export default async function LocalizedCateringPage({
       : getCateringPacksPage(resolved.pageParams, categoriesContent),
     getProductCustomizationsCatalog(),
   ]);
+
+  redirectIfCatalogPageOutOfRange({
+    resolved,
+    totalPages: productPage.totalPages,
+    pathname: "/catering",
+    locale,
+  });
 
   return (
     <ProductCustomizationsProvider

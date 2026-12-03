@@ -8,10 +8,14 @@ import {
   buildProductCatalogPageResult,
 } from "@/lib/product-catalog-page";
 import {
+  redirectIfCatalogPageOutOfRange,
   resolveShopCatalogQueryOrRedirect,
   type ShopCatalogSearchParams,
 } from "@/lib/shop-catalog-page";
+import { catalogPageMetadata } from "@/lib/seo-catalog-metadata";
 import WholesaleLandingShop from "@/views/WholesaleLandingShop";
+
+export const generateMetadata = catalogPageMetadata("wholesaleShop", "wholesale");
 
 type PageProps = {
   params: Promise<{ locale: string }>;
@@ -46,6 +50,13 @@ export default async function LocaleWholesaleLandingShopPage({
       : getWholesaleProductsPage(resolved.pageParams, categoriesContent),
     getWholesaleTiers(),
   ]);
+
+  redirectIfCatalogPageOutOfRange({
+    resolved,
+    totalPages: productPage.totalPages,
+    pathname: "/wholesale/landing-shop",
+    locale,
+  });
 
   return (
     <Suspense fallback={null}>

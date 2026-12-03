@@ -1,19 +1,41 @@
-import { hasLocale } from "next-intl";
-import { setRequestLocale } from "next-intl/server";
+import "../globals.css";
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import { hasLocale, NextIntlClientProvider } from "next-intl";
+import { getMessages, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
+import { dmSans, notoSans, notoSerif } from "@/app/fonts";
+import GoogleAnalytics from "@/components/GoogleAnalytics";
+import NavigationProgress from "@/components/NavigationProgress";
+import SiteChromeProvidersLoader from "@/components/SiteChromeProvidersLoader";
+import { DEFAULT_TIME_ZONE } from "@/config/localize";
 import { routing } from "@/i18n/routing";
+import { siteMetadata } from "@/lib/seo-metadata";
+
+type LocaleLayoutProps = {
+  children: React.ReactNode;
+  params: Promise<{ locale: string }>;
+};
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
 }
 
+export async function generateMetadata({
+  params,
+}: Pick<LocaleLayoutProps, "params">): Promise<Metadata> {
+  const { locale } = await params;
+  return siteMetadata(hasLocale(routing.locales, locale) ? locale : routing.defaultLocale);
+}
+
+/**
+ * Root layout. It lives under `[locale]` so the server-rendered `<html lang>`
+ * matches the page language and only that locale's messages reach the client.
+ */
 export default async function LocaleLayout({
   children,
   params,
-}: {
-  children: React.ReactNode;
-  params: Promise<{ locale: string }>;
-}) {
+}: LocaleLayoutProps) {
   const { locale } = await params;
 
   if (!hasLocale(routing.locales, locale)) {
@@ -21,6 +43,29 @@ export default async function LocaleLayout({
   }
 
   setRequestLocale(locale);
+  const messages = await getMessages();
 
-  return children;
+  return (
+    <html
+      lang={locale}
+      className={`${dmSans.variable} ${notoSerif.variable} ${notoSans.variable} h-full antialiased`}
+      suppressHydrationWarning
+    >
+      <body className="min-h-full bg-background text-foreground">
+        <GoogleAnalytics />
+        <Suspense fallback={null}>
+          <NavigationProgress />
+        </Suspense>
+        <NextIntlClientProvider
+          locale={locale}
+          messages={messages}
+          timeZone={DEFAULT_TIME_ZONE}
+        >
+          {/* Awaited inline (both reads are cached). A Suspense fallback that
+              also rendered `children` put the whole page in the HTML twice. */}
+          <SiteChromeProvidersLoader>{children}</SiteChromeProvidersLoader>
+        </NextIntlClientProvider>
+      </body>
+    </html>
+  );
 }

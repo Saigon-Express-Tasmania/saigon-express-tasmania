@@ -1,7 +1,8 @@
 import { Suspense } from "react";
+import JsonLd from "@/components/JsonLd";
 import { ProductCustomizationsProvider } from "@/contexts/ProductCustomizationsContext";
 import { getCategoryCatalogByKind } from "@/lib/supabase/categories";
-import { getMenuItemsPage } from "@/lib/supabase/menu";
+import { getMenuItems, getMenuItemsPage } from "@/lib/supabase/menu";
 import { getPopulatedCategoryIdsByProductType } from "@/lib/supabase/product-categories";
 import { getProductCustomizationsCatalog } from "@/lib/supabase/product-customizations";
 import { getActiveStoreLocations } from "@/lib/supabase/store-locations";
@@ -10,13 +11,16 @@ import {
   buildProductCatalogPageResult,
 } from "@/lib/product-catalog-page";
 import {
+  redirectIfCatalogPageOutOfRange,
   resolveShopCatalogQueryOrRedirect,
   type ShopCatalogSearchParams,
 } from "@/lib/shop-catalog-page";
-import { pageMetadata } from "@/lib/seo-metadata";
+import { catalogPageMetadata } from "@/lib/seo-catalog-metadata";
+import { buildMenuNode } from "@/lib/json-ld/menu";
+import { SCHEMA_CONTEXT } from "@/lib/json-ld/shared";
 import Menu from "@/views/Menu";
 
-export const metadata = pageMetadata("menu");
+export const generateMetadata = catalogPageMetadata("menu", "menu");
 
 type PageProps = {
   params: Promise<{ locale: string }>;
@@ -54,11 +58,33 @@ export default async function LocaleMenuPage({
       getProductCustomizationsCatalog(),
     ]);
 
+  redirectIfCatalogPageOutOfRange({
+    resolved,
+    totalPages: productPage.totalPages,
+    pathname: "/menu",
+    locale,
+  });
+
+  // The complete menu as structured data, on the canonical `/menu` URL only
+  // (not on category, paginated or search variants).
+  const isCanonicalMenu =
+    !resolved.empty &&
+    resolved.category == null &&
+    productPage.page === 1 &&
+    !resolved.search;
+  const menuJsonLd = isCanonicalMenu
+    ? {
+        "@context": SCHEMA_CONTEXT,
+        ...buildMenuNode(await getMenuItems(), resolved.barCategories, locale),
+      }
+    : null;
+
   return (
     <ProductCustomizationsProvider
       catalog={customizationsCatalog}
       categories={categoriesContent}
     >
+      <JsonLd data={menuJsonLd} />
       <Suspense fallback={null}>
         <Menu
           menuItems={productPage.items}

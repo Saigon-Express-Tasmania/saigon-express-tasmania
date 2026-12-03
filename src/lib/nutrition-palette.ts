@@ -114,7 +114,7 @@ export const nutritionDietGuideCards = [
     title: "Vegetarian",
     description:
       "Tofu rolls, veggie pho, fresh salads & more — no meat, big flavour.",
-    image: "/nutritions/tofu-bao.png",
+    image: "/nutritions/tofu-bao.webp",
     overlayGradient:
       "linear-gradient(to top, rgba(180, 132, 84, 1) 15%, rgba(180, 132, 84, 0.8) 50%, transparent)",      
   },
@@ -132,7 +132,7 @@ export const nutritionDietGuideCards = [
     title: "Halal Suitable",
     description:
       "Available at our Sandy Bay store only — chicken, beef, duck & tofu, no pork or pâté.",
-    image: "/nutritions/halal-chicken-prawn-salad.png",
+    image: "/nutritions/halal-chicken-prawn-salad.webp",
     overlayGradient:
       "linear-gradient(to top, rgba(82, 145, 100, 1) 15%, rgba(82, 145, 100, 0.8) 50%, transparent)",      
   },

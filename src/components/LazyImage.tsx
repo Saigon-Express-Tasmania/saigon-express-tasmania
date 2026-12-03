@@ -2,7 +2,7 @@
 
 import AppImage from "@/components/AppImage";
 import { cn } from "@/lib/utils";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 interface LazyImageProps {
   src: string;
@@ -11,6 +11,7 @@ interface LazyImageProps {
   skeletonClassName?: string;
   /** Aspect ratio wrapper class, e.g. "aspect-[4/3]" */
   wrapperClassName?: string;
+  /** Above-the-fold image: loaded with high priority instead of lazily. */
   eager?: boolean;
   sizes?: string;
   /** Unmount the image again after it leaves the viewport to reduce memory usage. */
@@ -18,8 +19,11 @@ interface LazyImageProps {
 }
 
 /**
- * LazyImage — intersection-observer lazy loader with fade-in.
- * Remounts the image when the route changes (Next.js back/forward via usePathname).
+ * Image with a skeleton placeholder.
+ *
+ * The `<img>` is part of the server-rendered HTML and uses the browser's
+ * native lazy loading, so it is visible to crawlers and starts loading before
+ * hydration. It is never hidden while waiting for JavaScript.
  */
 export default function LazyImage({
   src,
@@ -31,82 +35,33 @@ export default function LazyImage({
   sizes,
   unmountWhenHidden = false,
 }: LazyImageProps) {
-  const [navKey, setNavKey] = useState(0);
   const [loaded, setLoaded] = useState(false);
-  const [inView, setInView] = useState(eager);
   const [error, setError] = useState(false);
+  const [offscreen, setOffscreen] = useState(false);
+  const [currentSrc, setCurrentSrc] = useState(src);
   const ref = useRef<HTMLDivElement>(null);
-  const wasInViewRef = useRef(eager);
-  const skipPathnameBumpRef = useRef(true);
 
-  const resetForReveal = useCallback(
-    (keepVisible: boolean) => {
-      setLoaded(false);
-      setError(false);
-      const visible = eager || keepVisible;
-      wasInViewRef.current = visible;
-      setInView(visible);
-    },
-    [eager],
-  );
+  // Reset load state when the source changes (state derived from props).
+  if (currentSrc !== src) {
+    setCurrentSrc(src);
+    setLoaded(false);
+    setError(false);
+  }
 
-  const markInViewIfVisible = useCallback(() => {
+  useEffect(() => {
+    if (!unmountWhenHidden || eager) return;
     const el = ref.current;
     if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const visible =
-      rect.top < window.innerHeight + 200 && rect.bottom > -200;
-    if (visible) {
-      wasInViewRef.current = true;
-      setInView(true);
-    }
-  }, []);
 
-  useEffect(() => {
-    resetForReveal(false);
-    setNavKey(0);
-    skipPathnameBumpRef.current = true;
-  }, [src, resetForReveal]);
-
-  // Bump key on pathname change so App Router back/forward remounts the image.
-  useEffect(() => {
-    if (skipPathnameBumpRef.current) {
-      skipPathnameBumpRef.current = false;
-      return;
-    }
-    setNavKey((k) => k + 1);
-    resetForReveal(wasInViewRef.current);
-    requestAnimationFrame(markInViewIfVisible);
-  }, [resetForReveal, markInViewIfVisible]);
-
-  useEffect(() => {
-    if (unmountWhenHidden) return;
-    if (inView) wasInViewRef.current = true;
-  }, [inView, unmountWhenHidden]);
-
-  useEffect(() => {
-    if (eager) return;
-    const el = ref.current;
-    if (!el) return;
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (unmountWhenHidden) {
-          setInView(entry.isIntersecting);
-          return;
-        }
-        if (entry.isIntersecting) {
-          wasInViewRef.current = true;
-          setInView(true);
-          observer.disconnect();
-        }
-      },
+      ([entry]) => setOffscreen(!entry.isIntersecting),
       { rootMargin: "200px" },
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [eager, src, navKey, unmountWhenHidden]);
+  }, [eager, unmountWhenHidden]);
 
-  const showImage = (unmountWhenHidden ? inView : wasInViewRef.current || inView) && !error;
+  const showImage = !error && !(unmountWhenHidden && offscreen);
 
   return (
     <div
@@ -131,14 +86,11 @@ export default function LazyImage({
           alt={alt}
           fill
           priority={eager}
+          loading={eager ? undefined : "lazy"}
           sizes={sizes}
           onLoad={() => setLoaded(true)}
           onError={() => setError(true)}
-          className={cn(
-            "relative z-[1] object-cover transition-opacity duration-500",
-            loaded ? "opacity-100" : "opacity-0",
-            className,
-          )}
+          className={cn("relative z-[1] object-cover", className)}
         />
       )}
 

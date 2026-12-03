@@ -1,5 +1,6 @@
 import AppImage from "@/components/AppImage";
 import Link from "@/components/link";
+import LocaleSwitcher from "@/components/LocaleSwitcher";
 import { PORTAL_LINKS } from "@/config/nav-links";
 
 import { FacebookIcon, InstagramIcon } from "@/components/icons/brand-icons";
@@ -100,7 +101,7 @@ export default function MainFooter() {
 
           <div>
             <h3 className="text-white font-semibold text-sm mb-4 uppercase tracking-wider">
-              Nutrition, Dietry and Allergen
+              Nutrition, Dietary and Allergen
             </h3>
             <ul className="space-y-2.5 text-sm">
               {nutritionLinks.map((l) => (
@@ -184,7 +185,12 @@ export default function MainFooter() {
         {/* Bottom bar */}
         <div className="border-t border-white/10 pt-6 flex flex-col md:flex-row items-center justify-between gap-3 text-xs text-white/60">
           <p>{t("footer.copyright", { year: new Date().getFullYear() })}</p>
-          <div className="flex gap-4">
+          <div className="flex flex-wrap items-center justify-center gap-4">
+            <LocaleSwitcher
+              className="text-xs"
+              linkClassName="hover:text-white"
+              activeClassName="text-white"
+            />
             <Link href="/stores" className="hover:text-white transition-colors">
               {t("footer.findStore")}
             </Link>

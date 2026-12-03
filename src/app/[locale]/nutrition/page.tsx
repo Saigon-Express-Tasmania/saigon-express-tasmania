@@ -1,11 +1,7 @@
-import type { Metadata } from "next";
+import { staticPageMetadata } from "@/lib/seo-metadata";
 import NutritionInformationPage from "@/views/NutritionInformationPage";
 
-export const metadata: Metadata = {
-  title: "Nutrition, Dietary & Allergen Information",
-  description:
-    "Fresh, healthy, authentic Vietnamese food in Hobart. Find our vegetarian, vegan, halal-suitable and allergen-friendly options, plus full nutritional guides.",
-};
+export const generateMetadata = staticPageMetadata("nutrition");
 
 export default async function LocaleNutritionPage({
   params,

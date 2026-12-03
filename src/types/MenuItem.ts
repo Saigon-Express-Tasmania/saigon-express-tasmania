@@ -152,6 +152,7 @@ export type MenuItemRow = {
   food_content: unknown;
   customization_ids?: number[] | null;
   customizations_disabled?: boolean | null;
+  updated_at?: string | null;
 };
 
 export function normalizeMenuImageUrls(value: unknown): MenuImageUrls {
@@ -215,5 +216,6 @@ export function mapMenuItemRow(
       ? row.customization_ids.map((id) => Number(id))
       : [],
     customizationsDisabled: Boolean(row.customizations_disabled),
+    updatedAt: row.updated_at ?? null,
   };
 }

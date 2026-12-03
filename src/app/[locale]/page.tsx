@@ -2,6 +2,9 @@ import { Suspense } from "react";
 import { setRequestLocale } from "next-intl/server";
 import HomeJsonLdLoader from "@/components/home/HomeJsonLdLoader";
 import Home from "@/views/Home";
+import { staticPageMetadata } from "@/lib/seo-metadata";
+
+export const generateMetadata = staticPageMetadata("home");
 
 /** ISR: serve cached HTML at the edge; regenerate at most hourly (matches SHORT_REVALIDATE_SECONDS). */
 export const revalidate = 3600;
@@ -17,7 +20,7 @@ export default async function LocaleHomePage({ params }: LocaleHomePageProps) {
   return (
     <>
       <Suspense fallback={null}>
-        <HomeJsonLdLoader />
+        <HomeJsonLdLoader locale={locale} />
       </Suspense>
       <Home />
     </>

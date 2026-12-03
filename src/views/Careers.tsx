@@ -10,6 +10,7 @@ import {
   Heart,
   Zap,
 } from "lucide-react";
+import { Suspense } from "react";
 import { useTranslations } from "next-intl";
 import { useSiteSetting } from "@/contexts/SiteContentContext";
 import { useFormattedContactPhone } from "@/hooks/useFormattedContactPhone";
@@ -37,7 +38,7 @@ export default function Careers({ jobs }: { jobs: JobListing[] }) {
       {/* Hero */}
       <section className="relative min-h-[52vh] overflow-hidden py-16 md:py-20 lg:py-24">
         <Image
-            src="/manus-storage/careers__hero.png"
+            src="/manus-storage/careers__hero.webp"
             alt={t("hero.titleLine1")}
             fill
             priority
@@ -153,14 +154,18 @@ export default function Careers({ jobs }: { jobs: JobListing[] }) {
         </div>
       </section>
 
-      <JobApplicationForm
-        jobs={jobs.map((job) => ({
-          id: job.id,
-          title: job.title,
-          location: job.location,
-          salary: job.salary,
-        }))}
-      />
+      {/* The form reads `?job=` via useSearchParams; its own Suspense keeps
+          the rest of the page in the server-rendered HTML. */}
+      <Suspense fallback={null}>
+        <JobApplicationForm
+          jobs={jobs.map((job) => ({
+            id: job.id,
+            title: job.title,
+            location: job.location,
+            salary: job.salary,
+          }))}
+        />
+      </Suspense>
     </div>
   );
 }

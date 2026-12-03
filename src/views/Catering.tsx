@@ -358,7 +358,7 @@ export default function Catering({
       {/* Hero */}
       <section className="relative h-[480px] overflow-hidden">
         <Image
-          src="/manus-storage/catering__hero.png"
+          src="/manus-storage/catering__hero.webp"
           alt={t("hero.titleLine1")}
           fill
           priority

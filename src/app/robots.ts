@@ -1,9 +1,12 @@
 import type { MetadataRoute } from "next";
-import { SITE_ORIGIN } from "@/lib/site-origin";
+import { CANONICAL_SITE_ORIGIN } from "@/lib/site-origin";
 
 /**
  * https://saigonexpress.com.au/robots.txt
- * @see https://nextjs.org/docs/app/api-reference/file-conventions/metadata/robots
+ *
+ * Private pages (member portal, checkout, order tracking) are deliberately not
+ * disallowed here: they carry `noindex`, which crawlers can only see if they
+ * are allowed to fetch the page.
  */
 export default function robots(): MetadataRoute.Robots {
   return {
@@ -11,10 +14,10 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/api/", "/checkout"],
+        disallow: ["/api/"],
       },
     ],
-    host: SITE_ORIGIN,
-    sitemap: `${SITE_ORIGIN}/sitemap.xml`,
+    host: CANONICAL_SITE_ORIGIN,
+    sitemap: `${CANONICAL_SITE_ORIGIN}/sitemap.xml`,
   };
 }

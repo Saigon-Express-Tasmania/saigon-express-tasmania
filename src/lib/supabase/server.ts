@@ -101,7 +101,7 @@ export async function fetchPromotionRows(): Promise<PromotionRow[]> {
 }
 
 const BLOG_POST_LIST_SELECT =
-  "id, slug, title, excerpt, category, featured_image_url, news_logo_image_url, published_at, view_count";
+  "id, slug, title, excerpt, category, featured_image_url, news_logo_image_url, published_at, updated_at, view_count";
 
 export async function fetchBlogPostRows(): Promise<BlogPostRow[]> {
   const supabase = createServerSupabaseClient();
@@ -125,7 +125,7 @@ export async function fetchBlogPostBySlug(
   const { data, error } = await supabase
     .from("blog_posts")
     .select(
-      "id, slug, title, excerpt, content, category, featured_image_url, news_logo_image_url, tags, published_at, view_count, show_wholesale_cta, counting_secret",
+      "id, slug, title, excerpt, content, category, featured_image_url, news_logo_image_url, tags, published_at, updated_at, view_count, show_wholesale_cta, counting_secret",
     )
     .eq("slug", slug)
     .maybeSingle();

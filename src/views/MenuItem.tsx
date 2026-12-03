@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
+import Breadcrumbs from "@/components/Breadcrumbs";
 import Link from "@/components/link";
+import { getPathname } from "@/i18n/navigation";
 import {
   AlertCircle,
   ArrowRight,
@@ -42,6 +44,7 @@ export default function MenuItemView({
 }: MenuItemViewProps) {
   const t = useTranslations("MenuItem");
   const tMenu = useTranslations("Menu");
+  const tCrumbs = useTranslations("Breadcrumbs");
   const locale = useLocale();
 
   const [qty, setQty] = useState(1);
@@ -77,12 +80,11 @@ export default function MenuItemView({
   }, [menuItems, catOrderMap]);
 
   const menuItemPath = useCallback(
-    (menuItem: MenuItem) => menuItemDetailPath(menuItem, locale),
-    [locale],
+    (menuItem: MenuItem) => menuItemDetailPath(menuItem),
+    [],
   );
 
   const backHref = menuListPath(
-    locale,
     menuCategoryUrlParam(categoriesContent, item.category) ?? item.category,
     MENU_CATEGORIES_ANCHOR,
   );
@@ -274,6 +276,26 @@ export default function MenuItemView({
   return (
     <div className="min-h-screen bg-brand-cream pb-28 font-sans">      
       <div className="mx-auto max-w-[1200px] px-5 py-8 md:px-6">
+        <Breadcrumbs
+          label={tCrumbs("label")}
+          className="mb-5"
+          items={[
+            { label: tCrumbs("home"), href: "/" },
+            { label: tCrumbs("menu"), href: "/menu" },
+            ...(item.category
+              ? [
+                  {
+                    label: item.category,
+                    href: menuListPath(
+                      menuCategoryUrlParam(categoriesContent, item.category) ??
+                        item.category,
+                    ),
+                  },
+                ]
+              : []),
+            { label: item.name },
+          ]}
+        />
         <div className="mb-10 flex flex-col gap-10 lg:flex-row lg:items-start lg:gap-12">
           <div className="flex-[1.2] lg:sticky lg:top-20 lg:self-start">
             <Link href={backHref} className="inline-block mb-4">
@@ -504,7 +526,10 @@ export default function MenuItemView({
         stores={storeLocations}
         onSelect={(store) => {
           setPickLocationOpen(false);
-          window.location.href = `/checkout?storeId=${store.id}`;
+          window.location.href = getPathname({
+            locale,
+            href: { pathname: "/checkout", query: { storeId: store.id } },
+          });
         }}
       />
 

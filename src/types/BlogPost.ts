@@ -8,6 +8,7 @@ export type BlogPostRow = {
   featured_image_url: string | null;
   news_logo_image_url: string | null;
   published_at: string | null;
+  updated_at?: string | null;
   view_count: number;
 };
 
@@ -29,6 +30,7 @@ export type BlogPost = {
   featuredImageUrl: string | null;
   newsLogoImageUrl: string | null;
   publishedAt: string | null;
+  updatedAt: string | null;
   viewCount: number;
 };
 
@@ -55,6 +57,7 @@ export function mapBlogPostRow(row: BlogPostRow): BlogPost {
     featuredImageUrl: row.featured_image_url,
     newsLogoImageUrl: row.news_logo_image_url,
     publishedAt: row.published_at,
+    updatedAt: row.updated_at ?? null,
     viewCount: row.view_count,
   };
 }

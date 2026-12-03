@@ -6,7 +6,6 @@ import HomeNewsSection from "@/components/home/HomeNewsSection";
 import HomeOurFoodCategoryPills from "@/components/home/HomeOurFoodCategoryPills";
 import HomeWholesaleCategoryPills from "@/components/home/HomeWholesaleCategoryPills";
 import HeroVideo from "@/components/home/HeroVideo";
-import HomeMediaPreload from "@/components/HomeMediaPreload";
 import LazyImage from "@/components/LazyImage";
 import Link from "@/components/link";
 
@@ -78,7 +77,6 @@ export default async function Home() {
 
   return (
     <div className="min-h-screen bg-brand-cream text-brand-dark">
-      <HomeMediaPreload />
       {/* ── TOP BAR ─────────────────────────────────────────────────────── */}
 
       {/* ── HERO ────────────────────────────────────────────────────────── */}

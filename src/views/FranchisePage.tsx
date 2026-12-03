@@ -92,7 +92,7 @@ const EXISTING_STORE_OPPORTUNITIES: OpportunityItem[] = [
   },
   {
     name: "Saigon Express Lounge & Bar",
-    imageSrc: "/images/franchise-opportunity-lounge-bar.png",
+    imageSrc: "/images/franchise-opportunity-lounge-bar.webp",
     imageAlt: "Saigon Express Lounge and Bar opportunity",
     description:
       "A rare opportunity to dominate the premium Asian-fusion nightlife space. High-margin experiential dining with a full bar setup, perfect for capturing the lucrative group dining and private function market.",
@@ -164,7 +164,7 @@ const NEW_GROWTH_AREAS: GrowthAreaItem[] = [
   },
   {
     name: "Glenorchy",
-    imageSrc: "/images/franchise-growth-glenorchy.png",
+    imageSrc: "/images/franchise-growth-glenorchy.webp",
     imageAlt: "Glenorchy growth area opportunity",
     advantage:
       "Access one of Greater Hobart's busiest and most densely populated areas. Massive retail and residential traffic provides the perfect ecosystem for a high-volume, multi-channel (dine-in, delivery, catering) powerhouse.",
@@ -206,7 +206,7 @@ const FRANCHISE_MODELS: FranchiseModelItem[] = [
   },
   {
     name: "Lounge & Bar",
-    imageSrc: "/images/franchise-model-lounge-bar.png",
+    imageSrc: "/images/franchise-model-lounge-bar.webp",
     imageAlt: "Saigon Express lounge and bar franchise model",
     floorSpace: "150m²+",
     investment: "$500k - 750k+",
@@ -557,7 +557,7 @@ export default function FranchisePage() {
         <section className="relative min-h-[500px] flex items-center justify-center overflow-hidden py-16 md:py-24 lg:py-30 pt-8">
           {/* use Next/Image for this */}
           <Image
-            src="/manus-storage/franchise__hero.png"
+            src="/manus-storage/franchise__hero.webp"
             alt="Franchise with Saigon Express Tasmania"
             fill
             priority
@@ -566,16 +566,15 @@ export default function FranchisePage() {
           <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/50 to-black/80" />
 
           <div className="relative z-10 w-full px-6 md:px-20 max-w-[1280px] mx-auto flex flex-col items-center text-center">
-            <div data-aos="fade-down" data-aos-duration="1000">
+            {/* Hero text has no scroll animation: AOS hides elements until its
+                script runs, which would delay the h1 and the page's main text. */}
+            <div>
               <span className="inline-block px-4 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-xs font-bold tracking-[0.2em] uppercase text-brand-amber mb-6">
                 FRANCHISE WITH SAIGON EXPRESS TASMANIA
               </span>
             </div>
 
             <h1
-              data-aos="fade-up"
-              data-aos-duration="1200"
-              data-aos-delay="200"
               className="font-serif text-white text-5xl md:text-7xl lg:text-8xl leading-tight max-w-[1280px] mb-6 drop-shadow-2xl"
             >
               OVER 10 YEARS
@@ -586,9 +585,6 @@ export default function FranchisePage() {
             </h1>
 
             <div
-              data-aos="fade-up"
-              data-aos-duration="1200"
-              data-aos-delay="400"
               className="text-white/80 text-lg md:text-xl max-w-[1280px] leading-relaxed mb-10 font-light"
             >
               <h2 className="text-white text-2xl md:text-3xl font-serif leading-snug mb-4">
@@ -613,9 +609,6 @@ export default function FranchisePage() {
             </div>
 
             <div
-              data-aos="fade-up"
-              data-aos-duration="1200"
-              data-aos-delay="600"
               className="flex flex-col sm:flex-row flex-wrap items-center gap-4"
             >
               <a
@@ -1036,7 +1029,7 @@ export default function FranchisePage() {
               >
                 <div className="absolute inset-0 bg-brand-dark/10 group-hover:bg-transparent transition-colors duration-500 z-10" />
                 <AppImage
-                  src="/manus-storage/franchise-hero-2.png"
+                  src="/manus-storage/franchise-hero-2.webp"
                   alt="Saigon Express opens new store"
                   fill
                   className="object-cover transition-transform duration-700 group-hover:scale-105"

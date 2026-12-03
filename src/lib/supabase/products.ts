@@ -51,13 +51,13 @@ function hydrateAvailableProductsPageResult<T>(
 }
 
 const ALACARTE_SELECT =
-  "id, name, slug, description, price, wholesale_price, image_urls, is_available, is_popular, sort_order, ingredients, energy, food_content, customization_ids, customizations_disabled";
+  "id, name, slug, description, price, wholesale_price, image_urls, is_available, is_popular, sort_order, ingredients, energy, food_content, customization_ids, customizations_disabled, updated_at";
 
 const WHOLESALE_SELECT =
   "id, name, sku, description, unit, unit_price, daily_global_limit, daily_customer_limit, is_available, min_order_qty, sort_order, image_urls, created_at, updated_at";
 
 export const CATERING_SELECT =
-  "id, name, serves, price, unit_price, description, includes, note, prices, tag, tag_bg, image_url, image_urls, sort_order, is_available, customization_ids, customizations_disabled";
+  "id, name, serves, price, unit_price, description, includes, note, prices, tag, tag_bg, image_url, image_urls, sort_order, is_available, customization_ids, customizations_disabled, updated_at";
 
 const PRODUCT_CACHE_TAGS: Record<ProductType, string> = {
   alacarte: CACHE_TAGS.menu,
@@ -213,6 +213,11 @@ async function queryAvailableProductsPage<T extends Record<string, unknown>>(
   }
 
   const { data, error, count } = await query.range(from, to);
+  // A page past the last one (PostgREST "range not satisfiable") is an empty
+  // page, not a server error; the route redirects it to a valid page.
+  if (error?.code === "PGRST103") {
+    return { ...extractPageRowsWithCategories<T>([]), totalCount: 0 };
+  }
   if (error) {
     throw new Error(
       `products page (${productType}, category ${categoryId ?? "all"}): ${error.message}`,
@@ -409,6 +414,7 @@ export type CateringProductRow = {
   is_available: boolean;
   customization_ids: number[] | null;
   customizations_disabled: boolean | null;
+  updated_at?: string | null;
 };
 
 async function queryCateringProductRowById(

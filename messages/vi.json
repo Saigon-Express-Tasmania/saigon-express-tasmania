@@ -1,4 +1,119 @@
 {
+  "Metadata": {
+    "pages": {
+      "home": {
+        "title": "Saigon Express Tasmania | Ẩm Thực Việt Nam Chính Gốc",
+        "description": "Thưởng thức ẩm thực Việt Nam chính gốc hàng đầu Tasmania tại Saigon Express: phở tươi, bánh mì, món chay lành mạnh và hương vị đậm đà. Đặt món trực tuyến ngay!"
+      },
+      "menu": {
+        "title": "Đặt Món Việt Trực Tuyến",
+        "description": "Thèm hương vị Việt đậm đà? Đặt món Saigon Express trực tuyến để nhận tại quầy hoặc giao tận nơi khắp Tasmania. Món ăn chính gốc, giá hợp lý."
+      },
+      "catering": {
+        "title": "Dịch Vụ Tiệc Món Việt Tại Tasmania",
+        "description": "Nâng tầm sự kiện của bạn tại Tasmania với dịch vụ tiệc Saigon Express: combo tiệc món Việt chính gốc, gỏi cuốn tươi và thực đơn theo yêu cầu cho mọi dịp."
+      },
+      "wholesale": {
+        "title": "Thực Phẩm Việt Bán Sỉ",
+        "description": "Thực phẩm Việt bán sỉ cho quán cà phê, nhà hàng và cửa hàng tại Tasmania. Trở thành thành viên bán sỉ Saigon Express để nhận giá ưu đãi và đặt hàng trực tuyến dễ dàng."
+      },
+      "wholesaleShop": {
+        "title": "Cửa Hàng Bán Sỉ",
+        "description": "Khám phá các sản phẩm thực phẩm Việt bán sỉ của Saigon Express và đặt hàng trực tuyến cho doanh nghiệp của bạn tại Tasmania."
+      },
+      "franchise": {
+        "title": "Cơ Hội Nhượng Quyền Nhà Hàng",
+        "description": "Gia nhập gia đình Saigon Express! Khám phá cơ hội nhượng quyền nhà hàng tại Tasmania và mang ẩm thực đường phố Việt Nam chính gốc đến cộng đồng của bạn."
+      },
+      "careers": {
+        "title": "Tuyển Dụng Tại Saigon Express",
+        "description": "Gia nhập đội ngũ Saigon Express. Xem các vị trí đang tuyển tại hệ thống nhà hàng Việt của chúng tôi khắp Tasmania và ứng tuyển trực tuyến."
+      },
+      "contact": {
+        "title": "Liên Hệ",
+        "description": "Liên hệ Saigon Express Tasmania về đơn hàng, dịch vụ tiệc, bán sỉ, nhượng quyền hoặc các thắc mắc khác. Chúng tôi luôn sẵn lòng lắng nghe bạn."
+      },
+      "faq": {
+        "title": "Câu Hỏi Thường Gặp",
+        "description": "Giải đáp các câu hỏi thường gặp về Saigon Express Tasmania: đặt món, giao hàng, dịch vụ tiệc, chế độ ăn, địa điểm cửa hàng và nhiều hơn nữa."
+      },
+      "getTheApp": {
+        "title": "Tải Ứng Dụng Saigon Express",
+        "description": "Tải ứng dụng Saigon Express để đặt món Việt yêu thích nhanh hơn tại các cửa hàng của chúng tôi ở Tasmania."
+      },
+      "news": {
+        "title": "Tin Tức & Cập Nhật",
+        "description": "Tin tức, câu chuyện và cập nhật mới nhất từ Saigon Express Tasmania: món mới, tin cửa hàng, sự kiện cộng đồng và nhiều hơn nữa."
+      },
+      "nutrition": {
+        "title": "Thông Tin Dinh Dưỡng, Chế Độ Ăn & Dị Ứng",
+        "description": "Món Việt tươi ngon, lành mạnh tại Hobart. Tìm các lựa chọn chay, thuần chay, phù hợp halal và thân thiện với người dị ứng, cùng hướng dẫn dinh dưỡng đầy đủ."
+      },
+      "ourStory": {
+        "title": "Câu Chuyện Của Chúng Tôi",
+        "description": "Khám phá câu chuyện của Saigon Express: mang ẩm thực đường phố Việt Nam chính gốc, chế biến tươi mỗi ngày, đến các cộng đồng khắp Tasmania."
+      },
+      "privacyPolicy": {
+        "title": "Chính Sách Bảo Mật",
+        "description": "Cách Saigon Express Tasmania thu thập, sử dụng và bảo vệ thông tin cá nhân của bạn khi đặt món, liên hệ hoặc truy cập trang web."
+      },
+      "promotions": {
+        "title": "Khuyến Mãi & Ưu Đãi",
+        "description": "Các chương trình khuyến mãi và ưu đãi hiện có tại Saigon Express Tasmania. Tiết kiệm khi thưởng thức món Việt yêu thích tại cửa hàng và trực tuyến."
+      },
+      "stores": {
+        "title": "Địa Điểm Cửa Hàng & Giờ Mở Cửa",
+        "description": "Tìm cửa hàng Saigon Express gần bạn tại Tasmania: North Hobart, Hobart CBD, Sandy Bay, Kingston, Glebe Hill và Sorell. Địa chỉ, giờ mở cửa và chỉ đường."
+      },
+      "termsOfService": {
+        "title": "Điều Khoản Dịch Vụ",
+        "description": "Điều khoản và điều kiện khi sử dụng trang web Saigon Express Tasmania và đặt món ăn, dịch vụ tiệc cùng sản phẩm bán sỉ của chúng tôi."
+      }
+    },
+    "menuItem": {
+      "fallbackDescription": "Đặt {name} tại Saigon Express Tasmania — món Việt chính gốc, chế biến tươi mỗi ngày.",
+      "notFoundTitle": "Không Tìm Thấy Món"
+    },
+    "cateringItem": {
+      "title": "{name} — Dịch Vụ Tiệc",
+      "fallbackDescription": "Đặt {name} cho sự kiện sắp tới của bạn từ Saigon Express Catering — dịch vụ tiệc món Việt chính gốc khắp Tasmania.",
+      "notFoundTitle": "Không Tìm Thấy Món Tiệc"
+    },
+    "newsItem": {
+      "fallbackDescription": "Đọc {title} trên trang tin tức của Saigon Express Tasmania.",
+      "notFoundTitle": "Không Tìm Thấy Bài Viết"
+    },
+    "category": {
+      "title": "{category} — {page}",
+      "pageSuffix": "Trang {page}"
+    },
+    "orderTracking": {
+      "title": "Theo Dõi Đơn Hàng",
+      "description": "Nhập mã theo dõi của bạn để xem trạng thái đơn hàng chi tiết."
+    },
+    "notFound": {
+      "title": "Không Tìm Thấy Trang"
+    }
+  },
+  "Breadcrumbs": {
+    "label": "Đường dẫn",
+    "home": "Trang chủ",
+    "menu": "Thực đơn",
+    "catering": "Dịch vụ tiệc",
+    "news": "Tin tức"
+  },
+  "LocaleSwitcher": {
+    "label": "Ngôn ngữ",
+    "en": "English",
+    "vi": "Tiếng Việt",
+    "switchTo": "Chuyển ngôn ngữ sang {language}"
+  },
+  "ErrorPage": {
+    "heading": "Đã xảy ra lỗi",
+    "body": "Xin lỗi, chúng tôi không thể tải trang này. Vui lòng thử lại.",
+    "retry": "Thử lại",
+    "goHome": "Về Trang Chủ"
+  },
   "NavLinks": {
     "home": "Trang Chủ",
     "our_food": "Menu",

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Breadcrumbs from "@/components/Breadcrumbs";
 import Link from "@/components/link";
 import {
   AlertCircle,
@@ -11,7 +12,7 @@ import {
   ShoppingCart,
   Users,
 } from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import CateringPackOrderButton from "@/components/CateringPackOrderButton";
 import CateringProductHtml from "@/components/CateringProductHtml";
@@ -55,7 +56,7 @@ type CateringItemViewProps = {
 export default function CateringItemView({ item, packs }: CateringItemViewProps) {
   const t = useTranslations("CateringItem");
   const tCatering = useTranslations("Catering");
-  const locale = useLocale();
+  const tCrumbs = useTranslations("Breadcrumbs");
 
   const { isSignedIn } = useSupabase();
   const { addToCart, cartCount, cartTotal, setCartOpen } = useCateringCart();
@@ -173,8 +174,8 @@ export default function CateringItemView({ item, packs }: CateringItemViewProps)
   );
 
   const itemPath = useCallback(
-    (pack: CateringPack) => cateringItemDetailPath(pack, locale),
-    [locale],
+    (pack: CateringPack) => cateringItemDetailPath(pack),
+    [],
   );
 
   const relatedItems = useMemo(
@@ -234,9 +235,8 @@ export default function CateringItemView({ item, packs }: CateringItemViewProps)
 
   const backHref =
     item.category === FEATURED_CATERING_PACK_CATEGORY
-      ? cateringListPath(locale, null, CATERING_CATEGORIES_ANCHOR)
+      ? cateringListPath(null, CATERING_CATEGORIES_ANCHOR)
       : cateringListPath(
-          locale,
           item.categoryAlias ?? item.category,
           CATERING_CATEGORIES_ANCHOR,
         );
@@ -254,6 +254,23 @@ export default function CateringItemView({ item, packs }: CateringItemViewProps)
           </div>
         ) : null}
 
+        <Breadcrumbs
+          label={tCrumbs("label")}
+          className="mb-5"
+          items={[
+            { label: tCrumbs("home"), href: "/" },
+            { label: tCrumbs("catering"), href: "/catering" },
+            ...(item.categoryAlias
+              ? [
+                  {
+                    label: item.category,
+                    href: cateringListPath(item.categoryAlias),
+                  },
+                ]
+              : []),
+            { label: item.name },
+          ]}
+        />
         <div className="mb-10 flex flex-col gap-10 lg:flex-row lg:items-start lg:gap-12">
           <div className="flex-[1.2] lg:sticky lg:top-20 lg:self-start">
             <Link href={backHref} className="mb-4 inline-block">
@@ -431,7 +448,7 @@ export default function CateringItemView({ item, packs }: CateringItemViewProps)
                 )
               ) : (
                 <Link
-                  href={`${cateringListPath(locale)}#catering-enquiry-form`}
+                  href={`${cateringListPath()}#catering-enquiry-form`}
                   className="flex h-11 w-full items-center justify-center gap-2 bg-brand-red px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-red/90"
                 >
                   {tCatering("menu.enquire")}

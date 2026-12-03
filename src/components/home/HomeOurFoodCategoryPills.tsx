@@ -14,7 +14,7 @@ export default async function HomeOurFoodCategoryPills() {
         <Link
           key={`ourfood-category-${category.id}`}
           className="pill-tag"
-          href={`/menu?category=${encodeURIComponent(category.name)}`}
+          href={`/menu?category=${encodeURIComponent(category.alias)}`}
         >
           {category.name}
         </Link>

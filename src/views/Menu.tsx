@@ -3,6 +3,7 @@
 import { useState, useCallback, useMemo, useEffect } from "react";
 import { useSearchParams, usePathname } from "next/navigation";
 import Link from "@/components/link";
+import { getPathname } from "@/i18n/navigation";
 import {
   ShoppingCart,
   Plus,
@@ -103,8 +104,8 @@ export default function Menu({
   const urlCategory = searchParams.get("category");
 
   const menuItemPath = useCallback(
-    (item: MenuItem) => menuItemDetailPath(item, locale),
-    [locale],
+    (item: MenuItem) => menuItemDetailPath(item),
+    [],
   );
 
   const {
@@ -115,6 +116,8 @@ export default function Menu({
     handleCategorySelect,
     handlePageChange,
     prefetchCategory,
+    getCategoryHref,
+    getPageHref,
     clearSearch,
   } = useProductCatalogNavigation({
     categories: categoriesContent,
@@ -260,7 +263,7 @@ export default function Menu({
       <section className="relative aspect-[5/1] overflow-hidden min-h-[500px] w-full xl:min-h-[400px] flex justify-start items-end">
         {/* use Next/Image for this */}
         <Image
-          src="/manus-storage/menu__hero.png"
+          src="/manus-storage/menu__hero.webp"
           alt={t("hero.heading")}
           fill
           priority
@@ -332,6 +335,7 @@ export default function Menu({
               activeCategoryId={displayCategoryId}
               onCategorySelect={handleCategorySelect}
               onCategoryPrefetch={prefetchCategory}
+              getCategoryHref={getCategoryHref}
               categories={barCategories}
               categoryGroups={categoryGroups}
               renderCategoryLeading={(category) => (
@@ -449,7 +453,7 @@ export default function Menu({
                           categoryImageMap[item.category] ??
                           DEFAULT_IMG
                         }
-                        alt=""
+                        alt={item.name}
                         wrapperClassName="size-full"
                         sizes={MENU_CARD_SIZES}
                         unmountWhenHidden
@@ -564,6 +568,7 @@ export default function Menu({
           page={page}
           totalPages={totalPages}
           onPageChange={handlePageChange}
+          getPageHref={getPageHref}
           disabled={isPending}
         />
 
@@ -599,7 +604,10 @@ export default function Menu({
         stores={storeLocations}
         onSelect={(store) => {
           setPickLocationOpen(false);
-          window.location.href = `/checkout?storeId=${store.id}`;
+          window.location.href = getPathname({
+            locale,
+            href: { pathname: "/checkout", query: { storeId: store.id } },
+          });
         }}
       />
 
