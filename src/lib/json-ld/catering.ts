@@ -19,6 +19,27 @@ function packPrices(pack: CateringPack): number[] {
 }
 
 /**
+ * Facebook `product:*` Open Graph tags for a catering item, so the page can
+ * feed a Meta catalogue and dynamic ads. The price is left out when the page
+ * shows none ("quote on request").
+ */
+export function buildCateringProductOpenGraph(
+  pack: CateringPack,
+): Record<string, string | null> {
+  const prices = packPrices(pack);
+  return {
+    "product:brand": SEO_SITE_NAME,
+    "product:retailer_item_id": String(pack.id),
+    "product:category": pack.category || null,
+    "product:condition": "new",
+    "product:availability": pack.isAvailable ? "in stock" : "out of stock",
+    "product:price:amount":
+      prices.length > 0 ? Math.min(...prices).toFixed(2) : null,
+    "product:price:currency": prices.length > 0 ? "AUD" : null,
+  };
+}
+
+/**
  * schema.org `Product` for a catering item. The offer is only emitted when a
  * numeric price is shown on the page ("quote on request" items have none).
  */

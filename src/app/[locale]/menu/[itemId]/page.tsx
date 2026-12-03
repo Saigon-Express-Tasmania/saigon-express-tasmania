@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import JsonLd from "@/components/JsonLd";
+import TrackViewItem from "@/components/TrackViewItem";
 import { ProductCustomizationsProvider } from "@/contexts/ProductCustomizationsContext";
 import { permanentRedirect } from "@/i18n/navigation";
 import { buildMenuItemNode } from "@/lib/json-ld/menu";
@@ -19,6 +20,7 @@ import {
   buildPageMetadata,
   getSeoTranslations,
   toMetaDescription,
+  withDescriptionSuffix,
 } from "@/lib/seo-metadata";
 import { pickMenuImageUrl } from "@/types";
 import MenuItemView from "@/views/MenuItem";
@@ -45,11 +47,18 @@ export async function generateMetadata({
   return buildPageMetadata({
     locale,
     path: menuItemDetailPath(item),
-    title: item.name,
-    description: toMetaDescription(
-      item.description?.trim() ||
-        t("menuItem.fallbackDescription", { name: item.name }),
-    ),
+    // "Chicken Pho Hobart": dish searches are local ("pho hobart").
+    title: /hobart/i.test(item.name)
+      ? item.name
+      : t("menuItem.title", { name: item.name }),
+    description: item.description?.trim()
+      ? withDescriptionSuffix(
+          item.description,
+          t("menuItem.descriptionSuffix"),
+        )
+      : toMetaDescription(
+          t("menuItem.fallbackDescription", { name: item.name }),
+        ),
     image: imageUrl ? { url: imageUrl, alt: item.name } : undefined,
   });
 }
@@ -99,6 +108,13 @@ export default async function LocaleMenuItemPage({ params }: PageProps) {
       categories={data.categoriesContent}
     >
       <JsonLd data={jsonLd} />
+      <TrackViewItem
+        id={item.id}
+        name={item.name}
+        category={item.category}
+        price={item.price}
+        channel="menu"
+      />
       <MenuItemView
         item={item}
         menuItems={data.menuItems}

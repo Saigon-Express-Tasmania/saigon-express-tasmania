@@ -5,7 +5,7 @@ import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { dmSans, notoSans, notoSerif } from "@/app/fonts";
-import GoogleAnalytics from "@/components/GoogleAnalytics";
+import MarketingTags from "@/components/MarketingTags";
 import NavigationProgress from "@/components/NavigationProgress";
 import SiteChromeProvidersLoader from "@/components/SiteChromeProvidersLoader";
 import { DEFAULT_TIME_ZONE } from "@/config/localize";
@@ -52,7 +52,7 @@ export default async function LocaleLayout({
       suppressHydrationWarning
     >
       <body className="min-h-full bg-background text-foreground">
-        <GoogleAnalytics />
+        <MarketingTags />
         <Suspense fallback={null}>
           <NavigationProgress />
         </Suspense>

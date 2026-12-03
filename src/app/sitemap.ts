@@ -7,11 +7,13 @@ import {
   resolveShopBarCategories,
 } from "@/lib/product-catalog-page";
 import { absoluteUrl, languageAlternates } from "@/lib/seo-metadata";
+import { storePagePath } from "@/lib/store-pages";
 import { getBlogPosts } from "@/lib/supabase/blog-posts";
 import { getCategoryCatalogByKind } from "@/lib/supabase/categories";
 import { getCateringPacks } from "@/lib/supabase/catering-packs";
 import { getMenuItems } from "@/lib/supabase/menu";
 import { getPopulatedCategoryIdsByProductType } from "@/lib/supabase/product-categories";
+import { getActiveStoreLocations } from "@/lib/supabase/store-locations";
 
 /** Regenerate hourly so new products, posts and categories appear without a deploy. */
 export const revalidate = 3600;
@@ -77,19 +79,30 @@ async function categoryPages(
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [menuItems, cateringPacks, posts, menuCategories, cateringCategories] =
-    await Promise.all([
-      getMenuItems(),
-      getCateringPacks(),
-      getBlogPosts(),
-      categoryPages("/menu", "menu", "alacarte"),
-      categoryPages("/catering", "catering", "catering"),
-    ]);
+  const [
+    menuItems,
+    cateringPacks,
+    posts,
+    menuCategories,
+    cateringCategories,
+    wholesaleCategories,
+    stores,
+  ] = await Promise.all([
+    getMenuItems(),
+    getCateringPacks(),
+    getBlogPosts(),
+    categoryPages("/menu", "menu", "alacarte"),
+    categoryPages("/catering", "catering", "catering"),
+    categoryPages("/wholesale/landing-shop", "wholesale", "wholesale"),
+    getActiveStoreLocations(),
+  ]);
 
   const pages: SitemapPage[] = [
     ...STATIC_PATHS.map((path) => ({ path })),
+    ...stores.map((store) => ({ path: storePagePath(store) })),
     ...menuCategories,
     ...cateringCategories,
+    ...wholesaleCategories,
     ...menuItems.map((item) => ({
       path: menuItemDetailPath(item),
       lastModified: item.updatedAt,

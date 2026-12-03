@@ -2,68 +2,68 @@
   "Metadata": {
     "pages": {
       "home": {
-        "title": "Saigon Express Tasmania | Authentic Vietnamese Food",
-        "description": "Taste Tasmania's premier authentic Vietnamese food at Saigon Express. Discover fresh Pho, wholesome plant-based dishes, and vibrant flavours. Order online!"
+        "title": "Saigon Express Tasmania | Vietnamese Restaurant Hobart",
+        "description": "Saigon Express Hobart serves authentic Vietnamese food: pho, banh mi, rice paper rolls and laksa, made fresh daily at 8 stores across Tasmania. Order online."
       },
       "menu": {
-        "title": "Order Vietnamese Food Online",
-        "description": "Craving bold Vietnamese flavours? Order Saigon Express online for quick pickup or delivery across Tasmania. Enjoy authentic, value-driven meals in every bite."
+        "title": "Vietnamese Takeaway Hobart Menu",
+        "description": "Order Vietnamese food online from the Saigon Express menu: pho, banh mi, rice paper rolls, laksa and vermicelli bowls. Pickup or delivery across Hobart."
       },
       "catering": {
-        "title": "Vietnamese Event Catering Tasmania",
-        "description": "Elevate your next Tasmanian event with Saigon Express catering. We offer authentic Vietnamese party packs, fresh rolls, and custom menus for any occasion."
+        "title": "Vietnamese Catering Hobart",
+        "description": "Catering in Hobart and across Tasmania by Saigon Express: corporate and office lunch catering, party platters, banh mi and rice paper roll boxes. Order online."
       },
       "wholesale": {
-        "title": "Wholesale Vietnamese Food Products",
-        "description": "Vietnamese wholesale food products for Tasmanian cafés, restaurants and retailers. Become a Saigon Express wholesale member for trade pricing and easy online ordering."
+        "title": "Vietnamese Food Wholesale Tasmania",
+        "description": "Asian food wholesale for Hobart and Tasmania. Saigon Express supplies cafés, restaurants and retailers with banh mi rolls, bao buns, sauces and frozen foods."
       },
       "wholesaleShop": {
-        "title": "Wholesale Shop",
-        "description": "Browse the Saigon Express wholesale range of Vietnamese food products and order online for your Tasmanian business."
+        "title": "Asian Food Wholesale Shop Tasmania",
+        "description": "Shop the Saigon Express wholesale range: banh mi baguettes, frozen bao buns and spring rolls, marinated meats, pho broth, sauces and packaging for Tasmania."
       },
       "franchise": {
-        "title": "Restaurant Franchise Opportunities",
-        "description": "Join the Saigon Express family! Explore our Tasmanian restaurant franchise opportunities and bring authentic Vietnamese street food to your community."
+        "title": "Franchise Opportunities Tasmania",
+        "description": "Own a Saigon Express franchise: a proven Vietnamese food franchise in Tasmania with restaurant, kiosk and lounge bar models and central kitchen support."
       },
       "careers": {
-        "title": "Careers at Saigon Express",
-        "description": "Join the Saigon Express team. See current hospitality job openings at our Vietnamese restaurants across Tasmania and apply online."
+        "title": "Careers & Hospitality Jobs Hobart",
+        "description": "Saigon Express jobs in Hobart and across Tasmania: kitchen, chef and front of house roles at our Vietnamese restaurants. See current openings and apply online."
       },
       "contact": {
         "title": "Contact Us",
-        "description": "Get in touch with Saigon Express Tasmania about orders, catering, wholesale, franchising or general enquiries. We'd love to hear from you."
+        "description": "Contact Saigon Express Tasmania: phone number, email and enquiry form for orders, catering, wholesale and franchising in Hobart. We'd love to hear from you."
       },
       "faq": {
         "title": "Frequently Asked Questions",
-        "description": "Answers to common questions about Saigon Express Tasmania — ordering, delivery, catering, dietary options, store locations and more."
+        "description": "Answers about Saigon Express Tasmania: online ordering, delivery in Hobart, catering, halal, vegan and gluten free options, store locations and more."
       },
       "getTheApp": {
         "title": "Get the Saigon Express App",
-        "description": "Download the Saigon Express app to order your favourite Vietnamese food faster from our Tasmanian stores."
+        "description": "Download the Saigon Express app, the food ordering app for Hobart and Tasmania. Order ahead, click and collect, and catch app-only deals on Vietnamese food."
       },
       "news": {
-        "title": "News & Updates",
-        "description": "The latest news, stories and updates from Saigon Express Tasmania — new dishes, store news, community events and more."
+        "title": "Hobart Food Guide & News",
+        "description": "Food guides, stories and news from Saigon Express Tasmania: must-try Vietnamese dishes, where to eat in Hobart, new menu items and store updates."
       },
       "nutrition": {
-        "title": "Nutrition, Dietary & Allergen Information",
-        "description": "Fresh, healthy, authentic Vietnamese food in Hobart. Find our vegetarian, vegan, halal-suitable and allergen-friendly options, plus full nutritional guides."
+        "title": "Nutrition & Allergen Information",
+        "description": "Nutrition, calories and allergen information for the Saigon Express menu. Healthy Vietnamese food in Hobart: vegetarian, vegan, gluten free and halal options."
       },
       "ourStory": {
         "title": "Our Story",
-        "description": "Discover the story behind Saigon Express — bringing authentic Vietnamese street food, made fresh daily, to communities across Tasmania."
+        "description": "Discover the story behind Saigon Express: authentic Vietnamese street food, made fresh daily in Hobart and across Tasmania since 2016."
       },
       "privacyPolicy": {
         "title": "Privacy Policy",
         "description": "How Saigon Express Tasmania collects, uses and protects your personal information when you order, enquire or browse our website."
       },
       "promotions": {
-        "title": "Promotions & Deals",
-        "description": "Current promotions, specials and deals at Saigon Express Tasmania. Save on your favourite Vietnamese dishes in store and online."
+        "title": "Lunch Deals & Meal Deals Hobart",
+        "description": "Saigon Express promotions: lunch deals, meal deals and food specials on Vietnamese favourites in Hobart and across Tasmania. Save in store and online."
       },
       "stores": {
-        "title": "Store Locations & Opening Hours",
-        "description": "Find your nearest Saigon Express in Tasmania — North Hobart, Hobart CBD, Sandy Bay, Kingston, Glebe Hill and Sorell. Addresses, opening hours and directions."
+        "title": "Vietnamese Food Near Me in Hobart",
+        "description": "Find a Saigon Express near you: Vietnamese restaurants and takeaway in North Hobart, Hobart CBD, Sandy Bay, Kingston, Howrah and Sorell. Hours and directions."
       },
       "termsOfService": {
         "title": "Terms of Service",
@@ -71,21 +71,97 @@
       }
     },
     "menuItem": {
-      "fallbackDescription": "Order {name} from Saigon Express Tasmania — authentic Vietnamese food made fresh daily.",
-      "notFoundTitle": "Menu Item Not Found"
+      "fallbackDescription": "Order {name} online from Saigon Express: authentic Vietnamese food made fresh daily at 8 stores across Hobart and Tasmania. Pickup or delivery.",
+      "notFoundTitle": "Menu Item Not Found",
+      "title": "{name} Hobart",
+      "descriptionSuffix": "Order online from Saigon Express Hobart for pickup or delivery."
     },
     "cateringItem": {
-      "title": "{name} — Catering",
-      "fallbackDescription": "Order {name} for your next event from Saigon Express Catering — authentic Vietnamese catering across Tasmania.",
-      "notFoundTitle": "Catering Item Not Found"
+      "title": "{name} – Catering Hobart",
+      "fallbackDescription": "Order {name} for your next event from Saigon Express Catering: Vietnamese catering delivered across Hobart and Tasmania.",
+      "notFoundTitle": "Catering Item Not Found",
+      "descriptionSuffix": "Vietnamese catering delivered across Hobart and Tasmania by Saigon Express."
     },
     "newsItem": {
       "fallbackDescription": "Read {title} on Saigon Express Tasmania news and updates.",
       "notFoundTitle": "Article Not Found"
     },
     "category": {
-      "title": "{category} — {page}",
-      "pageSuffix": "Page {page}"
+      "pageSuffix": "Page {page}",
+      "menu": {
+        "title": "{category} Hobart – Order Online",
+        "description": "Order {category} online from Saigon Express Hobart: authentic Vietnamese food made fresh daily at 8 stores across Tasmania. Pickup or delivery.",
+        "overrides": {
+          "pho": {
+            "title": "Pho Hobart – Beef & Chicken Pho",
+            "description": "Looking for pho in Hobart? Saigon Express serves rare beef pho, beef combination pho, chicken pho and vegetable and tofu pho, made fresh daily. Order online."
+          },
+          "banh-mi": {
+            "title": "Banh Mi Hobart – Vietnamese Rolls",
+            "description": "Banh mi in Hobart from Saigon Express: crispy roast pork, lemongrass chicken, lemongrass beef, char siu and tofu Vietnamese rolls on crusty baguettes."
+          },
+          "rice-paper-rolls": {
+            "title": "Rice Paper Rolls Hobart",
+            "description": "Fresh rice paper rolls in Hobart, rolled daily at Saigon Express: prawn, chicken and avocado, roast duck, char siu pork and crispy tofu. Order online."
+          },
+          "soup": {
+            "title": "Laksa & Noodle Soup Hobart",
+            "description": "Laksa in Hobart from Saigon Express: chicken, seafood and roast duck laksa, plus egg noodle soups, tom yum and chicken sweet corn soup. Order online."
+          },
+          "bun-bo-hue": {
+            "title": "Bun Bo Hue Hobart",
+            "description": "Bun bo hue in Hobart: the spicy Vietnamese beef noodle soup from Hue, with beef, roast duck, crispy pork, seafood or tofu. Order from Saigon Express."
+          },
+          "noodle-salad-bun": {
+            "title": "Vermicelli Bowls Hobart",
+            "description": "Vermicelli bowls (bún) in Hobart from Saigon Express: grilled pork with spring rolls, satay chicken, grilled prawn and tofu noodle salads. Order online."
+          },
+          "viet-rice-com": {
+            "title": "Vietnamese Rice Dishes Hobart",
+            "description": "Vietnamese rice dishes in Hobart: roast duck rice, crispy roast pork rice, lemongrass chilli chicken, satay beef and grilled pork with fried egg."
+          },
+          "bao-buns": {
+            "title": "Bao Buns Hobart",
+            "description": "Steamed bao buns in Hobart from Saigon Express: crispy fried chicken, crackling roast pork, BBQ duck, char siu, lemongrass beef and crispy tofu bao."
+          },
+          "banh-xeo": {
+            "title": "Banh Xeo Hobart – Vietnamese Pancake",
+            "description": "Banh xeo in Hobart: the crispy, sizzling Vietnamese pancake filled with chicken and prawn, seafood, beef, char siu pork or veggies and tofu."
+          },
+          "fried-rice": {
+            "title": "Fried Rice Hobart",
+            "description": "Fried rice in Hobart from Saigon Express: special, seafood, chicken, tom yum, nasi goreng and veggie and tofu fried rice. Order online for pickup or delivery."
+          },
+          "stir-fried-noodles": {
+            "title": "Stir Fried Noodles Hobart",
+            "description": "Stir fried noodles in Hobart: Singapore noodles, char kway teow, hor fun, mee goreng, satay hokkien noodles and bird nest noodles from Saigon Express."
+          },
+          "chef-s-suggestions": {
+            "title": "Roast Duck & Crispy Pork Hobart",
+            "description": "Vietnamese roast duck and crackling roast pork in Hobart, plus honey chicken, sweet and sour pork and duck and pork platters from Saigon Express."
+          },
+          "chicken-burger": {
+            "title": "Fried Chicken & Burgers Hobart",
+            "description": "Fried chicken, chicken burgers, chicken strips, nuggets, chips and family feasts in Hobart from Saigon Express. Order online for pickup or delivery."
+          },
+          "main-dishes": {
+            "title": "Sizzling Hot Plates Hobart",
+            "description": "Sizzling hot plates in Hobart from Saigon Express: beef, chicken, duck, prawn, seafood and veggie and tofu hot plate dishes. Order online."
+          },
+          "drinks": {
+            "title": "Vietnamese Iced Coffee & Drinks",
+            "description": "Vietnamese iced coffee with condensed milk, homemade iced lemon tea, jasmine and green tea and cold drinks from Saigon Express in Hobart."
+          }
+        }
+      },
+      "catering": {
+        "title": "{category} – Catering Hobart",
+        "description": "{category} from Saigon Express Catering: Vietnamese catering for offices, parties and events, delivered across Hobart and Tasmania."
+      },
+      "wholesaleShop": {
+        "title": "{category} Wholesale Tasmania",
+        "description": "Wholesale {category} from Saigon Express: Asian food service supplies for cafés, restaurants and retailers across Hobart and Tasmania."
+      }
     },
     "orderTracking": {
       "title": "Track Your Order",
@@ -93,6 +169,43 @@
     },
     "notFound": {
       "title": "Page Not Found"
+    },
+    "store": {
+      "genericTitle": "Vietnamese Restaurant {suburb}",
+      "genericDescription": "{name}: Vietnamese restaurant and takeaway in {suburb}, Tasmania. Pho, banh mi and rice paper rolls made fresh daily. Opening hours and directions.",
+      "notFoundTitle": "Store Not Found",
+      "northHobart": {
+        "title": "Vietnamese Restaurant North Hobart",
+        "description": "Saigon Express North Hobart: Vietnamese restaurant and takeaway on Elizabeth Street. Pho, banh mi and rice paper rolls, lunch and dinner. Hours and directions."
+      },
+      "loungeBar": {
+        "title": "Saigon Lounge & Bar North Hobart",
+        "description": "Saigon Lounge and Bar, North Hobart: the Saigon Express Vietnamese restaurant and bar on Elizabeth Street for dinner and drinks. Hours and directions."
+      },
+      "hobartCbd": {
+        "title": "Vietnamese Restaurant Hobart CBD",
+        "description": "Saigon Express Hobart CBD: Vietnamese restaurant and takeaway on Liverpool Street. Quick lunch in Hobart CBD with pho, banh mi and rice paper rolls."
+      },
+      "sandyBay": {
+        "title": "Halal Vietnamese Food Sandy Bay",
+        "description": "Saigon Express Sandy Bay: halal Vietnamese restaurant on Sandy Bay Road, near UTAS. Halal pho, banh mi and rice paper rolls, dine in or takeaway."
+      },
+      "kingston": {
+        "title": "Vietnamese Restaurant Kingston TAS",
+        "description": "Saigon Express Kingston: Vietnamese restaurant and takeaway on Channel Highway, Kingston, Tasmania. Pho, banh mi, rice paper rolls and Asian food."
+      },
+      "glebeHill": {
+        "title": "Vietnamese Restaurant Howrah",
+        "description": "Saigon Express Glebe Hill: Vietnamese restaurant and takeaway at Glebe Hill Village, Howrah, on Hobart's Eastern Shore. Pho, banh mi and more."
+      },
+      "sorell": {
+        "title": "Vietnamese Restaurant Sorell",
+        "description": "Saigon Express Sorell: Vietnamese restaurant and takeaway on Gordon Street, Sorell. Pho, banh mi, rice paper rolls and Asian food. Hours and directions."
+      },
+      "sorellGateway": {
+        "title": "Vietnamese Takeaway Sorell Gateway",
+        "description": "Saigon Express Gateway Sorell: Vietnamese takeaway at Gateway Shopping Centre, Sorell. Banh mi, pho and rice paper rolls for a quick lunch."
+      }
     }
   },
   "Breadcrumbs": {
@@ -100,7 +213,8 @@
     "home": "Home",
     "menu": "Menu",
     "catering": "Catering",
-    "news": "News"
+    "news": "News",
+    "stores": "Stores"
   },
   "LocaleSwitcher": {
     "label": "Language",
@@ -133,9 +247,9 @@
   },
   "CookieConsent": {
     "ariaLabel": "Cookie consent",
-    "message": "We use essential cookies so you can order, stay signed in, and use your cart. With your permission, we also use analytics cookies to understand site traffic. Learn more in our",
+    "message": "We use essential cookies so you can order, stay signed in, and use your cart. With your permission, we also use analytics and advertising cookies to understand site traffic and measure our ads. Learn more in our",
     "privacyPolicy": "Privacy Policy",
-    "essentialOnly": "Essential only (no analytics)",
+    "essentialOnly": "Essential only",
     "accept": "Accept all"
   },
   "Home": {
@@ -145,10 +259,10 @@
       "warehouse": "Warehouse Portal"
     },
     "hero": {
-      "badge": "MADE FRESH DAILY · TASMANIA",
+      "badge": "MADE FRESH DAILY · HOBART, TASMANIA",
       "titleLine1": "Authentic Vietnamese.",
       "titleLine2": "Every Single Day.",
-      "description": "Tasmania's home for fresh bánh mì, pho, bún bowls, and Vietnamese street food — crafted from scratch at 8 locations across the island.",
+      "description": "Hobart's home for fresh bánh mì, pho, bún bowls and Vietnamese street food — crafted from scratch at 8 locations across Tasmania.",
       "orderOnline": "Order Online",
       "catering": "🍱 Catering",
       "findUs": "Find Us"
@@ -295,7 +409,9 @@
       "findStore": "Find a Store",
       "careers": "Careers",
       "faq": "FAQ",
-      "news": "News"
+      "news": "News",
+      "storesTitle": "Our Stores",
+      "nutrition": "Nutrition"
     }
   },
   "Careers": {
@@ -417,7 +533,7 @@
       "badge": "BÁNH MÌ CATERING HOBART",
       "titleLine1": "Catering for",
       "titleLine2": "Every Occasion",
-      "description": "Authentic Vietnamese catering delivered fresh across Tasmania — from office lunches to gala dinners.",
+      "description": "Authentic Vietnamese catering delivered fresh across Hobart and Tasmania — from office lunches and corporate events to parties and gala dinners.",
       "ctaPacks": "View Catering Packs",
       "ctaMenu": "Full Menu & Prices",
       "ctaQuote": "Request a Quote"
@@ -1487,9 +1603,9 @@
   },
   "Menu": {
     "hero": {
-      "eyebrow": "Fresh Daily · Tasmania",
-      "heading": "Our Food",
-      "subheading": "From our signature Bánh Mì to hearty Phở and refreshing Rice Paper Rolls, every item is made fresh daily with authentic Vietnamese flavours.",
+      "eyebrow": "Fresh Daily · Hobart, Tasmania",
+      "heading": "Our Vietnamese Menu",
+      "subheading": "From our signature bánh mì to hearty pho, laksa and fresh rice paper rolls, every dish is made fresh daily in Hobart with authentic Vietnamese flavours.",
       "ctaMenu": "View Menu",
       "ctaStore": "Find Your Nearest Store",
       "ctaDelivery": "Order Delivery"
@@ -1895,8 +2011,8 @@
   "StoreFinder": {
     "hero": {
       "eyebrow": "Find Us",
-      "heading": "8 Locations Across Tasmania",
-      "subheading": "From Hobart CBD to Sorell — fresh bánh mì is always nearby"
+      "heading": "8 Vietnamese Restaurants Across Tasmania",
+      "subheading": "North Hobart, Hobart CBD, Sandy Bay, Kingston, Howrah and Sorell — fresh bánh mì and pho are always nearby"
     },
     "list": {
       "empty": "No active store locations available.",
@@ -1907,7 +2023,8 @@
     "card": {
       "getDirections": "Get Directions",
       "orderDelivery": "🚗 Order Delivery",
-      "orderPickup": "🛒 Order Pickup"
+      "orderPickup": "🛒 Order Pickup",
+      "storeDetails": "Store details"
     },
     "map": {
       "tasmaniaTitle": "Map of Tasmania, Australia",
@@ -2670,6 +2787,68 @@
       "copySuccess": "Đã sao chép liên kết!",
       "copySuccessDescription": "Chia sẻ ở bất kỳ đâu bạn muốn.",
       "copyError": "Không thể sao chép liên kết."
+    }
+  },
+  "StorePage": {
+    "eyebrow": "Vietnamese Restaurant & Takeaway · {suburb}",
+    "eyebrowBar": "Vietnamese Restaurant & Bar · {suburb}",
+    "halalBadge": "Halal",
+    "details": {
+      "addressHeading": "Address",
+      "phoneHeading": "Phone",
+      "emailHeading": "Email",
+      "hoursHeading": "Opening hours",
+      "closed": "Closed",
+      "days": {
+        "mon": "Monday",
+        "tue": "Tuesday",
+        "wed": "Wednesday",
+        "thu": "Thursday",
+        "fri": "Friday",
+        "sat": "Saturday",
+        "sun": "Sunday"
+      }
+    },
+    "cta": {
+      "orderOnline": "Order Online",
+      "getDirections": "Get Directions",
+      "viewMenu": "View Menu"
+    },
+    "menu": {
+      "heading": "On the menu at {name}",
+      "body": "Vietnamese food made fresh every day. Choose a category to see the dishes and order online.",
+      "fullMenu": "See the full menu"
+    },
+    "nearby": {
+      "heading": "Vietnamese food near {suburb}",
+      "body": "{name} is a short trip from {suburbs}. Order online and your food will be ready when you arrive."
+    },
+    "services": {
+      "heading": "More from Saigon Express",
+      "cateringTitle": "Catering in {area}",
+      "cateringBody": "Platters, bánh mì boxes and rice paper rolls for offices, parties and events, delivered fresh.",
+      "cateringCta": "Explore catering",
+      "dealsTitle": "Deals and promotions",
+      "dealsBody": "Lunch deals, meal deals and app-only offers on your favourites.",
+      "dealsCta": "See current deals"
+    },
+    "otherStores": {
+      "heading": "Other Saigon Express stores",
+      "all": "All store locations"
+    },
+    "map": {
+      "title": "Map showing {name}"
+    },
+    "intro": {
+      "generic": "{name} is our Vietnamese restaurant and takeaway at {address}. Enjoy bánh mì, pho, rice paper rolls and more, made fresh every day, or order online for pickup and delivery.",
+      "northHobart": "Saigon Express North Hobart is our Vietnamese restaurant and takeaway at {address}, on the Elizabeth Street restaurant strip. Come in for lunch or dinner — bánh mì, pho, rice paper rolls, laksa and vermicelli bowls, made fresh every day — or order online for pickup and delivery.",
+      "loungeBar": "Saigon Express Lounge & Bar is our Vietnamese restaurant and bar at {address}, a few doors from Saigon Express North Hobart. Settle in for lunch, dinner and drinks with the Vietnamese dishes Hobart knows us for, made fresh every day.",
+      "hobartCbd": "Saigon Express Hobart CBD is our Vietnamese restaurant and takeaway at {address}, in the middle of the city. It is a quick stop for lunch in Hobart CBD: bánh mì, pho, rice paper rolls, and rice and noodle dishes made fresh every day, to eat in, take away or order online.",
+      "sandyBay": "Saigon Express Sandy Bay is our halal Vietnamese restaurant at {address}, near the University of Tasmania's Sandy Bay campus. Enjoy halal pho, bánh mì, rice paper rolls and more, made fresh every day — dine in, take away or order online.",
+      "kingston": "Saigon Express Kingston is our Vietnamese restaurant and takeaway at {address}. It serves Kingston and the Kingborough area with bánh mì, pho, rice paper rolls, and rice and noodle dishes made fresh every day. Order online for pickup or delivery.",
+      "glebeHill": "Saigon Express Glebe Hill is our Vietnamese restaurant and takeaway at {address}, on Hobart's Eastern Shore. Pick up bánh mì, pho, rice paper rolls, and rice and noodle dishes made fresh every day, or order online for delivery.",
+      "sorell": "Saigon Express Sorell is our Vietnamese restaurant and takeaway at {address}. Stop in for bánh mì, pho, rice paper rolls, and rice and noodle dishes made fresh every day, or order online for pickup and delivery.",
+      "sorellGateway": "Saigon Express Gateway Sorell is our Vietnamese takeaway at {address}. Grab a bánh mì, pho or rice paper rolls while you shop, made fresh every day, or order ahead online."
     }
   }
 }

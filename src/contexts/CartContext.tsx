@@ -5,6 +5,7 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { toast } from "sonner";
 import type { ItemCustomisation } from "@/components/ItemCustomiseModal";
+import { trackAddToCart } from "@/lib/analytics";
 import type { FoodContent } from "@/types/FoodContent";
 import type { MenuItemIngredient } from "@/types/MenuItem";
 
@@ -69,6 +70,16 @@ const useCartStore = create<CartStore>()(
         set((state) => ({
           cart: [...state.cart, { cartLineId: generateLineId(), item, qty, customisation }],
         }));
+        trackAddToCart(
+          {
+            id: item.id,
+            name: item.name,
+            category: item.category,
+            price: parseFloat(item.price) + (customisation?.extraPrice ?? 0),
+            quantity: qty,
+          },
+          "menu",
+        );
         if (!silent) toast.success(`${item.name} added to cart`);
       },
       removeFromCart: (cartLineId) =>

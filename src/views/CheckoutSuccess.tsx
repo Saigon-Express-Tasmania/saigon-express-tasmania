@@ -5,6 +5,7 @@ import Link from "@/components/link";
 import { useTranslations } from "next-intl";
 import { CheckCircle, ShoppingCart, MapPin, Navigation } from "lucide-react";
 import { useCart } from "@/contexts/CartContext";
+import { trackPendingPurchase } from "@/lib/analytics";
 import { invokeEdgeFunction } from "@/lib/supabase/edge-functions";
 
 type CheckoutSuccessProps = {
@@ -20,6 +21,11 @@ export default function CheckoutSuccess({ orderId, sessionId }: CheckoutSuccessP
   useEffect(() => {
     clearCart();
   }, [clearCart]);
+
+  useEffect(() => {
+    // The order saved before the Stripe redirect (see views/Checkout.tsx).
+    trackPendingPurchase(orderId ?? sessionId);
+  }, [orderId, sessionId]);
 
   useEffect(() => {
     if (!orderId && !sessionId) return;

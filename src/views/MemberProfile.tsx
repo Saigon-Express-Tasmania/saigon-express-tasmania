@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import AppImage from "@/components/AppImage";
+import MemberAvatar from "@/components/MemberAvatar";
 import WholesaleFormSelect, {
   type WholesaleFormSelectOption,
 } from "@/components/WholesaleFormSelect";
@@ -451,19 +451,18 @@ export default function MemberProfile() {
             <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
               <div className="mx-auto w-full max-w-xs shrink-0 text-center lg:mx-0 lg:w-auto">
                 <div className="relative mx-auto mb-3 flex h-50 w-50 items-center justify-center overflow-hidden rounded-lg border border-primary/20 bg-primary/10 p-1">
-                  {avatarPreviewUrl ? (
-                    <AppImage
-                      src={avatarPreviewUrl}
-                      alt={displayName}
-                      width={80}
-                      height={80}
-                      className="h-full w-full object-contain"
-                    />
-                  ) : (
-                    <span className="text-2xl font-semibold text-primary">
-                      {getInitials(profile)}
-                    </span>
-                  )}
+                  <MemberAvatar
+                    src={avatarPreviewUrl}
+                    alt={displayName}
+                    width={80}
+                    height={80}
+                    className="h-full w-full object-contain"
+                    fallback={
+                      <span className="text-2xl font-semibold text-primary">
+                        {getInitials(profile)}
+                      </span>
+                    }
+                  />
                   {isUploading ? (
                     <div className="absolute inset-0 flex items-center justify-center bg-black/60">
                       <Loader2 className="h-5 w-5 animate-spin text-primary" />

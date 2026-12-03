@@ -10,6 +10,11 @@ import {
 } from "@/lib/google-maps-embed";
 import { categoryDisplaySortRank } from "@/lib/category-sort";
 import { storeAnchorId } from "@/lib/json-ld/homepage";
+import {
+  storeDisplayName,
+  storePageInfo,
+  storePagePath,
+} from "@/lib/store-pages";
 import type { StoreLocation } from "@/types";
 
 // Parse hours JSON from DB: { mon: "11:00 AM - 8:30 PM", ... }
@@ -140,9 +145,15 @@ export default function StoreFinder({ stores }: StoreFinderProps) {
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 mb-0.5 flex-wrap">
-                            <span className="font-semibold text-sm text-brand-dark leading-snug">
-                              {store.name}
-                            </span>
+                            <h2 className="font-semibold text-sm text-brand-dark leading-snug">
+                              <Link
+                                href={storePagePath(store)}
+                                onClick={(e) => e.stopPropagation()}
+                                className="hover:text-brand-red transition-colors"
+                              >
+                                {storeDisplayName(store)}
+                              </Link>
+                            </h2>
                             <span
                               className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                                 open
@@ -154,7 +165,7 @@ export default function StoreFinder({ stores }: StoreFinderProps) {
                                 ? t("list.statusOpen")
                                 : t("list.statusClosed")}
                             </span>
-                            {store.name.toLowerCase().includes("sandy bay") && (
+                            {storePageInfo(store).halal && (
                               <span className="text-[10px] px-2 py-0.5 bg-green-100 text-green-700 font-bold uppercase tracking-wide rounded-full">
                                 {t("list.halalBadge")}
                               </span>
@@ -203,6 +214,13 @@ export default function StoreFinder({ stores }: StoreFinderProps) {
                     {isSelected && (
                       <div className="px-4 pb-4 pt-0 border-t border-gray-100 mt-0">
                         <div className="flex items-center gap-2 flex-wrap pt-3">
+                          <Link
+                            href={storePagePath(store)}
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-dark border border-brand-dark/30 px-3 py-1.5 hover:border-brand-dark transition-colors"
+                          >
+                            {t("card.storeDetails")}
+                          </Link>
                           <a
                             href={`https://maps.google.com/?q=${encodeURIComponent(store.address)}`}
                             target="_blank"
@@ -260,7 +278,9 @@ export default function StoreFinder({ stores }: StoreFinderProps) {
               referrerPolicy="no-referrer-when-downgrade"
               title={
                 selectedStore
-                  ? t("map.storeTitle", { store: selectedStore.name })
+                  ? t("map.storeTitle", {
+                      store: storeDisplayName(selectedStore),
+                    })
                   : t("map.tasmaniaTitle")
               }
             />

@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { toast } from "sonner";
+import { trackAddToCart } from "@/lib/analytics";
 import type { ItemCustomisation } from "@/lib/product-customizations";
 
 export type CateringCartItem = {
@@ -96,6 +97,15 @@ const useCateringCartStore = create<CateringCartStore>()(
         }),
       clearCartHighlight: () => set({ highlightLineKey: null }),
       addToCart: (product, options) => {
+        trackAddToCart(
+          {
+            id: product.productId,
+            name: product.productName,
+            price: product.unitPrice,
+            quantity: options?.customisation?.qty ?? 1,
+          },
+          "catering",
+        );
         set((state) => {
           const customisation = options?.customisation;
           const qty = customisation?.qty ?? 1;

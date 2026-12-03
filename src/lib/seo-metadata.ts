@@ -127,6 +127,68 @@ export function toMetaDescription(text: string, maxLength = 160): string {
   return `${(lastSpace > maxLength * 0.6 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`;
 }
 
+/**
+ * A data-driven description, extended with a keyword-led call to action when
+ * the two fit a search snippet together. Product descriptions are often one
+ * short line ("Grilled pork, pickles, coriander"), which says nothing about
+ * where to order it.
+ */
+export function withDescriptionSuffix(
+  description: string,
+  suffix: string,
+  maxLength = 160,
+): string {
+  const base = toMetaDescription(description, maxLength);
+  if (!base || !suffix) return base;
+  const sentence = /[.!?…]$/.test(base) ? base : `${base}.`;
+  const combined = `${sentence} ${suffix}`;
+  return combined.length <= maxLength ? combined : base;
+}
+
+/** "Bánh Mì" / "Chef's Suggestions" → "banh-mi" / "chef-s-suggestions". */
+export function seoSlug(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .replace(/đ/gi, "d")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+/** ISO 3166-2 region and default place for the `geo.*` meta tags (read by Bing). */
+const GEO_REGION = "AU-TAS";
+const GEO_DEFAULT_PLACE = "Hobart, Tasmania";
+
+export type SeoGeo = {
+  /** Suburb or town, e.g. "Sandy Bay". */
+  placename: string;
+  lat?: string | number | null;
+  lng?: string | number | null;
+};
+
+/** `geo.region` / `geo.placename` (+ `geo.position` and `ICBM` for one place). */
+function geoMetaTags(geo?: SeoGeo): Record<string, string> {
+  const tags: Record<string, string> = {
+    "geo.region": GEO_REGION,
+    "geo.placename": geo?.placename
+      ? `${geo.placename}, Tasmania`
+      : GEO_DEFAULT_PLACE,
+  };
+  const lat = Number(geo?.lat);
+  const lng = Number(geo?.lng);
+  if (
+    geo?.lat != null &&
+    geo?.lng != null &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lng)
+  ) {
+    tags["geo.position"] = `${lat};${lng}`;
+    tags.ICBM = `${lat}, ${lng}`;
+  }
+  return tags;
+}
+
 export const NOINDEX_ROBOTS: NonNullable<Metadata["robots"]> = {
   index: false,
   follow: false,
@@ -150,6 +212,8 @@ export type PageMetadataInput = {
   absoluteTitle?: boolean;
   /** `noindex, follow` — for thin variants such as search results. */
   noindex?: boolean;
+  /** Location of the page's subject (a store page); defaults to Hobart. */
+  geo?: SeoGeo;
   article?: {
     publishedTime?: string | null;
     modifiedTime?: string | null;
@@ -218,6 +282,8 @@ export function buildPageMetadata(input: PageMetadataInput): Metadata {
       description: input.description,
       images: images.map(({ url: imageUrl, alt }) => ({ url: imageUrl, alt })),
     },
+    // `other` is replaced, not merged, by a page that sets it: always whole.
+    other: geoMetaTags(input.geo),
     ...(input.noindex
       ? { robots: { index: false, follow: true } }
       : {}),
@@ -239,6 +305,18 @@ export async function siteMetadata(locale: string): Promise<Metadata> {
   const googleVerification =
     process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION?.trim();
   const bingVerification = process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION?.trim();
+  // Meta Business settings → Brand safety → Domains. A verified domain is
+  // needed to run Meta ads that optimise for on-site events.
+  const facebookVerification =
+    process.env.NEXT_PUBLIC_FACEBOOK_DOMAIN_VERIFICATION?.trim();
+  const facebookAppId = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID?.trim();
+  const verificationOther = {
+    ...(bingVerification ? { "msvalidate.01": bingVerification } : {}),
+    ...(facebookVerification
+      ? { "facebook-domain-verification": facebookVerification }
+      : {}),
+  };
+  const hasVerificationOther = Object.keys(verificationOther).length > 0;
 
   return {
     metadataBase: new URL(CANONICAL_SITE_ORIGIN),
@@ -268,13 +346,16 @@ export async function siteMetadata(locale: string): Promise<Metadata> {
       images: [OG_IMAGES.home],
     },
     twitter: { card: "summary_large_image" },
-    ...(googleVerification || bingVerification
+    category: "restaurant",
+    // Phone numbers are already `tel:` links; stop iOS re-linking other digits.
+    formatDetection: { telephone: false },
+    other: geoMetaTags(),
+    ...(facebookAppId ? { facebook: { appId: facebookAppId } } : {}),
+    ...(googleVerification || hasVerificationOther
       ? {
           verification: {
             ...(googleVerification ? { google: googleVerification } : {}),
-            ...(bingVerification
-              ? { other: { "msvalidate.01": bingVerification } }
-              : {}),
+            ...(hasVerificationOther ? { other: verificationOther } : {}),
           },
         }
       : {}),

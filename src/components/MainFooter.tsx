@@ -12,8 +12,15 @@ import { useSiteSetting } from "@/contexts/SiteContentContext";
 const Newsletter = dynamic(() => import("@/components/Newsletter"));
 import { openCookieSettings } from "@/lib/cookie-consent";
 import { LOGO_IMG_CLASS, LOGO_INTRINSIC, LOGO_URL } from "@/lib/site-images";
+import { storeDisplayName, storePagePath } from "@/lib/store-pages";
+import type { StoreLocation } from "@/types";
 
-export default function MainFooter() {
+type MainFooterProps = {
+  /** Active stores, for the "Our Stores" links. */
+  storeLocations?: StoreLocation[];
+};
+
+export default function MainFooter({ storeLocations = [] }: MainFooterProps) {
   const t = useTranslations("Home");
   const { cartCount } = useCart();
   const facebookPageLink = useSiteSetting("facebook_page_link")?.trim();
@@ -29,8 +36,16 @@ export default function MainFooter() {
     { href: "/faq", label: t("footer.quickLinks.faq") },
   ] as const;
 
+  const footerStores = [...storeLocations]
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((store) => ({
+      href: storePagePath(store),
+      // "Saigon Express North Hobart" → "North Hobart" under "Our Stores".
+      label: storeDisplayName(store).replace(/^Saigon Express\s+/, ""),
+    }));
+
   const nutritionLinks = [
-    { href: "/nutrition", label: "Nutrition" },
+    { href: "/nutrition", label: t("footer.nutrition") },
     { href: "/terms-of-service#food-safety", label: t("footer.foodSafety") },
     // { href: "/dietary", label: "Dietary" },
     // { href: "/allergen", label: "Allergen" },
@@ -78,6 +93,12 @@ export default function MainFooter() {
                 </a>
               ) : null}
             </div>
+            {/* The site's only language switcher while the header one is hidden. */}
+            <LocaleSwitcher
+              className="mt-5"
+              linkClassName="hover:text-white"
+              activeClassName="text-white"
+            />
           </div>
 
           {/* Quick links */}
@@ -115,6 +136,26 @@ export default function MainFooter() {
                 </li>
               ))}
             </ul>
+
+            {footerStores.length > 0 ? (
+              <>
+                <h3 className="text-white font-semibold text-sm mt-8 mb-4 uppercase tracking-wider">
+                  {t("footer.storesTitle")}
+                </h3>
+                <ul className="space-y-2.5 text-sm">
+                  {footerStores.map((store) => (
+                    <li key={store.href}>
+                      <Link
+                        href={store.href}
+                        className="hover:text-white transition-colors"
+                      >
+                        {store.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
           </div>
 
           {/* Portals */}
@@ -186,11 +227,6 @@ export default function MainFooter() {
         <div className="border-t border-white/10 pt-6 flex flex-col md:flex-row items-center justify-between gap-3 text-xs text-white/60">
           <p>{t("footer.copyright", { year: new Date().getFullYear() })}</p>
           <div className="flex flex-wrap items-center justify-center gap-4">
-            <LocaleSwitcher
-              className="text-xs"
-              linkClassName="hover:text-white"
-              activeClassName="text-white"
-            />
             <Link href="/stores" className="hover:text-white transition-colors">
               {t("footer.findStore")}
             </Link>

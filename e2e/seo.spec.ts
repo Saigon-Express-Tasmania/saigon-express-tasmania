@@ -176,6 +176,14 @@ test.describe("seo", () => {
       "sitemap has no menu category entries",
     ).toBe(true);
 
+    for (const prefix of ["", "/vi"]) {
+      const pattern = new RegExp(`^${prefix}/stores/[^/?]+$`);
+      expect(
+        entries.some((entry) => pattern.test(entry.path)),
+        `sitemap has no ${prefix}/stores/<store> entries`,
+      ).toBe(true);
+    }
+
     for (const entry of entries) {
       expect(
         Object.keys(entry.alternates).sort(),
@@ -294,6 +302,10 @@ test.describe("seo", () => {
       ["/vi", ["Organization", "WebSite", "Restaurant"]],
       ["/menu", ["Menu"]],
       ["/stores", ["Restaurant"]],
+      [firstOf(/^\/stores\/[^/?]+$/), ["Restaurant", "BreadcrumbList"]],
+      [firstOf(/^\/vi\/stores\/[^/?]+$/), ["Restaurant", "BreadcrumbList"]],
+      ["/catering", ["Service"]],
+      ["/wholesale", ["Service"]],
       ["/faq", ["FAQPage"]],
       [firstOf(/^\/menu\/[^/?]+$/), ["MenuItem", "BreadcrumbList"]],
       [firstOf(/^\/catering\/[^/?]+$/), ["Product", "BreadcrumbList"]],
@@ -306,6 +318,133 @@ test.describe("seo", () => {
       const types = jsonLdTypes(html);
       for (const type of expectedTypes) {
         expect(types, `${path} JSON-LD types`).toContain(type);
+      }
+    }
+  });
+
+  test("store pages target their suburb and link to each other", async ({ fetchPage }) => {
+    const entries = await fetchSitemap(fetchPage);
+    const storePaths = entries
+      .map((entry) => entry.path)
+      .filter((path) => /^\/stores\/[^/?]+$/.test(path));
+    expect(storePaths.length).toBeGreaterThan(1);
+
+    // The store finder is how crawlers (and people) reach each store page.
+    const finderHtml = await (await fetchPage("/stores")).text();
+    for (const path of storePaths) {
+      expect(finderHtml, `/stores links to ${path}`).toContain(`href="${path}"`);
+    }
+
+    for (const path of storePaths) {
+      const html = await (await fetchPage(path)).text();
+
+      const restaurant = jsonLdNodes(html).find(
+        (node) => node["@type"] === "Restaurant",
+      );
+      expect(restaurant, `${path} Restaurant JSON-LD`).toBeTruthy();
+      expect(toPath(String(restaurant!.url)), `${path} Restaurant url`).toBe(path);
+      const address = restaurant!.address as Record<string, unknown> | undefined;
+      expect(address?.streetAddress, `${path} street address`).toBeTruthy();
+      expect(address?.addressRegion, `${path} region`).toBe("TAS");
+
+      expect(
+        firstMatch(html, /<meta name="geo\.region" content="([^"]*)"/),
+        `${path} geo.region`,
+      ).toBe("AU-TAS");
+      expect(
+        firstMatch(html, /<meta name="geo\.placename" content="([^"]*)"/),
+        `${path} geo.placename`,
+      ).toBeTruthy();
+
+      expect(
+        storePaths.some(
+          (other) => other !== path && html.includes(`href="${other}"`),
+        ),
+        `${path} links to another store`,
+      ).toBe(true);
+    }
+
+    for (const path of ["/stores/no-such-store", "/vi/stores/no-such-store"]) {
+      const response = await fetchPage(path);
+      expect(response.status(), path).toBe(404);
+      expect(await response.text(), path).toContain("noindex");
+    }
+  });
+
+  test("titles carry the place people search for", async ({ fetchPage }) => {
+    const entries = await fetchSitemap(fetchPage);
+    const firstOf = (pattern: RegExp) =>
+      entries.find((entry) => pattern.test(entry.path))?.path;
+    const PLACE = /Hobart|Tasmania|Sandy Bay|Kingston|Howrah|Glebe Hill|Sorell/;
+
+    for (const path of [
+      "/",
+      "/menu",
+      "/catering",
+      "/wholesale",
+      "/wholesale/landing-shop",
+      "/franchise",
+      "/stores",
+      "/promotions",
+      firstOf(/^\/stores\/[^/?]+$/),
+      firstOf(/^\/menu\?category=/),
+      firstOf(/^\/menu\/[^/?]+$/),
+      firstOf(/^\/catering\/[^/?]+$/),
+    ]) {
+      expect(path, "sitemap entry for a keyword page").toBeTruthy();
+      const html = await (await fetchPage(path!)).text();
+      const title = firstMatch(html, /<title>([^<]*)<\/title>/) ?? "";
+      // The brand suffix itself contains "Tasmania": check what comes before it.
+      const ownTitle = title.replace(BRAND, "");
+      expect(ownTitle, `${path} title "${title}"`).toMatch(PLACE);
+    }
+  });
+
+  test("social tags are complete on shared pages", async ({ fetchPage }) => {
+    const entries = await fetchSitemap(fetchPage);
+    const firstOf = (pattern: RegExp) =>
+      entries.find((entry) => pattern.test(entry.path))?.path;
+
+    for (const path of [
+      "/",
+      "/catering",
+      firstOf(/^\/stores\/[^/?]+$/),
+      firstOf(/^\/menu\/[^/?]+$/),
+    ]) {
+      expect(path, "sitemap entry for a shared page").toBeTruthy();
+      const html = await (await fetchPage(path!)).text();
+      for (const property of [
+        "og:title",
+        "og:description",
+        "og:site_name",
+        "og:locale",
+        "og:type",
+      ]) {
+        expect(
+          firstMatch(html, new RegExp(`<meta property="${property}" content="([^"]*)"`)),
+          `${path} ${property}`,
+        ).toBeTruthy();
+      }
+      for (const name of ["twitter:card", "twitter:title", "twitter:image"]) {
+        expect(
+          firstMatch(html, new RegExp(`<meta name="${name}" content="([^"]*)"`)),
+          `${path} ${name}`,
+        ).toBeTruthy();
+      }
+    }
+  });
+
+  test("marketing tags are not in the server HTML before consent", async ({ fetchPage }) => {
+    for (const path of ["/", "/menu", "/checkout"]) {
+      const html = await (await fetchPage(path)).text();
+      for (const tracker of [
+        "googletagmanager.com/gtag/js",
+        "connect.facebook.net",
+        "googleadservices.com",
+      ]) {
+        expect(html, `${path} must not load ${tracker} before consent`).not.toContain(
+          tracker,
+        );
       }
     }
   });

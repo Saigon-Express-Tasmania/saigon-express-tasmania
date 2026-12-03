@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import JsonLd from "@/components/JsonLd";
+import OpenGraphTags from "@/components/OpenGraphTags";
+import TrackViewItem from "@/components/TrackViewItem";
 import {
   loadCateringItemForRequest,
   loadCateringItemPageData,
@@ -10,7 +12,10 @@ import {
   cateringItemDetailPath,
   cateringListPath,
 } from "@/lib/catering-item-routes";
-import { buildCateringProductNode } from "@/lib/json-ld/catering";
+import {
+  buildCateringProductNode,
+  buildCateringProductOpenGraph,
+} from "@/lib/json-ld/catering";
 import { buildBreadcrumbList, schemaGraph } from "@/lib/json-ld/shared";
 import { ProductCustomizationsProvider } from "@/contexts/ProductCustomizationsContext";
 import {
@@ -19,6 +24,7 @@ import {
   buildPageMetadata,
   getSeoTranslations,
   toMetaDescription,
+  withDescriptionSuffix,
 } from "@/lib/seo-metadata";
 import { pickMenuImageUrl } from "@/types";
 import CateringItemView from "@/views/CateringItem";
@@ -46,10 +52,14 @@ export async function generateMetadata({
     locale,
     path: cateringItemDetailPath(item),
     title: t("cateringItem.title", { name: item.name }),
-    description: toMetaDescription(
-      item.description?.trim() ||
-        t("cateringItem.fallbackDescription", { name: item.name }),
-    ),
+    description: item.description?.trim()
+      ? withDescriptionSuffix(
+          item.description,
+          t("cateringItem.descriptionSuffix"),
+        )
+      : toMetaDescription(
+          t("cateringItem.fallbackDescription", { name: item.name }),
+        ),
     image: imageUrl ? { url: imageUrl, alt: item.name } : OG_IMAGES.catering,
   });
 }
@@ -82,6 +92,8 @@ export default async function LocaleCateringItemPage({ params }: PageProps) {
     ),
   );
 
+  const productTags = buildCateringProductOpenGraph(item);
+
   return (
     <ProductCustomizationsProvider
       catalog={data.customizationsCatalog}
@@ -90,6 +102,14 @@ export default async function LocaleCateringItemPage({ params }: PageProps) {
       kind="catering"
     >
       <JsonLd data={jsonLd} />
+      <OpenGraphTags tags={productTags} />
+      <TrackViewItem
+        id={item.id}
+        name={item.name}
+        category={item.category}
+        price={productTags["product:price:amount"]}
+        channel="catering"
+      />
       <CateringItemView item={item} packs={data.packs} />
     </ProductCustomizationsProvider>
   );

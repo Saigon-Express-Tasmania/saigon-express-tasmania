@@ -21,8 +21,9 @@
  *                                 non-brand keywords by volume: >= p1 → P1, >= p2 → P2, else P3.
  *   discover [--add]              Read live menu items, catering products and store suburbs from Supabase and list
  *                                 the ones no keyword covers yet. --add appends them as P3 rows to review.
- *   audit [--limit 8]             For every static page (STATIC_PAGES in src/lib/seo-metadata.ts), check its
- *                                 title and description in messages/{en,vi}.json → Metadata.pages against the
+ *   audit [--limit 8]             For every static page (STATIC_PAGES in src/lib/seo-metadata.ts), store page
+ *                                 (/stores/<slug>) and hand-written menu category, check its
+ *                                 title and description in messages/{en,vi}.json → Metadata against the
  *                                 keywords targeted at that page: which appear, which strong P1 keywords are
  *                                 missing, and whether the title/description length suits Google results.
  *                                 Read-only: titles and descriptions are edited by hand.
@@ -492,7 +493,55 @@ function readStaticPages() {
 function readPageCopy(locale) {
   const file = path.join(root, `messages/${locale}.json`);
   const messages = JSON.parse(fs.readFileSync(file, "utf8"));
-  return messages.Metadata?.pages ?? {};
+  return messages.Metadata ?? {};
+}
+
+/** `key: "northHobart", slug: "north-hobart"` pairs in store-pages.ts → { "north-hobart": "northHobart" }. */
+function readStorePages() {
+  const source = fs.readFileSync(path.join(root, "src/lib/store-pages.ts"), "utf8");
+  return Object.fromEntries(
+    [...source.matchAll(/key:\s*"(\w+)",\s*slug:\s*"([^"]+)"/g)].map((m) => [m[2], m[1]]),
+  );
+}
+
+/** Same as `seoSlug` in src/lib/seo-metadata.ts: "Bánh Mì" → "banh-mi". */
+function categorySlug(alias) {
+  return stripAccents(decodeURIComponent(alias.replace(/\+/g, " ")).toLowerCase())
+    .replace(/đ/g, "d")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+/**
+ * Where a target page's title and description live in the messages file:
+ *   /menu                    → Metadata.pages.menu
+ *   /stores/north-hobart     → Metadata.store.northHobart
+ *   /menu?category=banh-mi   → Metadata.category.menu.overrides.banh-mi
+ * Returns null for pages whose copy is not hand-written (item pages, and
+ * categories that use the title template).
+ */
+function resolveCopy(pagePath, metadata, staticPages, storePages) {
+  const staticKey = staticPages[pagePath];
+  if (staticKey) {
+    return {
+      where: `Metadata.pages.${staticKey}`,
+      page: metadata.pages?.[staticKey],
+      isHome: staticKey === "home",
+    };
+  }
+  const storeSlug = pagePath.match(/^\/stores\/([^/?]+)$/)?.[1];
+  if (storeSlug && storePages[storeSlug]) {
+    const key = storePages[storeSlug];
+    return { where: `Metadata.store.${key}`, page: metadata.store?.[key] };
+  }
+  const category = pagePath.match(/^(\/[^?]+)\?category=(.+)$/);
+  const catalogKey = category && staticPages[category[1]];
+  if (catalogKey) {
+    const slug = categorySlug(category[2]);
+    const page = metadata.category?.[catalogKey]?.overrides?.[slug];
+    if (page) return { where: `Metadata.category.${catalogKey}.overrides.${slug}`, page };
+  }
+  return null;
 }
 
 const fold = (text) => stripAccents(text.toLowerCase());
@@ -509,6 +558,7 @@ function matchKind(keyword, copy) {
 function cmdAudit(flags) {
   const rows = readKeywords();
   const staticPages = readStaticPages();
+  const storePages = readStorePages();
   const copy = { en: readPageCopy("en"), vi: readPageCopy("vi") };
   const limit = Number(flags.limit ?? 8);
   const brandSuffix = " | Saigon Express Tasmania";
@@ -521,25 +571,25 @@ function cmdAudit(flags) {
     const isVi = r.target_page === "/vi" || r.target_page.startsWith("/vi/");
     const locale = isVi ? "vi" : "en";
     const pagePath = isVi ? r.target_page.slice(3) || "/" : r.target_page;
-    const key = staticPages[pagePath];
-    if (!key) {
+    const resolved = resolveCopy(pagePath, copy[locale], staticPages, storePages);
+    if (!resolved) {
       dynamic.add(r.target_page);
       continue;
     }
-    const id = `${locale}:${key}`;
-    if (!targets.has(id)) targets.set(id, { locale, key, pagePath, rows: [] });
+    const id = `${locale}:${pagePath}`;
+    if (!targets.has(id)) targets.set(id, { locale, pagePath, ...resolved, rows: [] });
     targets.get(id).rows.push(r);
   }
 
   for (const t of [...targets.values()].sort((a, b) => a.locale.localeCompare(b.locale))) {
-    const page = copy[t.locale][t.key];
+    const page = t.page;
     const label = `${t.locale === "vi" ? "/vi" : ""}${t.pagePath === "/" && t.locale === "vi" ? "" : t.pagePath}`;
-    console.log(`\n=== ${label} (Metadata.pages.${t.key}, ${t.locale}) ===`);
+    console.log(`\n=== ${label} (${t.where}, ${t.locale}) ===`);
     if (!page) {
       console.log("  No title/description in messages file.");
       continue;
     }
-    const fullTitle = t.key === "home" ? page.title : `${page.title}${brandSuffix}`;
+    const fullTitle = t.isHome ? page.title : `${page.title}${brandSuffix}`;
     console.log(`  Title (${fullTitle.length} chars${fullTitle.length > 60 ? ", over 60: may be cut off in Google" : ""}): ${fullTitle}`);
     const d = page.description ?? "";
     const dNote = d.length > 160 ? ", over 160: may be cut off" : d.length < 70 ? ", under 70: too short" : "";
@@ -564,11 +614,14 @@ function cmdAudit(flags) {
 
   if (dynamic.size) {
     console.log(
-      `\nNot audited (data-driven or not a static page): ${[...dynamic].sort().join(", ")}.` +
+      `\nNot audited (data-driven, or a category that uses the title template): ${[...dynamic].sort().join(", ")}.` +
         "\nMenu/catering item titles come from product names in Supabase; check those pages in Search Console.",
     );
   }
-  console.log("\nEdit titles and descriptions in messages/en.json and messages/vi.json → Metadata.pages.");
+  console.log(
+    "\nEdit titles and descriptions in messages/en.json and messages/vi.json → Metadata.pages (static pages)," +
+      "\nMetadata.store (store pages) and Metadata.category.<page>.overrides (menu categories).",
+  );
 }
 
 // ---------------------------------------------------------------------------

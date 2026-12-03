@@ -20,13 +20,26 @@ The keyword list Saigon Express Tasmania targets in search, and the routine for 
 | `group` | `brand`, `cuisine`, `dish`, `location`, `catering`, `wholesale`, `franchise`, `modifier`, `question`, `vietnamese`, or `unsorted` (new ideas waiting for review). |
 | `category` | Sub-group: menu group, store, wholesale category, season… |
 | `priority` | `P1` = high intent and volume, target now. `P2` = solid long tail. `P3` = niche or blog content. Before any Google Ads data is imported, these are estimates. |
-| `target_page` | The one page that should rank for the keyword. `/menu/[item]` and `/catering/[item]` mean the matching item page; `/vi/...` means the Vietnamese page. |
+| `target_page` | The one page that should rank for the keyword. `/menu/[item]` and `/catering/[item]` mean the matching item page; `/stores/<slug>` is a store's own page; `/menu?category=<alias>` is a menu category; `/vi/...` means the Vietnamese page. |
 | `notes` | Season, meaning of a Vietnamese keyword, where a keyword came from. |
 | `avg_monthly_searches`, `competition`, `cpc_low_aud`, `cpc_high_aud`, `volume_updated` | Filled in by `import` from a Google Ads Keyword Planner export. Volume is a number (`1300`) or a range (`1000-10000`) when the Ads account shows ranges only. |
 
 **One keyword, one page.** Two pages chasing the same keyword compete with each other. To move a keyword, change its `target_page` instead of adding a second row.
 
-**Stores** (for location keywords): North Hobart, 335 Elizabeth St · Saigon Lounge & Bar, 329 Elizabeth St · Hobart CBD, 95 Liverpool St · Sandy Bay, 236 Sandy Bay Rd (Halal-certified) · Kingston, Channel Hwy · Glebe Hill Village, Howrah · Sorell, 12a Gordon St · Sorell, Gateway Shopping Centre.
+**Stores** (for location keywords). Each store has its own page, and its suburb's keywords point there:
+
+| Store | Page | Also targets |
+| --- | --- | --- |
+| North Hobart, 335 Elizabeth St | `/stores/north-hobart` | New Town, West Hobart, Lenah Valley, Moonah |
+| Saigon Lounge & Bar, 329 Elizabeth St | `/stores/saigon-lounge-bar-north-hobart` | bar and dinner searches in North Hobart |
+| Hobart CBD, 95 Liverpool St | `/stores/hobart-cbd` | Battery Point, Salamanca, South Hobart |
+| Sandy Bay, 236 Sandy Bay Rd (Halal-certified) | `/stores/sandy-bay` | halal keywords, Dynnyrne, Mount Nelson, Taroona |
+| Kingston, Channel Hwy | `/stores/kingston` | Kingston Beach, Blackmans Bay, Margate |
+| Glebe Hill Village, Howrah | `/stores/glebe-hill-howrah` | Eastern Shore: Rokeby, Bellerive, Rosny, Lauderdale |
+| Sorell, 12a Gordon St | `/stores/sorell` | Midway Point, Dodges Ferry, Richmond |
+| Sorell, Gateway Shopping Centre | `/stores/sorell-gateway` | Forcett, Lewisham, Carlton |
+
+The slugs, public names and nearby suburbs are set in [`src/lib/store-pages.ts`](../../src/lib/store-pages.ts). A new store in the `store_locations` table gets a page automatically, with generic copy, until it is given an entry there.
 
 **Seasonal keywords:** Christmas and end-of-year catering (push from November). Lunar New Year / Tết catering (6 February 2027; push from early January).
 
@@ -73,24 +86,77 @@ This reads the live `products` table (available, published à la carte and cater
 node scripts/seo-keywords.mjs audit
 ```
 
-For every static page in `STATIC_PAGES` (`src/lib/seo-metadata.ts`), the audit:
+For every static page in `STATIC_PAGES` (`src/lib/seo-metadata.ts`), every store page, and every menu category with its own copy, the audit:
 
-- reads the page's title and description from `messages/en.json` and `messages/vi.json` → `Metadata.pages.<page>`
+- reads the page's title and description from `messages/en.json` and `messages/vi.json`
 - lists which of the page's P1/P2 keywords appear (✓ exact phrase, ~ all words present)
 - lists the strongest P1 keywords that are missing
 - flags titles over 60 characters (including the " | Saigon Express Tasmania" suffix) and descriptions over 160 or under 70 characters, which Google cuts off or pads.
 
-The audit only reads. Titles and descriptions are written by hand: work in the top one or two missing keywords naturally, and update the Vietnamese copy with the `vi` keywords. Menu and catering item pages take their titles from product names in Supabase, so check those in Google Search Console.
+The audit only reads. Titles and descriptions are written by hand: work in the top one or two missing keywords naturally, and update the Vietnamese copy with the `vi` keywords.
+
+**Where each page's title and description live** (all under `Metadata` in `messages/en.json` and `messages/vi.json`):
+
+| Page | Key | Notes |
+| --- | --- | --- |
+| Static pages (`/`, `/menu`, `/catering`, …) | `pages.<page>` | |
+| Store pages | `store.<key>` | `<key>` is the store's `key` in `src/lib/store-pages.ts`. The visible intro paragraph is `StorePage.intro.<key>`. |
+| Menu categories with their own copy | `category.menu.overrides.<alias>` | `<alias>` is the category alias, lowercased with dashes (`banh-mi`, `rice-paper-rolls`). Add an entry to give a category a hand-written title. |
+| Other menu, catering and wholesale categories | `category.<page>.title` / `.description` | A template: `{category}` is the category name. |
+| Menu items | `menuItem.title`, `menuItem.descriptionSuffix` | Product name + "Hobart". The description is the product's own, with the suffix added when it fits in 160 characters. |
+| Catering items | `cateringItem.title`, `cateringItem.descriptionSuffix` | Same pattern. |
+
+Item pages take their names and descriptions from Supabase, so the audit does not cover them: check those in Google Search Console.
+
+**Catering category descriptions need rewriting in the admin.** Several catering categories in Supabase still carry placeholder text copied from another caterer (it mentions Sydney and links to another business). The site ignores a category description unless it mentions Hobart, Tasmania or Saigon, and uses the template instead, so nothing wrong is published today. Write a real description for each category and it will be used as the meta description.
 
 ## Where keywords should appear
 
 For each page's main keyword, in order of weight: page title → H1 → first paragraph → image alt text → internal link text from other pages. The site's `<meta name="keywords">` tag has no effect on Google ranking, which is why this list is not wired into one.
 
+## Social and advertising tags
+
+**Open Graph (Facebook, Instagram, LinkedIn, Messenger) and Twitter cards** are on every page: title, description, image, URL, locale. On top of that:
+
+- catering item pages carry `product:*` tags (price, availability, brand, item id), which Meta uses for catalogue and dynamic ads
+- store pages carry `place:location:*` and `business:contact_data:*` tags, plus `geo.*` tags for local search.
+
+Check how a page will look when shared with the [Facebook Sharing Debugger](https://developers.facebook.com/tools/debug/). Use it to refresh Facebook's copy after changing a title or image.
+
+**Advertising tags** load only after a visitor accepts cookies, and only when their ID is set in the site's environment (Netlify → Site configuration → Environment variables). All are optional:
+
+| Variable | What it turns on |
+| --- | --- |
+| `NEXT_PUBLIC_GA_MEASUREMENT_ID` | Google Analytics 4 |
+| `NEXT_PUBLIC_GOOGLE_ADS_ID` | Google Ads tag (`AW-…`): remarketing audiences |
+| `NEXT_PUBLIC_GOOGLE_ADS_PURCHASE_LABEL` | Google Ads conversion for a paid order |
+| `NEXT_PUBLIC_GOOGLE_ADS_LEAD_LABEL` | Google Ads conversion for a catering, wholesale, franchise or contact enquiry |
+| `NEXT_PUBLIC_META_PIXEL_ID` | Meta Pixel (Facebook and Instagram ads) |
+| `NEXT_PUBLIC_FACEBOOK_DOMAIN_VERIFICATION` | Domain verification for Meta Business |
+| `NEXT_PUBLIC_FACEBOOK_APP_ID` | `fb:app_id`, for Facebook sharing insights |
+| `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION`, `NEXT_PUBLIC_BING_SITE_VERIFICATION` | Search Console and Bing Webmaster verification |
+
+Events sent to every tag that is on (from [`src/lib/analytics.ts`](../../src/lib/analytics.ts)):
+
+| When | Google (GA4 / Ads) | Meta Pixel |
+| --- | --- | --- |
+| A menu or catering item page is opened | `view_item` | `ViewContent` |
+| An item is added to a cart (menu, catering, wholesale) | `add_to_cart` | `AddToCart` |
+| Checkout is started | `begin_checkout` | `InitiateCheckout` |
+| An order is paid | `purchase` + Ads purchase conversion | `Purchase` |
+| A catering, wholesale or franchise enquiry is sent | `generate_lead` + Ads lead conversion | `Lead` |
+| The contact form is sent | `generate_lead` + Ads lead conversion | `Contact` |
+
+Keyword groups map onto ad campaigns directly: one campaign per `group`, ad groups by `category`, landing page = `target_page`, plus [negative-keywords.txt](negative-keywords.txt).
+
 ## Open recommendations
 
 - [ ] Run the first Keyword Planner import (no volumes recorded yet), with `--reprioritise`.
-- [ ] Give each store its own page (`/stores/north-hobart`, `/stores/sandy-bay`, …) with address, hours, nearby suburbs and `Restaurant` structured data. Then point that store's `location` keywords at it. All 8 stores currently share `/stores`, which can rank well for only one area at a time.
-- [ ] Set up a Google Business Profile for every store, and link it to the store page. Most "near me" and suburb searches are won on Google Maps.
+- [x] Give each store its own page (`/stores/north-hobart`, `/stores/sandy-bay`, …) with address, hours, nearby suburbs and `Restaurant` structured data, and point that store's `location` keywords at it. Done 2026-12-04.
+- [ ] Set up a Google Business Profile for every store, and set its website link to the store's own page (`https://saigonexpress.com.au/stores/<slug>`). Most "near me" and suburb searches are won on Google Maps.
+- [ ] Set the advertising IDs in Netlify (see **Social and advertising tags**) and mention advertising cookies in the privacy policy.
+- [ ] Rewrite the catering category descriptions in the admin (see the audit section).
+- [ ] Have each store check its page: opening hours, phone, the intro paragraph and the Halal note on Sandy Bay.
 - [ ] Publish one `/news` article a month from the `question` group. Start with Christmas catering ideas and Lunar New Year / Tết food.
 - [ ] Check the store delivery links. Some point to other domains (`saigonexpressrestaurant.com.au`, `saigonnorthhobart.com.au`), which splits ranking strength away from `saigonexpress.com.au`.
 - [ ] Review the `discover` candidates (about 156 on 2026-12-04, including gravy beef pho, beef balls pho and braised beef bún, which the list doesn't cover yet).

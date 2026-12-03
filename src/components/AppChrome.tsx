@@ -33,7 +33,7 @@ export default function AppChrome({
         <MainHeader storeLocations={activeStoreLocations} />
       ) : null}
       {children}
-      <MainFooter />
+      <MainFooter storeLocations={activeStoreLocations} />
       <ClientOnly>
         <CartDrawer />
       </ClientOnly>

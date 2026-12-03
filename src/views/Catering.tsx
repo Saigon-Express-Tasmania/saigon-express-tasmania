@@ -38,6 +38,7 @@ import { parseCateringPrice } from "@/lib/catering-price";
 import { CATERING_CATEGORIES_ANCHOR } from "@/lib/catering-item-routes";
 import type { SiteCategory, SiteCategoryGroup } from "@/types";
 import Image from "next/image";
+import { trackLead } from "@/lib/analytics";
 
 type CateringProps = {
   packs: CateringPack[];
@@ -342,6 +343,7 @@ export default function Catering({
       );
       setCooldownSeconds(Math.ceil(CATERING_ENQUIRY_SUBMIT_COOLDOWN_MS / 1000));
       setSubmitted(true);
+      trackLead("catering");
     } catch {
       toast.error(
         contactEmail

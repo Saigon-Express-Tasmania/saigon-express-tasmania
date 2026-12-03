@@ -23,6 +23,12 @@ import {
 import { toast } from "sonner";
 import { useCart } from "@/contexts/CartContext";
 import { useSupabase } from "@/hooks/useSupabase";
+import {
+  rememberPendingPurchase,
+  trackBeginCheckout,
+  trackPurchase,
+  type AnalyticsItem,
+} from "@/lib/analytics";
 import { getClientStripeMode } from "@/lib/stripe-mode";
 import { invokeEdgeFunction } from "@/lib/supabase/edge-functions";
 import type { StoreLocation } from "@/types";
@@ -124,6 +130,16 @@ export default function Checkout({
       toast.error(t("toasts.selectStore"));
       return;
     }
+    trackBeginCheckout(
+      cart.map((c) => ({
+        id: c.item.id,
+        name: c.item.name,
+        category: c.item.category,
+        price: parseFloat(c.item.price) + (c.customisation?.extraPrice ?? 0),
+        quantity: c.qty,
+      })),
+      "menu",
+    );
     setStep("details");
   };
 
@@ -145,6 +161,13 @@ export default function Checkout({
 
   const handlePlaceOrder = async () => {
     setIsPlacing(true);
+    const orderedItems: AnalyticsItem[] = cart.map((c) => ({
+      id: c.item.id,
+      name: c.item.name,
+      category: c.item.category,
+      price: parseFloat(c.item.price) + (c.customisation?.extraPrice ?? 0),
+      quantity: c.qty,
+    }));
     try {
       const result = await invokeEdgeFunction<{
         url?: string | null;
@@ -181,6 +204,12 @@ export default function Checkout({
       const data = result.data;
 
       if (data.url) {
+        // Paid on Stripe: reported from the success page on return.
+        rememberPendingPurchase({
+          items: orderedItems,
+          channel: "menu",
+          value: cartTotal,
+        });
         toast.success(t("toasts.redirecting"));
         setTimeout(() => {
           window.location.href = data.url!;
@@ -189,6 +218,12 @@ export default function Checkout({
       }
 
       if (data.orderId) {
+        trackPurchase({
+          transactionId: data.orderId,
+          items: orderedItems,
+          channel: "menu",
+          value: cartTotal,
+        });
         setOrderId(data.orderId);
         setOrderPlaced(true);
         clearCart();

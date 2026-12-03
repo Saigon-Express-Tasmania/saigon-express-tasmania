@@ -15,6 +15,7 @@ import { hasPrivilege } from "@/lib/privileges";
 import { useWholesaleCart } from "@/contexts/WholesaleCartContext";
 import { useCateringCart } from "@/contexts/CateringCartContext";
 import { useSupabase } from "@/hooks/useSupabase";
+import MemberAvatar from "@/components/MemberAvatar";
 import MemberPrivilegeBadges from "@/components/MemberPrivilegeBadges";
 import { ChevronDown, Loader2, LogOut, Menu, ShoppingCart, X } from "lucide-react";
 import type { BusinessType } from "@/types/UserProfile";
@@ -201,23 +202,18 @@ function MemberInfo({
           className="mt-0.5 md:justify-end"
         />
       </div>
-      {member.avatarUrl ? (
-        <div
-          className={`flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-sm border ${
-            theme === "light"
-              ? "border-gray-200 bg-gray-50"
-              : "border-white/15 bg-white/5"
-          }`}
-        >
-          <AppImage
-            src={member.avatarUrl}
-            alt={member.businessName}
-            width={36}
-            height={36}
-            className="h-full w-full object-contain"
-          />
-        </div>
-      ) : null}
+      <MemberAvatar
+        src={member.avatarUrl}
+        alt={member.businessName}
+        width={36}
+        height={36}
+        className="h-full w-full object-contain"
+        frameClassName={`flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-sm border ${
+          theme === "light"
+            ? "border-gray-200 bg-gray-50"
+            : "border-white/15 bg-white/5"
+        }`}
+      />
     </div>
   );
 }

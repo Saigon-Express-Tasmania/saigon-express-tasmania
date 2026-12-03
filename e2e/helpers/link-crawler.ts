@@ -5,8 +5,29 @@ const MAX_PAGES_TO_CRAWL = 200;
 const PAGE_NAVIGATION_TIMEOUT_MS = 45_000;
 const LINK_CHECK_CONCURRENCY = 2;
 
+const SERVER_ERROR_RETRY_DELAY_MS = 1_000;
+
 function isBrokenStatus(status: number): boolean {
   return status === 404 || status >= 500;
+}
+
+/**
+ * `next dev` can answer a 500 that is not the page's fault: when two requests
+ * reach a route with `generateStaticParams` before its result is cached, each
+ * rewrites `.next/dev/prerender-manifest.json` and one can read it half-written
+ * ("Unexpected end of JSON input"). A real server error fails again on retry.
+ */
+async function getStatusWithRetry(
+  request: APIRequestContext,
+  url: string,
+): Promise<number> {
+  const status = (await request.get(url, { maxRedirects: 5 })).status();
+  if (status < 500) {
+    return status;
+  }
+
+  await new Promise((resolve) => setTimeout(resolve, SERVER_ERROR_RETRY_DELAY_MS));
+  return (await request.get(url, { maxRedirects: 5 })).status();
 }
 
 const SKIP_PATH_PREFIXES = ["/api", "/admin", "/_next"] as const;
@@ -108,16 +129,10 @@ async function checkLinksForErrors(
 
     await Promise.all(
       batch.map(async ({ url, foundOn }) => {
-        const linkResponse = await request.get(url.href, {
-          maxRedirects: 5,
-        });
+        const status = await getStatusWithRetry(request, url.href);
 
-        if (isBrokenStatus(linkResponse.status())) {
-          brokenLinks.push({
-            url: url.href,
-            status: linkResponse.status(),
-            foundOn,
-          });
+        if (isBrokenStatus(status)) {
+          brokenLinks.push({ url: url.href, status, foundOn });
         }
       }),
     );
@@ -154,10 +169,17 @@ export async function findBrokenInternalLinks(
     let hrefs: string[] = [];
 
     try {
-      const response = await page.goto(currentUrl.href, {
-        waitUntil: "domcontentloaded",
-        timeout: PAGE_NAVIGATION_TIMEOUT_MS,
-      });
+      const navigate = () =>
+        page.goto(currentUrl.href, {
+          waitUntil: "domcontentloaded",
+          timeout: PAGE_NAVIGATION_TIMEOUT_MS,
+        });
+      let response = await navigate();
+      if ((response?.status() ?? 0) >= 500) {
+        // Same transient `next dev` race as in getStatusWithRetry.
+        await page.waitForTimeout(SERVER_ERROR_RETRY_DELAY_MS);
+        response = await navigate();
+      }
       pageStatus = response?.status() ?? 0;
 
       if (isBrokenStatus(pageStatus)) {

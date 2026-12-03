@@ -18,6 +18,7 @@ import {
 import { AnimationOnScroll } from "@/components/AnimationOnScroll";
 import { FranchiseMapBanner } from "@/components/FranchiseMapBanner";
 import Image from "next/image";
+import { trackLead } from "@/lib/analytics";
 
 interface StripItem {
   num: string;
@@ -472,6 +473,7 @@ export default function FranchisePage() {
         throw new Error(result.error);
       }
 
+      trackLead("franchise");
       window.localStorage.setItem(
         FRANCHISE_LAST_SUBMIT_KEY,
         String(Date.now()),
@@ -532,6 +534,7 @@ export default function FranchisePage() {
         throw new Error(result.error);
       }
 
+      trackLead("franchise");
       window.localStorage.setItem(CONSULT_LAST_SUBMIT_KEY, String(Date.now()));
       setConsultCooldownSeconds(Math.ceil(CONSULT_SUBMIT_COOLDOWN_MS / 1000));
       setConsultSubmitted(true);

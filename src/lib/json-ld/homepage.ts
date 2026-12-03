@@ -7,8 +7,19 @@ import {
   SEO_SITE_NAME,
   absoluteUrl,
 } from "@/lib/seo-metadata";
+import {
+  storeDirectionsUrl,
+  storePageInfo,
+} from "@/lib/store-pages";
 import type { StoreLocation } from "@/types";
-import { ORG_ID, WEBSITE_ID, schemaLanguage } from "./shared";
+import {
+  ORG_ID,
+  WEBSITE_ID,
+  buildBreadcrumbList,
+  schemaGraph,
+  schemaLanguage,
+  type BreadcrumbItem,
+} from "./shared";
 
 /** Anchor of a store card on `/stores` (see `views/StoreFinder.tsx`). */
 export function storeAnchorId(storeId: number | string): string {
@@ -148,7 +159,7 @@ function parseOpeningHours(hours: string | null): OpeningHoursSpecification[] {
   }
 }
 
-function buildPostalAddress(
+export function buildPostalAddress(
   address: string,
   suburb: string | null,
 ): PostalAddress {
@@ -176,13 +187,11 @@ function buildPostalAddress(
   };
 }
 
-function displayLocationName(name: string): string {
-  if (name.startsWith("SGE ")) {
-    return `Saigon Express ${name.slice(4)}`;
-  }
-
-  return name;
-}
+/** Where the business trades: the phrase people add to a search. */
+const AREA_SERVED = [
+  { "@type": "City", name: "Hobart" },
+  { "@type": "State", name: "Tasmania" },
+];
 
 function buildOrganizationNode(settings?: Record<string, string>) {
   const socialProfiles = [
@@ -194,11 +203,13 @@ function buildOrganizationNode(settings?: Record<string, string>) {
     "@type": "Organization",
     "@id": ORG_ID,
     name: SEO_SITE_NAME,
+    alternateName: [SEO_BRAND, "Saigon Express Hobart"],
     url: `${SITE_ORIGIN}/`,
     logo: `${SITE_ORIGIN}${LOGO_URL}`,
     image: HOME_HERO_IMAGE,
     description:
-      "Tasmania's premier authentic Vietnamese food franchise, offering dine-in, online ordering, catering, and wholesale products.",
+      "Vietnamese restaurants and takeaway in Hobart and across Tasmania, serving pho, banh mi and rice paper rolls, with online ordering, catering, wholesale food supply and franchise opportunities.",
+    areaServed: AREA_SERVED,
     telephone: setting(settings, "contact_us_phone_number") ?? SEO_CONTACT_PHONE,
     email: setting(settings, "contact_us_email") ?? SEO_CONTACT_EMAIL,
     address: ORGANIZATION_ADDRESS,
@@ -262,18 +273,50 @@ function buildWebsiteNode(locale: string) {
 export function buildRestaurantNode(location: StoreLocation, locale = "en") {
   const openingHoursSpecification = parseOpeningHours(location.hours);
   const postalAddress = buildPostalAddress(location.address, location.suburb);
+  const page = storePageInfo(location);
+  const orderUrl = location.deliveryUrl?.trim();
 
   return {
     "@type": "Restaurant",
     "@id": `${SITE_ORIGIN}/#location-${location.id}`,
-    name: displayLocationName(location.name),
+    name: page.displayName,
     image: HOME_HERO_IMAGE,
-    url: `${absoluteUrl("/stores", locale)}#${storeAnchorId(location.id)}`,
+    url: absoluteUrl(page.path, locale),
     parentOrganization: {
       "@id": ORG_ID,
     },
-    servesCuisine: ["Vietnamese", "Asian", "Plant-based"],
+    servesCuisine: [
+      "Vietnamese",
+      "Asian",
+      ...(page.halal ? ["Halal"] : []),
+      "Vegetarian",
+    ],
+    priceRange: "$",
     menu: absoluteUrl("/menu", locale),
+    hasMap: storeDirectionsUrl(location),
+    areaServed: [page.area, ...page.nearbySuburbs].map((name) => ({
+      "@type": "Place",
+      name: `${name}, Tasmania`,
+    })),
+    ...(orderUrl
+      ? {
+          potentialAction: {
+            "@type": "OrderAction",
+            target: {
+              "@type": "EntryPoint",
+              urlTemplate: orderUrl,
+              actionPlatform: [
+                "http://schema.org/DesktopWebPlatform",
+                "http://schema.org/MobileWebPlatform",
+              ],
+            },
+            deliveryMethod: [
+              "http://purl.org/goodrelations/v1#DeliveryModePickUp",
+              "http://purl.org/goodrelations/v1#DeliveryModeOwnFleet",
+            ],
+          },
+        }
+      : {}),
     ...(location.phone ? { telephone: location.phone } : {}),
     ...(location.email ? { email: location.email } : {}),
     address: postalAddress,
@@ -308,6 +351,18 @@ export function buildHomeJsonLd(
       ...restaurants,
     ],
   };
+}
+
+/** One store's Restaurant node plus the page's breadcrumb trail. */
+export function buildStorePageJsonLd(
+  location: StoreLocation,
+  locale: string,
+  breadcrumbs: BreadcrumbItem[],
+) {
+  return schemaGraph(
+    buildRestaurantNode(location, locale),
+    buildBreadcrumbList(breadcrumbs, locale),
+  );
 }
 
 /** Restaurant nodes for the store finder page. */

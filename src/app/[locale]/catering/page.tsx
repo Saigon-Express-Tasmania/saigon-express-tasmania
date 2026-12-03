@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import JsonLd from "@/components/JsonLd";
 import { ProductCustomizationsProvider } from "@/contexts/ProductCustomizationsContext";
 import { getCategoryCatalogByKind } from "@/lib/supabase/categories";
 import { getCateringPacksPage } from "@/lib/supabase/catering-packs";
@@ -14,7 +15,10 @@ import {
   type ShopCatalogSearchParams,
 } from "@/lib/shop-catalog-page";
 import { resolveCateringCategoryFromUrlParam } from "@/lib/catering-category-url";
+import { buildServiceNode } from "@/lib/json-ld/services";
+import { schemaGraph } from "@/lib/json-ld/shared";
 import { catalogPageMetadata } from "@/lib/seo-catalog-metadata";
+import { getStaticPageSeo } from "@/lib/seo-metadata";
 import Catering from "@/views/Catering";
 
 export const generateMetadata = catalogPageMetadata("catering", "catering");
@@ -45,13 +49,14 @@ export default async function LocalizedCateringPage({
     resolveCategory: resolveCateringCategoryFromUrlParam,
   });
 
-  const [productPage, customizationsCatalog] = await Promise.all([
+  const [productPage, customizationsCatalog, seo] = await Promise.all([
     resolved.empty
       ? Promise.resolve(
           buildProductCatalogPageResult([], 0, 1, PRODUCT_CATALOG_PAGE_SIZE),
         )
       : getCateringPacksPage(resolved.pageParams, categoriesContent),
     getProductCustomizationsCatalog(),
+    getStaticPageSeo("catering", locale),
   ]);
 
   redirectIfCatalogPageOutOfRange({
@@ -61,6 +66,17 @@ export default async function LocalizedCateringPage({
     locale,
   });
 
+  const jsonLd = schemaGraph(
+    buildServiceNode({
+      path: "/catering",
+      locale,
+      name: `Saigon Express Catering — ${seo.title}`,
+      serviceType: "Catering",
+      description: seo.description,
+      audience: "Offices, corporate events, parties and private functions",
+    }),
+  );
+
   return (
     <ProductCustomizationsProvider
       catalog={customizationsCatalog}
@@ -68,6 +84,7 @@ export default async function LocalizedCateringPage({
       categoryKey="name"
       kind="catering"
     >
+      <JsonLd data={jsonLd} />
       <Suspense fallback={null}>
         <Catering
           packs={productPage.items}

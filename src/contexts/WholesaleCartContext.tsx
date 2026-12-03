@@ -6,6 +6,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { toast } from "sonner";
+import { trackAddToCart } from "@/lib/analytics";
 
 export type WholesaleCartItem = {
   productId: number;
@@ -67,6 +68,14 @@ const useWholesaleCartStore = create<WholesaleCartStore>()(
         }),
       clearCartHighlight: () => set({ highlightProductId: null }),
       addToCart: (product, options) => {
+        trackAddToCart(
+          {
+            id: product.productId,
+            name: product.productName,
+            price: product.unitPrice,
+          },
+          "wholesale",
+        );
         set((state) => {
           const now = Date.now();
           const existing = state.cart.find(

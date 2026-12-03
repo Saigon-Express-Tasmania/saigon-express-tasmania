@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
+import { trackLead } from "@/lib/analytics";
 import { trpc } from "@/lib/trpc";
 import type { StoreLocation } from "@/types";
 
@@ -42,6 +43,7 @@ export default function Contact({ storeLocations }: ContactProps) {
   const submitContact = trpc.public.submitContactMessage.useMutation({
     onSuccess: () => {
       setSubmitted(true);
+      trackLead("contact");
       toast.success(t("toasts.success"));
     },
     onError: () => toast.error(t("toasts.error")),

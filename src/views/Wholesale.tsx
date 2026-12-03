@@ -25,6 +25,7 @@ import {
   Phone,
 } from "lucide-react";
 import Image from "next/image";
+import { trackLead } from "@/lib/analytics";
 
 const WHOLESALE_INQUIRY_LAST_SUBMIT_KEY = "wholesale_inquiry_last_submit_at";
 const WHOLESALE_INQUIRY_SUBMIT_COOLDOWN_MS = 60 * 1000;
@@ -151,6 +152,7 @@ export default function Wholesale({
         Math.ceil(WHOLESALE_INQUIRY_SUBMIT_COOLDOWN_MS / 1000),
       );
       setSubmitted(true);
+      trackLead("wholesale");
     } catch {
       toast.error(t("partnerForm.messages.error"));
     } finally {
