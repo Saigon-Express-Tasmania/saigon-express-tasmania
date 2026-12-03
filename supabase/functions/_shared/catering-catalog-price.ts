@@ -16,6 +16,8 @@ type CateringTierRow = {
 
 type CateringProductPriceRow = {
   unit_price: string | null;
+  /** Display price label (e.g. "$115", "From $8.50/person"). */
+  price?: string | null;
   prices: unknown;
 };
 
@@ -54,6 +56,21 @@ export function parseCatalogUnitPriceAmount(
   return null;
 }
 
+/**
+ * Parse a price label only when it is a bare amount ("$115", "115", "$ 115.50").
+ * Labels such as "From $8.50/person" or "Get a quote" return null, so a
+ * per-person "from" price is never accepted as the whole pack price.
+ */
+export function parsePlainCatalogPriceLabel(
+  value: string | null | undefined,
+): number | null {
+  const match = value?.trim().match(/^\$?\s*(\d+(?:\.\d{1,2})?)$/);
+  if (!match) return null;
+
+  const amount = Number(match[1]);
+  return Number.isFinite(amount) && amount > 0 ? amount : null;
+}
+
 export function resolveCateringCatalogUnitPrice(
   row: CateringProductPriceRow,
   options?: {
@@ -82,7 +99,12 @@ export function resolveCateringCatalogUnitPrice(
     }
   }
 
-  return parseCatalogUnitPriceAmount(row.unit_price);
+  // The site prices a line from the price label, so when the admin left
+  // unit_price blank, accept a label that is a plain amount.
+  return (
+    parseCatalogUnitPriceAmount(row.unit_price) ??
+    parsePlainCatalogPriceLabel(row.price)
+  );
 }
 
 export async function validateCateringCatalogUnitPrices(
@@ -94,7 +116,7 @@ export async function validateCateringCatalogUnitPrices(
 
   const { data, error } = await supabase
     .from("products")
-    .select("id, unit_price, prices, product_type")
+    .select("id, unit_price, price, prices, product_type")
     .in("id", productIds)
     .eq("product_type", "catering");
 
@@ -110,6 +132,7 @@ export async function validateCateringCatalogUnitPrices(
     rowsById.set(id, {
       unit_price:
         record.unit_price != null ? String(record.unit_price).trim() : null,
+      price: record.price != null ? String(record.price).trim() : null,
       prices: record.prices,
     });
   }
