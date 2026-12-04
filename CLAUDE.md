@@ -21,6 +21,7 @@ npm run dev              # public site on :3000
 npm run build            # Next build (Turbopack)
 npm run build:netlify    # Next build with --webpack (used for Netlify)
 npm run lint             # ESLint for the Next app (ignores admin/scripts/supabase)
+npm run cache:revalidate [-- tag ...]    # clear the live site's data cache (all tags, or the ones named); --local, --site-url, --list
 
 npm run admin:dev        # admin SPA via Vite (:5173)
 npm run admin:build      # tsc -b admin + vite build
@@ -30,6 +31,8 @@ npm run test:e2e                          # Playwright; starts `next dev` on :30
 npx playwright test e2e/broken-links.spec.ts -g "<title>"   # single test
 $env:PLAYWRIGHT_REUSE_SERVER = "1"; $env:PLAYWRIGHT_BASE_URL = "http://localhost:3000"; npx playwright test   # against an already-running server
 ```
+
+Blog posts can be written by `npm run blog:generate -- [--type seo|recipe|news] [--draft|--dry-run]` (`scripts/generate-blog-post.mjs`): it first runs `seo:keywords discover --add` to pull new product and store keywords, Claude writes from `docs/seo/keywords.csv` and `scripts/blog-brand-brief.md`, photos come from our own product catalogue (the planner picks them) and Pexels/Unsplash/Pixabay/Openverse/Wikimedia Commons (all but Unsplash copied to R2), and the row goes into `blog_posts` with the service-role key. It does not clear the site's cache: run `npm run cache:revalidate -- blog-posts` (or use the admin) for a published post to show. Run logs and previews go to `refs/blog-generator/`.
 
 There are no unit tests in the repo (vitest is installed but unused); the only test suite is the Playwright crawler in `e2e/`.
 
@@ -48,7 +51,7 @@ Deploy: `deploy.bat` builds both apps, then fast-forwards `main` into the `prod`
 - **Routing**: every page lives under `src/app/[locale]/` (`en` default with no prefix, `vi` prefixed — see `src/config/localize.ts`, `src/i18n/routing.ts`). Locale middleware is `src/proxy.ts` (Next 16 renamed `middleware.ts` → `proxy.ts`). Use `Link`/navigation helpers from `@/components/link` / `@/i18n/navigation`, not `next/link` directly.
 - **Page pattern**: `app/[locale]/**/page.tsx` are thin async server components that fetch data and pass it as props to a `"use client"` view in `src/views/` (e.g. `menu/page.tsx` → `views/Menu.tsx`). Put page UI in views, data loading in the page.
 - **Data layer**: `src/lib/supabase/*.ts` wraps queries. `server.ts` is a server-side client using the publishable (anon) key, so RLS applies everywhere — there is no service-role key in the Next app. Read paths are cached with `unstable_cache` keyed by tags in `CACHE_TAGS` (`src/config/settings.ts`) with `SHORT_`/`LONG_REVALIDATE_SECONDS`. Do not put boot-time/`Date.now()` values in cache keys (see `cache-instance.ts`) — it defeats Netlify's durable data cache.
-- **Cache invalidation**: the admin calls `POST /api/revalidate` (`src/app/api/revalidate/route.ts`) with `CACHE_REVALIDATE_SECRET` and tag names; tags must be in `REVALIDATE_TAG_LIST`. When adding a new cached dataset, add its tag to `CACHE_TAGS` so the admin can invalidate it.
+- **Cache invalidation**: the admin calls `POST /api/revalidate` (`src/app/api/revalidate/route.ts`) with `CACHE_REVALIDATE_SECRET` and tag names; tags must be in `REVALIDATE_TAG_LIST`. `npm run cache:revalidate` (`scripts/revalidate-cache.mjs`) makes the same call from the command line: the site comes from the `site_url` setting and the token from admin's `VITE_CACHE_REVALIDATE_SECRET` (or `.env.local` with `--local`). When adding a new cached dataset, add its tag to `CACHE_TAGS` so the admin can invalidate it.
 - **i18n / site content**: static strings in `messages/{en,vi}.json`; admin-editable overrides and site settings are loaded at runtime from Supabase (`localization.json` in the storage bucket + settings table, `src/lib/supabase/site-content.ts`) and exposed via `SiteContentContext`.
 - **Commerce**: three separate carts/flows — à la carte menu (`CartContext`), catering (`CateringCartContext`, guest + member), and wholesale B2B (`WholesaleCartContext`, tiers, daily inventory). Checkout, order creation, Stripe, courier quotes (Transdirect), and emails all run in Edge Functions; the site calls them via `src/lib/supabase/edge-functions.ts`. Stripe test/live is selected by `NEXT_PUBLIC_STRIPE_MODE`; the secret keys live only in Edge Function secrets. GST/tax and delivery-fee logic is duplicated between `src/lib`, `admin/src/lib`, and `supabase/functions/_shared` — keep them in sync.
 - **Member portal** (`/member/*`) serves franchise partners and wholesale members (resources hub, menu academy, catering shop); access is driven by privileges in `user_profiles` (`src/lib/privileges.ts`).

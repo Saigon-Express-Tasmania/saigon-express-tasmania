@@ -75,6 +75,12 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "cdn.saigonexpresstasmania.com.au",
       },
+      {
+        // Blog cover photos from Unsplash (scripts/generate-blog-post.mjs). Their API terms require
+        // linking to Unsplash's own image URLs instead of copying the files.
+        protocol: "https",
+        hostname: "images.unsplash.com",
+      },
     ],
   },
   webpack: (config, { dev }) => {

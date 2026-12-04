@@ -65,6 +65,7 @@ const GROUP_ORDER = [
   "franchise",
   "modifier",
   "question",
+  "blog",
   "vietnamese",
   "unsorted",
 ];
@@ -78,6 +79,7 @@ const GROUP_TITLES = {
   franchise: "Franchise",
   modifier: "Ordering, delivery, dietary and occasion modifiers",
   question: "Long-tail and question (blog / FAQ)",
+  blog: "Blog topics: recipes, guides, seasonal (scripts/generate-blog-post.mjs)",
   vietnamese: "Vietnamese-language",
   unsorted: "Unsorted (new ideas to review)",
 };

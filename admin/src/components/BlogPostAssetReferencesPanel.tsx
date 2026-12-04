@@ -43,6 +43,7 @@ export function BlogPostAssetReferencesPanel({
 
   const removeEntry = (path: string, publicUrl: string) => {
     onReferenceChange({
+      ...reference,
       uploaded: reference.uploaded.filter(
         (entry) => entry.path !== path || entry.publicUrl !== publicUrl,
       ),

@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { SUPPORTED_LOCALES } from "@/config/localize";
+import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from "@/config/localize";
 import { cateringItemDetailPath } from "@/lib/catering-item-routes";
 import { menuItemDetailPath } from "@/lib/menu-item-routes";
 import {
@@ -46,10 +46,18 @@ type SitemapPage = {
   query?: string;
   /** Real last change; omitted when unknown rather than faked. */
   lastModified?: string | null;
+  /**
+   * The content exists in English only (blog posts): one entry, no hreflang,
+   * matching the page's canonical (see `contentLocale` in buildPageMetadata).
+   */
+  englishOnly?: boolean;
 };
 
 /** One entry per locale, each listing every language version (hreflang). */
-function toEntries({ path, query = "", lastModified }: SitemapPage): MetadataRoute.Sitemap {
+function toEntries({ path, query = "", lastModified, englishOnly }: SitemapPage): MetadataRoute.Sitemap {
+  if (englishOnly) {
+    return [{ url: absoluteUrl(path, DEFAULT_LOCALE, query), ...(lastModified ? { lastModified } : {}) }];
+  }
   const languages = languageAlternates(path, query);
 
   return SUPPORTED_LOCALES.map((locale) => ({
@@ -114,6 +122,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...posts.map((post) => ({
       path: `/news/${post.slug}`,
       lastModified: post.updatedAt ?? post.publishedAt,
+      englishOnly: true,
     })),
   ];
 

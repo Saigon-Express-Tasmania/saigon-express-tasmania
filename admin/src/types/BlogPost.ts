@@ -10,6 +10,9 @@ export type BlogPostUploadedAsset = {
 
 export type BlogPostReference = {
   uploaded: BlogPostUploadedAsset[];
+  // Other keys are kept as they are, e.g. `generated`, which scripts/generate-blog-post.mjs
+  // reads to avoid repeating keywords and photos.
+  [key: string]: unknown;
 };
 
 export type BlogPost = {
@@ -74,9 +77,9 @@ export function normalizeBlogPostReference(value: unknown): BlogPostReference {
     return emptyBlogPostReference();
   }
 
-  const rawUploaded = (value as { uploaded?: unknown }).uploaded;
+  const { uploaded: rawUploaded, ...rest } = value as Record<string, unknown>;
   if (!Array.isArray(rawUploaded)) {
-    return emptyBlogPostReference();
+    return { ...rest, uploaded: [] };
   }
 
   const uploaded: BlogPostUploadedAsset[] = [];
@@ -103,7 +106,7 @@ export function normalizeBlogPostReference(value: unknown): BlogPostReference {
     });
   }
 
-  return { uploaded };
+  return { ...rest, uploaded };
 }
 
 export function appendUploadedAsset(
@@ -134,6 +137,7 @@ export function appendUploadedAsset(
   }
 
   return {
+    ...reference,
     uploaded: [
       ...reference.uploaded,
       {

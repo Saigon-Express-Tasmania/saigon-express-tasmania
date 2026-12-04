@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from "@/config/localize";
-import { CANONICAL_SITE_ORIGIN } from "@/lib/site-origin";
+import { CANONICAL_SITE_ORIGIN, SITE_DOMAIN } from "@/lib/site-origin";
 
 export const SEO_BRAND = "Saigon Express Tasmania";
 export const SEO_SITE_NAME = "Saigon Express";
@@ -33,6 +33,80 @@ function shareImage(name: string, alt: string): SeoImage {
     width: 1200,
     height: 630,
   };
+}
+
+// Hosts the Netlify Image CDN may fetch from. The Netlify Next.js adapter allows exactly
+// `images.remotePatterns` in next.config.ts: keep the two in sync.
+const IMAGE_CDN_REMOTES: { host: RegExp; path?: RegExp }[] = [
+  { host: /^cdn\.saigonexpress\.com\.au$/ },
+  { host: /^cdn\.saigonexpresstasmania\.com\.au$/ },
+  { host: /^d2xsxph8kpxj0f\.cloudfront\.net$/ },
+  { host: /(^|\.)supabase\.co$/, path: /^\/storage\/v1\/object\/public\// },
+  {
+    host: /^(saigonexpress\.com\.au|saigonexpresstasmania\.com)$/,
+    path: /^\/manus-storage\//,
+  },
+];
+
+/**
+ * A JPEG crop of a content image at an exact size, for share cards and
+ * structured data. Blog covers are stored as WebP, PNG or JPEG at any size and
+ * shape, while Facebook's large link preview wants a JPEG or PNG of 1200×630
+ * (1.91:1), and some apps don't show WebP at all.
+ *
+ * Images on our hosts go through the Netlify Image CDN (the site is hosted on
+ * Netlify); hotlinked Unsplash photos use Unsplash's own image parameters. An
+ * image on any other host is returned unchanged, without a size.
+ */
+export function croppedJpeg(
+  src: string,
+  width: number,
+  height: number,
+  alt?: string,
+): SeoImage {
+  const absolute = /^https?:\/\//i.test(src)
+    ? src
+    : `${CANONICAL_SITE_ORIGIN}${src.startsWith("/") ? "" : "/"}${src}`;
+  let url: URL;
+  try {
+    url = new URL(absolute);
+  } catch {
+    return { url: src, alt };
+  }
+  const sized = { alt, type: "image/jpeg", width, height };
+
+  if (url.hostname === "images.unsplash.com") {
+    url.searchParams.delete("auto");
+    url.searchParams.set("w", String(width));
+    url.searchParams.set("h", String(height));
+    url.searchParams.set("fit", "crop");
+    url.searchParams.set("crop", "entropy");
+    url.searchParams.set("fm", "jpg");
+    url.searchParams.set("q", "80");
+    return { url: url.toString(), ...sized };
+  }
+
+  const isRemote = IMAGE_CDN_REMOTES.some(
+    (r) => r.host.test(url.hostname) && (!r.path || r.path.test(url.pathname)),
+  );
+  const isSiteFile = url.hostname.replace(/^www\./, "") === SITE_DOMAIN;
+  // The CDN needs allowed remotes as full URLs and the site's own static files as paths.
+  const source = isRemote
+    ? url.toString()
+    : isSiteFile
+      ? `${url.pathname}${url.search}`
+      : null;
+  if (!source) return { url: absolute, alt };
+
+  const params = new URLSearchParams({
+    url: source,
+    w: String(width),
+    h: String(height),
+    fit: "cover",
+    fm: "jpg",
+    q: "80",
+  });
+  return { url: `${CANONICAL_SITE_ORIGIN}/.netlify/images?${params}`, ...sized };
 }
 
 export const OG_IMAGES = {
@@ -214,9 +288,16 @@ export type PageMetadataInput = {
   noindex?: boolean;
   /** Location of the page's subject (a store page); defaults to Hobart. */
   geo?: SeoGeo;
+  /**
+   * The page's main content exists in this language only (blog posts are
+   * written in English). Every locale's copy of the page then gives that
+   * language's URL as canonical and og:url, and claims no translations.
+   */
+  contentLocale?: SeoLocale;
   article?: {
     publishedTime?: string | null;
     modifiedTime?: string | null;
+    section?: string;
     tags?: string[];
   };
 };
@@ -227,7 +308,8 @@ export type PageMetadataInput = {
  * title would otherwise inherit another page's canonical and share tags.
  */
 export function buildPageMetadata(input: PageMetadataInput): Metadata {
-  const locale = toSeoLocale(input.locale);
+  const locale = toSeoLocale(input.contentLocale ?? input.locale);
+  const singleLanguage = input.contentLocale != null;
   const query = input.query ?? "";
   const url = absoluteUrl(input.path, locale, query);
   const fullTitle = input.absoluteTitle
@@ -250,19 +332,18 @@ export function buildPageMetadata(input: PageMetadataInput): Metadata {
     url,
     siteName: SEO_BRAND,
     locale: OG_LOCALES[locale],
-    alternateLocale: SUPPORTED_LOCALES.filter((l) => l !== locale).map(
-      (l) => OG_LOCALES[l],
-    ),
+    alternateLocale: singleLanguage
+      ? []
+      : SUPPORTED_LOCALES.filter((l) => l !== locale).map((l) => OG_LOCALES[l]),
     images,
   };
 
   return {
     title: input.absoluteTitle ? { absolute: input.title } : input.title,
     description: input.description,
-    alternates: {
-      canonical: url,
-      languages: languageAlternates(input.path, query),
-    },
+    alternates: singleLanguage
+      ? { canonical: url }
+      : { canonical: url, languages: languageAlternates(input.path, query) },
     openGraph: input.article
       ? {
           ...sharedOpenGraph,
@@ -273,6 +354,7 @@ export function buildPageMetadata(input: PageMetadataInput): Metadata {
           ...(input.article.modifiedTime
             ? { modifiedTime: input.article.modifiedTime }
             : {}),
+          ...(input.article.section ? { section: input.article.section } : {}),
           ...(input.article.tags?.length ? { tags: input.article.tags } : {}),
         }
       : { ...sharedOpenGraph, type: "website" },

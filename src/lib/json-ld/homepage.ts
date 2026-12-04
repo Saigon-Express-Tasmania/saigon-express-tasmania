@@ -12,6 +12,7 @@ import {
   storePageInfo,
 } from "@/lib/store-pages";
 import type { StoreLocation } from "@/types";
+import { menuReference } from "./menu";
 import {
   ORG_ID,
   WEBSITE_ID,
@@ -81,19 +82,16 @@ type OpeningHoursSpecification = {
   closes: string;
 };
 
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function to24Hour(time: string): string {
-  const match = time.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+/** "11:00 AM", "8pm" or "17:30" → "HH:MM"; `null` if it is not a time. */
+function to24Hour(time: string): string | null {
+  const match = time.trim().match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?$/i);
   if (!match) {
-    return time.trim();
+    return null;
   }
 
   let hour = Number.parseInt(match[1] ?? "0", 10);
   const minute = match[2] ?? "00";
-  const period = (match[3] ?? "AM").toUpperCase();
+  const period = match[3]?.toUpperCase();
 
   if (period === "PM" && hour !== 12) {
     hour += 12;
@@ -101,20 +99,29 @@ function to24Hour(time: string): string {
   if (period === "AM" && hour === 12) {
     hour = 0;
   }
+  if (hour > 23 || Number(minute) > 59) {
+    return null;
+  }
 
   return `${hour.toString().padStart(2, "0")}:${minute}`;
 }
 
 function parseTimeRange(range: string): { opens: string; closes: string } | null {
-  const [opensRaw, closesRaw] = range.split("-").map((part) => part.trim());
-  if (!opensRaw || !closesRaw) {
+  const [opensRaw, closesRaw] = range.split(/[-–]/).map((part) => part.trim());
+  const opens = opensRaw ? to24Hour(opensRaw) : null;
+  const closes = closesRaw ? to24Hour(closesRaw) : null;
+  if (!opens || !closes) {
     return null;
   }
 
-  return {
-    opens: to24Hour(opensRaw),
-    closes: to24Hour(closesRaw),
-  };
+  // Closing before opening is only real for a late night ("6 PM - 2 AM").
+  // "11:00 PM - 8:00 PM" is a typo for AM: leave those days out rather than
+  // give Google wrong hours.
+  if (closes <= opens && closes > "06:00") {
+    return null;
+  }
+
+  return { opens, closes };
 }
 
 function parseOpeningHours(hours: string | null): OpeningHoursSpecification[] {
@@ -159,27 +166,35 @@ function parseOpeningHours(hours: string | null): OpeningHoursSpecification[] {
   }
 }
 
+/**
+ * "95 Liverpool Street, Hobart TAS 7000" → street, locality and postcode.
+ * The locality is read from the address: a store's `suburb` can be a display
+ * name ("Hobart CBD") rather than the postal locality ("Hobart").
+ */
 export function buildPostalAddress(
   address: string,
   suburb: string | null,
 ): PostalAddress {
-  const postalCode =
-    address.match(/\bTAS\s*(\d{4})\b/i)?.[1] ??
-    address.match(/\b(\d{4})\b$/)?.[1];
+  const trimmed = address.trim();
+  const parts = trimmed.match(
+    /^(.*\S)\s*,\s*([^,]+?)\s+(?:TAS(?:MANIA)?\s+)?(\d{4})$/i,
+  );
 
-  let streetAddress = address.trim();
-
-  if (suburb && postalCode) {
-    const suffix = new RegExp(
-      `,\\s*${escapeRegExp(suburb)}\\s*TAS\\s*${postalCode}\\s*$`,
-      "i",
-    );
-    streetAddress = address.replace(suffix, "").trim();
+  if (parts) {
+    return {
+      "@type": "PostalAddress",
+      streetAddress: parts[1] ?? trimmed,
+      addressLocality: parts[2] ?? suburb ?? "Tasmania",
+      addressRegion: "TAS",
+      ...(parts[3] ? { postalCode: parts[3] } : {}),
+      addressCountry: "AU",
+    };
   }
 
+  const postalCode = trimmed.match(/\b(\d{4})$/)?.[1];
   return {
     "@type": "PostalAddress",
-    streetAddress,
+    streetAddress: trimmed,
     addressLocality: suburb ?? "Tasmania",
     addressRegion: "TAS",
     ...(postalCode ? { postalCode } : {}),
@@ -292,7 +307,10 @@ export function buildRestaurantNode(location: StoreLocation, locale = "en") {
       "Vegetarian",
     ],
     priceRange: "$",
+    // `menu` is the URL Google documents for restaurants; `hasMenu` names the
+    // Menu node on that page, whose sections list every dish.
     menu: absoluteUrl("/menu", locale),
+    hasMenu: menuReference(locale),
     hasMap: storeDirectionsUrl(location),
     areaServed: [page.area, ...page.nearbySuburbs].map((name) => ({
       "@type": "Place",

@@ -17,11 +17,11 @@ The keyword list Saigon Express Tasmania targets in search, and the routine for 
 | --- | --- |
 | `keyword` | Lowercase search phrase. Dishes appear both unaccented (`banh mi`) and accented (`bánh mì`). Australians mostly search unaccented, so use that form in titles and the accented form in body copy. |
 | `language` | `en` or `vi`. Vietnamese keywords target the `/vi` pages. |
-| `group` | `brand`, `cuisine`, `dish`, `location`, `catering`, `wholesale`, `franchise`, `modifier`, `question`, `vietnamese`, or `unsorted` (new ideas waiting for review). |
+| `group` | `brand`, `cuisine`, `dish`, `location`, `catering`, `wholesale`, `franchise`, `modifier`, `question`, `blog` (topics for the blog post generator: recipes, guides, seasonal), `vietnamese`, or `unsorted` (new ideas waiting for review). |
 | `category` | Sub-group: menu group, store, wholesale category, season… |
 | `priority` | `P1` = high intent and volume, target now. `P2` = solid long tail. `P3` = niche or blog content. Before any Google Ads data is imported, these are estimates. |
 | `target_page` | The one page that should rank for the keyword. `/menu/[item]` and `/catering/[item]` mean the matching item page; `/stores/<slug>` is a store's own page; `/menu?category=<alias>` is a menu category; `/vi/...` means the Vietnamese page. |
-| `notes` | Season, meaning of a Vietnamese keyword, where a keyword came from. |
+| `notes` | Season, meaning of a Vietnamese keyword, where a keyword came from. For `/news` rows the blog post generator reads two markers: `season Nov-Dec` (only written in those months, and ahead of other topics then) and `research` (search the web for current dates, events and places before writing). Rows in category `Recipes` are used by `--type recipe`. |
 | `avg_monthly_searches`, `competition`, `cpc_low_aud`, `cpc_high_aud`, `volume_updated` | Filled in by `import` from a Google Ads Keyword Planner export. Volume is a number (`1300`) or a range (`1000-10000`) when the Ads account shows ranges only. |
 
 **One keyword, one page.** Two pages chasing the same keyword compete with each other. To move a keyword, change its `target_page` instead of adding a second row.
@@ -157,7 +157,7 @@ Keyword groups map onto ad campaigns directly: one campaign per `group`, ad grou
 - [ ] Set the advertising IDs in Netlify (see **Social and advertising tags**) and mention advertising cookies in the privacy policy.
 - [ ] Rewrite the catering category descriptions in the admin (see the audit section).
 - [ ] Have each store check its page: opening hours, phone, the intro paragraph and the Halal note on Sandy Bay.
-- [ ] Publish one `/news` article a month from the `question` group. Start with Christmas catering ideas and Lunar New Year / Tết food.
+- [ ] Publish one `/news` article a month from the `question` and `blog` groups. Start with Christmas catering ideas and Lunar New Year / Tết food. `npm run blog:generate` writes and publishes one with Claude, using the unused `/news` keywords from this list (see [`scripts/generate-blog-post.mjs`](../../scripts/generate-blog-post.mjs); `npm run blog:generate -- topics` lists what's left).
 - [ ] Check the store delivery links. Some point to other domains (`saigonexpressrestaurant.com.au`, `saigonnorthhobart.com.au`), which splits ranking strength away from `saigonexpress.com.au`.
 - [ ] Review the `discover` candidates (about 156 on 2026-12-04, including gravy beef pho, beef balls pho and braised beef bún, which the list doesn't cover yet).
 

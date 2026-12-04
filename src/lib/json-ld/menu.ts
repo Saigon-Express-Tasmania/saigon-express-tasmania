@@ -3,11 +3,18 @@ import { menuItemDetailPath } from "@/lib/menu-item-routes";
 import { absoluteUrl, toMetaDescription } from "@/lib/seo-metadata";
 import type { FoodContent } from "@/types/FoodContent";
 import type { SiteCategory } from "@/types";
-import {
-  ORGANIZATION_REF,
-  absoluteImageUrl,
-  schemaLanguage,
-} from "./shared";
+import { absoluteImageUrl, publisherNode, schemaLanguage } from "./shared";
+
+const MENU_NAME = "Saigon Express Tasmania Menu";
+
+/**
+ * The menu as `Restaurant.hasMenu`. The full Menu node, with its sections and
+ * dishes, is on `/menu`; the shared `@id` ties every store to it.
+ */
+export function menuReference(locale: string) {
+  const url = absoluteUrl("/menu", locale);
+  return { "@type": "Menu", "@id": `${url}#menu`, name: MENU_NAME, url };
+}
 
 const DIET_BY_FLAG: Partial<Record<keyof FoodContent, string>> = {
   is_vegan: "https://schema.org/VeganDiet",
@@ -28,10 +35,11 @@ function suitableForDiet(foodContent: FoodContent | undefined): string[] {
     .map((flag) => DIET_BY_FLAG[flag] as string);
 }
 
-function itemImages(item: MenuItem): string[] {
+/** The item's own photos (never the placeholder the menu shows without one). */
+function itemImages(item: MenuItem, withGallery: boolean): string[] {
   const urls = [
     item.imageUrls?.["1024"] ?? item.imageUrl ?? null,
-    ...(item.moreImages ?? []).map((image) => image.lg),
+    ...(withGallery ? (item.moreImages ?? []).map((image) => image.lg) : []),
   ].filter((url): url is string => Boolean(url?.trim()));
   return Array.from(new Set(urls)).map(absoluteImageUrl);
 }
@@ -47,7 +55,9 @@ export function buildMenuItemNode(
 ) {
   const diets = suitableForDiet(item.foodContent);
   const description = item.description?.trim();
-  const images = options.detailed ? itemImages(item) : [];
+  // The full menu lists one photo per dish, like the menu cards; the dish's
+  // own page lists its gallery as well.
+  const images = itemImages(item, options.detailed === true);
   const calories =
     options.detailed && item.energy > 0
       ? Math.round(item.energy / KILOJOULES_PER_CALORIE)
@@ -64,7 +74,9 @@ export function buildMenuItemNode(
             : toMetaDescription(description),
         }
       : {}),
-    ...(images.length > 0 ? { image: images } : {}),
+    ...(images.length > 0
+      ? { image: images.length === 1 ? images[0] : images }
+      : {}),
     ...(diets.length > 0 ? { suitableForDiet: diets } : {}),
     ...(calories
       ? {
@@ -102,15 +114,12 @@ export function buildMenuNode(
     })
     .filter((section) => section !== null);
 
-  const menuUrl = absoluteUrl("/menu", locale);
-
   return {
-    "@type": "Menu",
-    "@id": `${menuUrl}#menu`,
-    name: "Saigon Express Tasmania Menu",
-    url: menuUrl,
+    ...menuReference(locale),
     inLanguage: schemaLanguage(locale),
-    provider: ORGANIZATION_REF,
+    // A whole node, not a bare `@id`: the Organization is only described in
+    // full on the homepage, and a reference to it would not resolve here.
+    provider: publisherNode(),
     hasMenuSection: sections,
   };
 }
