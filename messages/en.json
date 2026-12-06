@@ -3,7 +3,7 @@
     "pages": {
       "home": {
         "title": "Saigon Express Tasmania | Vietnamese Restaurant Hobart",
-        "description": "Saigon Express Hobart serves authentic Vietnamese food: pho, banh mi, rice paper rolls and laksa, made fresh daily at 8 stores across Tasmania. Order online."
+        "description": "Saigon Express Hobart serves authentic Vietnamese food: pho, banh mi, rice paper rolls and laksa, made fresh daily at {storeCount} stores across Tasmania. Order online."
       },
       "menu": {
         "title": "Vietnamese Takeaway Hobart Menu",
@@ -71,7 +71,7 @@
       }
     },
     "menuItem": {
-      "fallbackDescription": "Order {name} online from Saigon Express: authentic Vietnamese food made fresh daily at 8 stores across Hobart and Tasmania. Pickup or delivery.",
+      "fallbackDescription": "Order {name} online from Saigon Express: authentic Vietnamese food made fresh daily at {storeCount} stores across Hobart and Tasmania. Pickup or delivery.",
       "notFoundTitle": "Menu Item Not Found",
       "title": "{name} Hobart",
       "descriptionSuffix": "Order online from Saigon Express Hobart for pickup or delivery."
@@ -90,7 +90,7 @@
       "pageSuffix": "Page {page}",
       "menu": {
         "title": "{category} Hobart – Order Online",
-        "description": "Order {category} online from Saigon Express Hobart: authentic Vietnamese food made fresh daily at 8 stores across Tasmania. Pickup or delivery.",
+        "description": "Order {category} online from Saigon Express Hobart: authentic Vietnamese food made fresh daily at {storeCount} stores across Tasmania. Pickup or delivery.",
         "overrides": {
           "pho": {
             "title": "Pho Hobart – Beef & Chicken Pho",
@@ -262,7 +262,7 @@
       "badge": "MADE FRESH DAILY · HOBART, TASMANIA",
       "titleLine1": "Authentic Vietnamese.",
       "titleLine2": "Every Single Day.",
-      "description": "Hobart's home for fresh bánh mì, pho, bún bowls and Vietnamese street food — crafted from scratch at 8 locations across Tasmania.",
+      "description": "Hobart's home for fresh bánh mì, pho, bún bowls and Vietnamese street food — crafted from scratch at {storeCount} locations across Tasmania.",
       "orderOnline": "Order Online",
       "catering": "🍱 Catering",
       "findUs": "Find Us"
@@ -449,7 +449,7 @@
         },
         "locations": {
           "title": "Multiple Locations Across Tasmania",
-          "desc": "With 8 locations and more planned, there are opportunities close to where you live."
+          "desc": "With {storeCount} locations and more planned, there are opportunities close to where you live."
         }
       }
     },
@@ -548,7 +548,7 @@
         "label": "Guests Served"
       },
       {
-        "num": "8",
+        "num": "{storeCount}",
         "label": "Tasmania Locations"
       },
       {
@@ -1040,7 +1040,7 @@
         "questions": [
           {
             "q": "How can I place an order?",
-            "a": "You can order online through our website, via Uber Eats, Menulog, or DoorDash, or visit any of our 8 Tasmania locations in person. Our online ordering system shows real-time availability for all menu items."
+            "a": "You can order online through our website, via Uber Eats, Menulog, or DoorDash, or visit any of our {storeCount} Tasmania locations in person. Our online ordering system shows real-time availability for all menu items."
           },
           {
             "q": "Do you offer delivery?",
@@ -1186,7 +1186,7 @@
         "questions": [
           {
             "q": "How many Saigon Express locations are there in Tasmania?",
-            "a": "We currently operate 8 locations across Tasmania: two in North Hobart (335 Elizabeth St and 329 Elizabeth St), one in Hobart CBD (95 Liverpool St), Sandy Bay (Halal), Kingston, Glebe Hill Village (Howrah), and two in Sorell (Gordon St and Gateway Shopping Centre)."
+            "a": "We currently operate {storeCount} locations across Tasmania: two in North Hobart (335 Elizabeth St and 329 Elizabeth St), one in Hobart CBD (95 Liverpool St), Sandy Bay (Halal), Kingston, Glebe Hill Village (Howrah), two in Sorell (Gordon St and Gateway Shopping Centre), and Huonville (15 Main St)."
           },
           {
             "q": "Are you open on public holidays?",
@@ -1208,7 +1208,7 @@
         "questions": [
           {
             "q": "How do I contact Saigon Express?",
-            "a": "You can reach us by phone on {phone}, by email at {email}, or by visiting any of our 8 Tasmania locations. For catering enquiries, use {email}."
+            "a": "You can reach us by phone on {phone}, by email at {email}, or by visiting any of our {storeCount} Tasmania locations. For catering enquiries, use {email}."
           },
           {
             "q": "Do you have a loyalty or rewards program?",
@@ -1288,12 +1288,12 @@
       "label": "ABOUT THE OPPORTUNITY",
       "titleLine1": "A Business Built",
       "titleLine2": "on Real Food",
-      "desc1": "Saigon Express Tasmania is operated by TTH Enterprises Pty Ltd, led by Director Dr. Tien Ho. With 8 locations across Tasmania and a central kitchen in Hobart, we have built a franchise system designed for scalability and consistency.",
+      "desc1": "Saigon Express Tasmania is operated by TTH Enterprises Pty Ltd, led by Director Dr. Tien Ho. With {storeCount} locations across Tasmania and a central kitchen in Hobart, we have built a franchise system designed for scalability and consistency.",
       "desc2": "Our menu spans over 100 authentic Vietnamese dishes — from bánh mì and phở to rice paper rolls, bún bowls, and homemade drinks — all prepared from our central kitchen to ensure quality across every location.",
       "checklist": [
         "Trademark Pending Registration",
         "Central Kitchen Support",
-        "8 Existing Tasmania Stores",
+        "{storeCount} Existing Tasmania Stores",
         "Full Training Provided"
       ],
       "legalLabel": "Legal Entity:",
@@ -1494,7 +1494,7 @@
       {
         "icon": "MapPin",
         "title": "Find Stores Instantly",
-        "desc": "View all 8 Tasmania locations with hours and directions."
+        "desc": "View all {storeCount} Tasmania locations with hours and directions."
       },
       {
         "icon": "Smartphone",
@@ -1636,7 +1636,7 @@
     },
     "storeStrip": {
       "heading": "Find Your Nearest Store",
-      "subheading": "8 locations across Tasmania"
+      "subheading": "{storeCount} locations across Tasmania"
     },
     "checkoutBar": {
       "heading": "Choose Your Store & Checkout",
@@ -1768,11 +1768,11 @@
       "paragraph1": "Dr. Tien Ho came to Tasmania as a student and fell in love with the island. But one thing was missing — the food he grew up with. So in June 2016, he opened the first Saigon Express at 335 Elizabeth Street, North Hobart, on his own, with one simple idea:",
       "quote": "\"From mum's cooking recipe to every Tasmanian table.\"",
       "paragraph2": "Every dish is made fresh using quality Tasmanian produce — local vegetables, Tasmanian-grown herbs, and clean Tasmanian water. The food is honest, healthy, and true to the flavours he grew up eating at home in Vietnam.",
-      "paragraph3": "Ten years on, Saigon Express has grown to eight locations across Tasmania. The mission has never changed — bring real Vietnamese food to the community, celebrate Vietnamese culture, and show what a Vietnamese-Australian business can achieve.",
+      "paragraph3": "Ten years on, Saigon Express has grown to {storeCount} locations across Tasmania. The mission has never changed — bring real Vietnamese food to the community, celebrate Vietnamese culture, and show what a Vietnamese-Australian business can achieve.",
       "badge": {
         "years": "10",
         "yearsLabel": "Years · 2016–2026 🎉",
-        "locations": "8+",
+        "locations": "{storeCount}",
         "locationsLabel": "Locations"
       }
     },
@@ -1886,7 +1886,7 @@
     "anniversary": {
       "eyebrow": "🎉 Celebrating 10 Years",
       "heading": "2016 – 2026: A Decade of Flavour",
-      "body": "From a two-person kitchen in North Hobart to eight locations across Tasmania — this year marks ten years of bringing mum's recipes to your table.",
+      "body": "From a two-person kitchen in North Hobart to {storeCount} locations across Tasmania — this year marks ten years of bringing mum's recipes to your table.",
       "quote": "\"Nay là được 10 năm đó em — mình có thể celebrate năm nay.\"",
       "stats": [
         {
@@ -1894,7 +1894,7 @@
           "label": "Years"
         },
         {
-          "value": "8+",
+          "value": "{storeCount}",
           "label": "Locations"
         },
         {
@@ -1942,7 +1942,7 @@
         },
         {
           "title": "Entrepreneurial Spirit",
-          "description": "From two staff in a North Hobart kitchen to eight locations across the island — our growth is proof that passion and community trust build something lasting."
+          "description": "From two staff in a North Hobart kitchen to {storeCount} locations across the island — our growth is proof that passion and community trust build something lasting."
         },
         {
           "title": "Proudly Tasmanian",
@@ -1952,7 +1952,7 @@
     },
     "cta": {
       "heading": "Come Experience the Story",
-      "subheading": "Eight locations across Tasmania. Dine in, take away, or order for pickup — the flavours of Vietnam are closer than you think.",
+      "subheading": "{storeCount} locations across Tasmania. Dine in, take away, or order for pickup — the flavours of Vietnam are closer than you think.",
       "findStore": "Find a Store",
       "viewMenu": "View Our Menu"
     }
@@ -2011,8 +2011,8 @@
   "StoreFinder": {
     "hero": {
       "eyebrow": "Find Us",
-      "heading": "8 Vietnamese Restaurants Across Tasmania",
-      "subheading": "North Hobart, Hobart CBD, Sandy Bay, Kingston, Howrah and Sorell — fresh bánh mì and pho are always nearby"
+      "heading": "{storeCount} Vietnamese Restaurants Across Tasmania",
+      "subheading": "North Hobart, Hobart CBD, Sandy Bay, Kingston, Howrah, Sorell and Huonville — fresh bánh mì and pho are always nearby"
     },
     "list": {
       "empty": "No active store locations available.",

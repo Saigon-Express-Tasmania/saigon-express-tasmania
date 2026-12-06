@@ -3,7 +3,7 @@
     "pages": {
       "home": {
         "title": "Saigon Express Tasmania | Nhà Hàng Việt Nam Hobart",
-        "description": "Saigon Express – nhà hàng Việt Nam Hobart: phở, bánh mì, gỏi cuốn, bún bò Huế và đồ ăn Việt Nam chính gốc tại 8 cửa hàng khắp Tasmania. Đặt món trực tuyến!"
+        "description": "Saigon Express – nhà hàng Việt Nam Hobart: phở, bánh mì, gỏi cuốn, bún bò Huế và đồ ăn Việt Nam chính gốc tại {storeCount} cửa hàng khắp Tasmania. Đặt món trực tuyến!"
       },
       "menu": {
         "title": "Thực Đơn Phở, Bánh Mì Hobart",
@@ -71,7 +71,7 @@
       }
     },
     "menuItem": {
-      "fallbackDescription": "Đặt {name} trực tuyến tại Saigon Express: món Việt chính gốc, chế biến tươi mỗi ngày tại 8 cửa hàng ở Hobart và khắp Tasmania.",
+      "fallbackDescription": "Đặt {name} trực tuyến tại Saigon Express: món Việt chính gốc, chế biến tươi mỗi ngày tại {storeCount} cửa hàng ở Hobart và khắp Tasmania.",
       "notFoundTitle": "Không Tìm Thấy Món",
       "title": "{name} Hobart",
       "descriptionSuffix": "Đặt online tại Saigon Express Hobart, nhận tại quầy hoặc giao tận nơi."
@@ -90,7 +90,7 @@
       "pageSuffix": "Trang {page}",
       "menu": {
         "title": "{category} Hobart – Đặt Online",
-        "description": "Đặt {category} trực tuyến tại Saigon Express Hobart: món Việt chính gốc, chế biến tươi mỗi ngày tại 8 cửa hàng khắp Tasmania.",
+        "description": "Đặt {category} trực tuyến tại Saigon Express Hobart: món Việt chính gốc, chế biến tươi mỗi ngày tại {storeCount} cửa hàng khắp Tasmania.",
         "overrides": {
           "pho": {
             "title": "Phở Hobart – Phở Bò, Phở Gà",
@@ -238,7 +238,7 @@
       "badge": "LÀM TƯƠI MỖI NGÀY · HOBART, TASMANIA",
       "titleLine1": "Ẩm Thực Việt Chính Gốc.",
       "titleLine2": "Mỗi Ngày Một Hương Vị.",
-      "description": "Ngôi nhà của Hobart dành cho bánh mì, phở, bún và ẩm thực đường phố Việt Nam tươi ngon — được chế biến từ đầu tại 8 chi nhánh khắp Tasmania.",
+      "description": "Ngôi nhà của Hobart dành cho bánh mì, phở, bún và ẩm thực đường phố Việt Nam tươi ngon — được chế biến từ đầu tại {storeCount} chi nhánh khắp Tasmania.",
       "orderOnline": "Đặt Hàng Online",
       "catering": "🍱 Tiệc & Sự Kiện",
       "findUs": "Tìm Cửa Hàng"
@@ -425,7 +425,7 @@
         },
         "locations": {
           "title": "Nhiều Chi Nhánh Khắp Tasmania",
-          "desc": "Với 8 chi nhánh hiện tại và nhiều kế hoạch mở rộng, luôn có những cơ hội làm việc gần ngay nơi bạn sống."
+          "desc": "Với {storeCount} chi nhánh hiện tại và nhiều kế hoạch mở rộng, luôn có những cơ hội làm việc gần ngay nơi bạn sống."
         }
       }
     },
@@ -524,7 +524,7 @@
         "label": "Khách Đã Phục Vụ"
       },
       {
-        "num": "8",
+        "num": "{storeCount}",
         "label": "Chi Nhánh Tại Tasmania"
       },
       {
@@ -1016,7 +1016,7 @@
         "questions": [
           {
             "q": "Làm thế nào để tôi đặt món?",
-            "a": "Bạn có thể đặt hàng trực tuyến qua trang web của chúng tôi, qua các ứng dụng Uber Eats, Menulog, DoorDash hoặc đến mua trực tiếp tại bất kỳ chi nhánh nào trong số 8 chi nhánh của chúng tôi tại Tasmania. Hệ thống đặt hàng trực tuyến sẽ hiển thị trạng thái còn món theo thời gian thực."
+            "a": "Bạn có thể đặt hàng trực tuyến qua trang web của chúng tôi, qua các ứng dụng Uber Eats, Menulog, DoorDash hoặc đến mua trực tiếp tại bất kỳ chi nhánh nào trong số {storeCount} chi nhánh của chúng tôi tại Tasmania. Hệ thống đặt hàng trực tuyến sẽ hiển thị trạng thái còn món theo thời gian thực."
           },
           {
             "q": "Cửa hàng có dịch vụ giao hàng không?",
@@ -1162,7 +1162,7 @@
         "questions": [
           {
             "q": "Hiện có bao nhiêu chi nhánh Saigon Express hoạt động tại Tasmania?",
-            "a": "Chúng tôi hiện vận hành 8 chi nhánh trên khắp Tasmania: hai cửa hàng tại North Hobart (335 Elizabeth St và 329 Elizabeth St), một tại Hobart CBD (95 Liverpool St), Sandy Bay (đạt chuẩn Halal), Kingston, Glebe Hill Village (Howrah), và hai chi nhánh tại vùng Sorell (Gordon St và Gateway Shopping Centre)."
+            "a": "Chúng tôi hiện vận hành {storeCount} chi nhánh trên khắp Tasmania: hai cửa hàng tại North Hobart (335 Elizabeth St và 329 Elizabeth St), một tại Hobart CBD (95 Liverpool St), Sandy Bay (đạt chuẩn Halal), Kingston, Glebe Hill Village (Howrah), hai chi nhánh tại vùng Sorell (Gordon St và Gateway Shopping Centre), và Huonville (15 Main St)."
           },
           {
             "q": "Cửa hàng có mở cửa vào các ngày nghỉ lễ công cộng không?",
@@ -1184,7 +1184,7 @@
         "questions": [
           {
             "q": "Làm cách nào để liên hệ với Saigon Express?",
-            "a": "Bạn có thể kết nối với chúng tôi qua số điện thoại {phone}, gửi email về {email}, hoặc ghé thăm trực tiếp bất kỳ chi nhánh nào trong số 8 chi nhánh tại Tasmania. Đối với các yêu cầu đặt tiệc sự kiện, vui lòng sử dụng hòm thư {email}."
+            "a": "Bạn có thể kết nối với chúng tôi qua số điện thoại {phone}, gửi email về {email}, hoặc ghé thăm trực tiếp bất kỳ chi nhánh nào trong số {storeCount} chi nhánh tại Tasmania. Đối với các yêu cầu đặt tiệc sự kiện, vui lòng sử dụng hòm thư {email}."
           },
           {
             "q": "Cửa hàng có chương trình tích điểm khách hàng thân thiết không?",
@@ -1264,12 +1264,12 @@
       "label": "THÔNG TIN VỀ CƠ HỘI HỢP TÁC",
       "titleLine1": "Doanh Nghiệp Phát Triển",
       "titleLine2": "Từ Hương Vị Đích Thực",
-      "desc1": "Saigon Express Tasmania được vận hành bởi TTH Enterprises Pty Ltd, dẫn dắt bởi Giám đốc - Tiến sĩ Tiến Hồ. Với hệ thống 8 chi nhánh đang hoạt động tại Tasmania và một khu bếp trung tâm đặt tại Hobart, chúng tôi đã xây dựng một nền tảng nhượng quyền được tối ưu hóa cho khả năng mở rộng quy mô lớn và tính đồng nhất tối đa.",
+      "desc1": "Saigon Express Tasmania được vận hành bởi TTH Enterprises Pty Ltd, dẫn dắt bởi Giám đốc - Tiến sĩ Tiến Hồ. Với hệ thống {storeCount} chi nhánh đang hoạt động tại Tasmania và một khu bếp trung tâm đặt tại Hobart, chúng tôi đã xây dựng một nền tảng nhượng quyền được tối ưu hóa cho khả năng mở rộng quy mô lớn và tính đồng nhất tối đa.",
       "desc2": "Thực đơn của chúng tôi sở hữu hơn 100 món ăn Việt Nam truyền thống — từ bánh mì, phở cho đến gỏi cuốn, bún tô và các loại đồ uống nhà làm — toàn bộ bán thành phần cốt lõi đều được cung ứng từ bếp trung tâm để đảm bảo chất lượng cao nhất cho từng địa điểm.",
       "checklist": [
         "Thương hiệu đang trong quá trình bảo hộ",
         "Hỗ trợ toàn diện từ Bếp Trung Tâm",
-        "Hệ thống 8 cửa hàng hiện có tại Tasmania",
+        "Hệ thống {storeCount} cửa hàng hiện có tại Tasmania",
         "Cung cấp chương trình đào tạo trọn gói"
       ],
       "legalLabel": "Tư Cách Pháp Nhân:",
@@ -1470,7 +1470,7 @@
       {
         "icon": "MapPin",
         "title": "Tìm Cửa Hàng Nhanh",
-        "desc": "Xem tất cả 8 chi nhánh tại Tasmania với giờ mở cửa và chỉ đường."
+        "desc": "Xem tất cả {storeCount} chi nhánh tại Tasmania với giờ mở cửa và chỉ đường."
       },
       {
         "icon": "Smartphone",
@@ -1612,7 +1612,7 @@
     },
     "storeStrip": {
       "heading": "Tìm Cửa Hàng Gần Nhất",
-      "subheading": "8 chi nhánh trên khắp Tasmania"
+      "subheading": "{storeCount} chi nhánh trên khắp Tasmania"
     },
     "checkoutBar": {
       "heading": "Chọn Cửa Hàng & Thanh Toán",
@@ -1744,11 +1744,11 @@
       "paragraph1": "TS. Tiến Hồ đến Tasmania với tư cách sinh viên và đã yêu mảnh đất này. Nhưng có một điều còn thiếu — những món ăn quen thuộc từ thuở ấu thơ. Vì vậy, vào tháng 6 năm 2016, ông tự mình mở Saigon Express đầu tiên tại 335 Elizabeth Street, North Hobart, với một ý tưởng đơn giản:",
       "quote": "\"Từ công thức nấu ăn của mẹ đến mỗi bàn ăn của người dân Tasmania.\"",
       "paragraph2": "Mỗi món ăn đều được chế biến tươi từ nguyên liệu Tasmanian chất lượng — rau củ địa phương, thảo mộc trồng tại Tasmania và nguồn nước sạch Tasmania. Thực phẩm trung thực, lành mạnh và đúng với hương vị ông lớn lên cùng tại Việt Nam.",
-      "paragraph3": "Mười năm sau, Saigon Express đã phát triển lên tám địa điểm khắp Tasmania. Sứ mệnh chưa bao giờ thay đổi — mang ẩm thực Việt Nam thực sự đến cộng đồng, tôn vinh văn hóa Việt và chứng minh những gì một doanh nghiệp Việt-Úc có thể đạt được.",
+      "paragraph3": "Mười năm sau, Saigon Express đã phát triển lên {storeCount} địa điểm khắp Tasmania. Sứ mệnh chưa bao giờ thay đổi — mang ẩm thực Việt Nam thực sự đến cộng đồng, tôn vinh văn hóa Việt và chứng minh những gì một doanh nghiệp Việt-Úc có thể đạt được.",
       "badge": {
         "years": "10",
         "yearsLabel": "Năm · 2016–2026 🎉",
-        "locations": "8+",
+        "locations": "{storeCount}",
         "locationsLabel": "Địa điểm"
       }
     },
@@ -1862,7 +1862,7 @@
     "anniversary": {
       "eyebrow": "🎉 Kỷ Niệm 10 Năm",
       "heading": "2016 – 2026: Một Thập Kỷ Hương Vị",
-      "body": "Từ một căn bếp hai người ở North Hobart đến tám địa điểm khắp Tasmania — năm nay đánh dấu mười năm mang công thức của mẹ đến bàn ăn của bạn.",
+      "body": "Từ một căn bếp hai người ở North Hobart đến {storeCount} địa điểm khắp Tasmania — năm nay đánh dấu mười năm mang công thức của mẹ đến bàn ăn của bạn.",
       "quote": "\"Nay là được 10 năm đó em — mình có thể celebrate năm nay.\"",
       "stats": [
         {
@@ -1870,7 +1870,7 @@
           "label": "Năm"
         },
         {
-          "value": "8+",
+          "value": "{storeCount}",
           "label": "Địa điểm"
         },
         {
@@ -1918,7 +1918,7 @@
         },
         {
           "title": "Tinh Thần Khởi Nghiệp",
-          "description": "Từ hai nhân viên trong căn bếp North Hobart đến tám địa điểm khắp đảo — sự phát triển của chúng tôi là minh chứng rằng đam mê và niềm tin của cộng đồng tạo nên điều bền vững."
+          "description": "Từ hai nhân viên trong căn bếp North Hobart đến {storeCount} địa điểm khắp đảo — sự phát triển của chúng tôi là minh chứng rằng đam mê và niềm tin của cộng đồng tạo nên điều bền vững."
         },
         {
           "title": "Tự Hào Là Người Tasmania",
@@ -1928,7 +1928,7 @@
     },
     "cta": {
       "heading": "Hãy Đến Trải Nghiệm Câu Chuyện",
-      "subheading": "Tám địa điểm khắp Tasmania. Ăn tại chỗ, mang đi, hoặc đặt trước — hương vị Việt Nam gần hơn bạn nghĩ.",
+      "subheading": "{storeCount} địa điểm khắp Tasmania. Ăn tại chỗ, mang đi, hoặc đặt trước — hương vị Việt Nam gần hơn bạn nghĩ.",
       "findStore": "Tìm Cửa Hàng",
       "viewMenu": "Xem Thực Đơn"
     }
@@ -1987,8 +1987,8 @@
   "StoreFinder": {
     "hero": {
       "eyebrow": "Tìm Chúng Tôi",
-      "heading": "8 Nhà Hàng Việt Khắp Tasmania",
-      "subheading": "North Hobart, Hobart CBD, Sandy Bay, Kingston, Howrah và Sorell — bánh mì và phở tươi luôn ở gần bạn"
+      "heading": "{storeCount} Nhà Hàng Việt Khắp Tasmania",
+      "subheading": "North Hobart, Hobart CBD, Sandy Bay, Kingston, Howrah, Sorell và Huonville — bánh mì và phở tươi luôn ở gần bạn"
     },
     "list": {
       "empty": "Hiện chưa có địa điểm cửa hàng nào.",
