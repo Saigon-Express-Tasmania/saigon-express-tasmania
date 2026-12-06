@@ -85,9 +85,9 @@ type Fetch = (
 
 /**
  * `fetchPage` requests a path the way a crawler does: no cookies carried over
- * from the other language. (next-intl remembers the last language in a
- * `NEXT_LOCALE` cookie and redirects un-prefixed URLs to it, so one shared
- * cookie jar would turn every English URL into a redirect after a /vi visit.)
+ * from the other language. (The site no longer stores a language cookie —
+ * the locale comes only from the URL path — but separate cookie jars keep each
+ * language's requests independent should that ever change.)
  */
 const test = base.extend<{ fetchPage: Fetch }>({
   fetchPage: async ({ playwright, baseURL }, provide) => {

@@ -5,9 +5,6 @@ import { SUPPORTED_LOCALES } from "@/config/localize";
 import { getPathname, usePathname } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
 
-const LOCALE_COOKIE = "NEXT_LOCALE";
-const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365;
-
 type LocaleSwitcherProps = {
   className?: string;
   /** Classes for the inactive (clickable) language. */
@@ -18,8 +15,8 @@ type LocaleSwitcherProps = {
 
 /**
  * Links the current page to its other-language version with plain, crawlable
- * `<a href>`s (`/menu` ↔ `/vi/menu`). The click handler stores the choice in
- * next-intl's locale cookie so the middleware does not redirect back.
+ * `<a href>`s (`/menu` ↔ `/vi/menu`). The choice is not stored: the language
+ * is always taken from the URL path.
  */
 export default function LocaleSwitcher({
   className,
@@ -63,9 +60,6 @@ export default function LocaleSwitcher({
                   "opacity-70 transition-opacity hover:opacity-100",
                   linkClassName,
                 )}
-                onClick={() => {
-                  document.cookie = `${LOCALE_COOKIE}=${locale}; path=/; max-age=${ONE_YEAR_SECONDS}; samesite=lax`;
-                }}
               >
                 {locale.toUpperCase()}
               </a>
