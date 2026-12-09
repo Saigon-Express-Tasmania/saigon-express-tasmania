@@ -33,6 +33,7 @@ import {
   getCateringOrderRateLimitState,
   recordCateringOrderPlacement,
 } from "@/lib/catering-order-rate-limit";
+import { getOrderAttribution } from "@/lib/order-attribution";
 import { getClientStripeMode } from "@/lib/stripe-mode";
 import { invokeEdgeFunction } from "@/lib/supabase/edge-functions";
 import type { SelfDeliveryFee } from "@/lib/self-delivery-fee";
@@ -337,6 +338,7 @@ export default function CateringShoppingCart({
             : {}),
           ...placementFields,
           items: cart.map((item) => cateringCartCheckoutLine(item)),
+          attribution: getOrderAttribution(),
         },
       });
 
@@ -484,6 +486,7 @@ export default function CateringShoppingCart({
           successReturnTo,
           ...checkoutFields,
           items: cart.map((item) => cateringCartCheckoutLine(item)),
+          attribution: getOrderAttribution(),
         },
       });
 

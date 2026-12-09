@@ -8,6 +8,7 @@ import { dmSans, notoSans, notoSerif } from "@/app/fonts";
 import MarketingTags from "@/components/MarketingTags";
 import NavigationProgress from "@/components/NavigationProgress";
 import SiteChromeProvidersLoader from "@/components/SiteChromeProvidersLoader";
+import VisitAttribution from "@/components/VisitAttribution";
 import { DEFAULT_TIME_ZONE } from "@/config/localize";
 import { routing } from "@/i18n/routing";
 import { siteMetadata } from "@/lib/seo-metadata";
@@ -53,6 +54,7 @@ export default async function LocaleLayout({
     >
       <body className="min-h-full bg-background text-foreground">
         <MarketingTags />
+        <VisitAttribution />
         <Suspense fallback={null}>
           <NavigationProgress />
         </Suspense>

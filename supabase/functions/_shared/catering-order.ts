@@ -14,6 +14,11 @@ import {
   resolveCateringShippingFee,
 } from "./self-delivery-fee-settings.ts";
 import { validateCateringCatalogUnitPrices } from "./catering-catalog-price.ts";
+import {
+  hasOrderAttribution,
+  parseOrderAttribution,
+  type OrderAttribution,
+} from "./order-attribution.ts";
 
 const ORDER_TOKEN_LENGTH = 12;
 const CROCKFORD_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -82,6 +87,7 @@ export type CateringOrderInput = {
   requestedPickUpStoreId?: number | null;
   storeId?: number | null;
   items: CateringOrderItemInput[];
+  attribution: OrderAttribution;
 };
 
 export type CateringOrderResult = {
@@ -401,6 +407,7 @@ export async function validateCateringOrderInput(
     requestedPickUpStoreId: isPickup ? pickUpStoreId : null,
     storeId: isPickup ? pickUpStoreId : null,
     items: parseItems(data.items),
+    attribution: parseOrderAttribution(data.attribution),
   };
 }
 
@@ -558,6 +565,21 @@ export async function createPendingCateringOrder(
   const orderId = Number(result?.order_id);
   if (!Number.isFinite(orderId) || orderId <= 0) {
     throw new Error("Failed to create catering order");
+  }
+
+  // create_pending_catering_order() inserts a fixed list of columns. The order
+  // is already saved, so a failure here costs the attribution, not the order.
+  if (hasOrderAttribution(input.attribution)) {
+    const { error: attributionError } = await supabase
+      .from("orders")
+      .update(input.attribution)
+      .eq("id", orderId);
+    if (attributionError) {
+      // The message only: a constraint error's details hold the whole row.
+      console.error(
+        `[catering-order] Could not save where order #${orderId} came from: ${attributionError.message}`,
+      );
+    }
   }
 
   return {
