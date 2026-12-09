@@ -31,7 +31,7 @@ const result = spawnSync(
 
 if (result.status !== 0) {
   console.error(
-    "\nMigration push failed. Ensure you are logged in and the project is linked:\n" +
+    "\nMigration push failed; see the CLI error above. If it is a login or link problem:\n" +
       "  npx supabase@latest login\n" +
       "  npx supabase@latest link --project-ref <project-ref>\n",
   );
