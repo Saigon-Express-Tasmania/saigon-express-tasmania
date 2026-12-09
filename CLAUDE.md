@@ -32,13 +32,16 @@ npm run admin:lint
 npm run test:e2e                          # Playwright; starts `next dev` on :3099
 npx playwright test e2e/broken-links.spec.ts -g "<title>"   # single test
 $env:PLAYWRIGHT_REUSE_SERVER = "1"; $env:PLAYWRIGHT_BASE_URL = "http://localhost:3000"; npx playwright test   # against an already-running server
+
+npm run test:catering                     # Vitest: every catering item/size/option/suburb against the server's checks (read-only, live data)
+npm run test:e2e:orders                   # Playwright: guest catering orders in Stripe test mode (see tests/README.md)
 ```
 
 Blog posts can be written by `npm run blog:generate -- [--type seo|recipe|news] [--draft|--dry-run]` (`scripts/generate-blog-post.mjs`): it first runs `seo:keywords discover --add` to pull new product and store keywords, Claude writes from `docs/seo/keywords.csv` and `scripts/blog-brand-brief.md`, photos come from our own product catalogue (the planner picks them) and Pexels/Unsplash/Pixabay/Openverse/Wikimedia Commons (all but Unsplash copied to R2), and the row goes into `blog_posts` with the service-role key. It does not clear the site's cache: run `npm run cache:revalidate -- blog-posts` (or use the admin) for a published post to show. Run logs and previews go to `refs/blog-generator/`.
 
 `npm run seo:keywords -- <command>` (`scripts/seo-keywords.mjs`) keeps `docs/seo/keywords.csv`: `volumes` gets search volumes from the Google Ads API, and `trends` collects what is searched now into `refs/seo-trends/latest.json`, which fbposter reads. See `docs/seo/README.md`.
 
-The website has no unit tests (vitest is installed but unused); its only test suite is the Playwright crawler in `e2e/`. The Google Ads and trend code of the keyword tool has mocked tests: `node --test scripts/lib/google-ads.test.mjs`.
+The website's tests are the Playwright crawler in `e2e/` and the catering order tests (`tests/README.md`). `tests/catering-orders.test.ts` runs the website's code and the Edge Functions' `_shared` code together under Vitest (`vitest.config.ts` maps their `npm:` imports and `Deno.env`); it repeats the order of checks the functions make before saving an order, so keep it in step when you add one. `e2e/orders/` places real test-mode orders and runs only through `playwright.orders.config.ts`, never in `npm run test:e2e`. The Google Ads and trend code of the keyword tool has mocked tests: `node --test scripts/lib/google-ads.test.mjs`.
 
 Supabase (CLI via `npx supabase@latest`, project must be linked):
 

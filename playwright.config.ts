@@ -6,6 +6,8 @@ const reuseExistingServer = process.env.PLAYWRIGHT_REUSE_SERVER === "1";
 
 export default defineConfig({
   testDir: "./e2e",
+  // Tests that place orders run only through playwright.orders.config.ts.
+  testIgnore: ["orders/**"],
   fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
