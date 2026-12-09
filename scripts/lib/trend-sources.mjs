@@ -186,6 +186,10 @@ async function googleTrends() {
     const xml = await (await get(`https://trends.google.com/trending/rss?geo=${region}`)).text();
     for (const [, block] of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
       const tag = (name) => decodeXml(block.match(new RegExp(`<${name}>([\\s\\S]*?)</${name}>`))?.[1]);
+      // A search can come with several stories, and the first is often not the local one.
+      const stories = [...block.matchAll(/<ht:news_item_title>([\s\S]*?)<\/ht:news_item_title>/g)]
+        .map(([, title]) => decodeXml(title))
+        .filter(Boolean);
       items.push(
         item("google_trends", {
           term: tag("title"),
@@ -193,7 +197,7 @@ async function googleTrends() {
           volume: Number(tag("ht:approx_traffic").replace(/\D/g, "")) || null,
           period: "day",
           url: tag("ht:news_item_url"),
-          note: tag("ht:news_item_title"),
+          note: [...new Set(stories)].slice(0, 3).join(" / "),
           date: isoDate(new Date(tag("pubDate") || Date.now())),
         }),
       );

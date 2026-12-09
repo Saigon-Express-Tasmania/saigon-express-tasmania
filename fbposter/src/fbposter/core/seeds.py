@@ -45,9 +45,12 @@ BUSY = "fbposter is already updating seeds or generating posts. Wait for it to f
 SEND_PIXELS = 756
 HINT_CHARACTERS = 300
 WORKERS = 4
-# Per image, for the estimate: the image, the instructions with the answer's shape, and the answer.
+# Per image, for the estimate: the image, the instructions with the answer's shape, and the answer
+# with the thinking before it. The first full run cost twice the estimate with 350 out.
 INPUT_TOKENS = 1_700
-OUTPUT_TOKENS = 350
+OUTPUT_TOKENS = 1_000
+# The style guide's longest answer, thinking included. The estimate counts all of it.
+PLAYBOOK_TOKENS = 16_000
 
 INSTRUCTIONS = (
     "Catalogue this picture from a Vietnamese restaurant's Facebook page, so that a designer can "
@@ -345,7 +348,7 @@ def plan_update(
         posts = _playbook_posts(library.posts)
         if posts:
             characters = sum(len(_post_text(post)) for post in posts)
-            usd += price(settings.claude_model, characters // 3, 5_000)
+            usd += price(settings.claude_model, characters // 3, PLAYBOOK_TOKENS)
     return UpdatePlan(images=images, playbook_posts=len(posts), usd=usd)
 
 
@@ -368,7 +371,7 @@ def run_update(
     paths: Paths, settings: Settings, plan: UpdatePlan, *, on_step: Step = lambda step: None
 ) -> UpdateResult:
     """Carry out a plan that the user agreed to."""
-    cost = Cost()
+    cost = Cost(paths.costs)
     with Claude(settings.require_claude(), model=settings.claude_model, cost=cost) as claude:
         described = 0
         if plan.images:
@@ -470,7 +473,14 @@ def ask_about(claude: Claude, model: str, image: Image, hint: str = "") -> Descr
     hint = " ".join(hint.split())[:HINT_CHARACTERS]
     if hint:
         content.append(text_part(f"It was posted with this text, which may name the dish: {hint}"))
-    return claude.ask(Description, content, model=model, effort="low", max_tokens=3_000)
+    return claude.ask(
+        Description,
+        content,
+        model=model,
+        effort="low",
+        max_tokens=3_000,
+        step="describing old pictures",
+    )
 
 
 def _record(
@@ -502,9 +512,12 @@ def _generated_looks(paths: Paths) -> list[tuple[str, Look]]:
     looks = []
     for path in paths.generated.glob("*.json"):
         try:
-            image = json.loads(path.read_text(encoding="utf-8"))["image"]
-            looks.append((image["sha256"], Look(**image["look"])))
-        except (OSError, ValueError, KeyError, TypeError):
+            info = json.loads(path.read_text(encoding="utf-8"))
+            # Older records have one image; newer ones a list, which can be empty.
+            images = [info["image"]] if info.get("image") else []
+            images += info.get("images") or []
+            looks += [(image["sha256"], Look(**image["look"])) for image in images]
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
             continue
     return looks
 
@@ -565,8 +578,8 @@ how such posts were written, never the details themselves."""
 
 PLAYBOOK_TASK = f"""Write the guide, at most 600 words of Markdown, with these sections (## \
 headings): Voice, Length and structure, Emoji and hashtags, Themes (with roughly how often each \
-appears), What got the most reactions and shares, What did poorly, Avoid repeating (phrases and \
-ideas that are worn out).
+appears), What got the most reactions, comments and shares, What did poorly, Avoid repeating \
+(phrases and ideas that are worn out).
 
 Then pick up to {BEST_POSTS} posts that show the voice at its best and still make sense today, so \
 no old offers or events. Give their IDs, best first. They are added word for word below your \
@@ -590,6 +603,8 @@ def write_playbook(paths: Paths, claude: Claude, *, on_step: Step = lambda step:
             Playbook,
             [text_part(f"<old_posts>\n{listing}\n</old_posts>"), text_part(PLAYBOOK_TASK)],
             system=PLAYBOOK_SYSTEM,
+            max_tokens=PLAYBOOK_TOKENS,
+            step="style guide",
         )
         best = [posts[post_id] for post_id in dict.fromkeys(answer.best_posts) if post_id in posts]
         examples = "\n\n".join(
@@ -612,7 +627,7 @@ def _playbook_posts(posts: list[OldPost]) -> list[OldPost]:
         key = " ".join(post.message.split()).lower()
         if len(key) >= 20 and (key not in texts or texts[key].reactions < post.reactions):
             texts[key] = post
-    liked = sorted(texts.values(), key=lambda post: post.reactions + 2 * post.shares, reverse=True)
+    liked = sorted(texts.values(), key=_engagement, reverse=True)
     chosen: dict[str, OldPost] = {}
     size = 0
     # load_posts returns the newest first, and `texts` keeps that order.
@@ -630,9 +645,15 @@ def _playbook_posts(posts: list[OldPost]) -> list[OldPost]:
     return list(chosen.values())
 
 
+def _engagement(post: OldPost) -> int:
+    """How much a post got people going. A comment or a share takes more than a tap."""
+    return post.reactions + post.comments + 2 * post.shares
+
+
 def _post_text(post: OldPost) -> str:
     when = f"{post.created_time:%B %Y}" if post.created_time else "unknown date"
     return (
-        f"[{post.id}] {when}, {post.reactions} reactions, {post.shares} shares\n"
+        f"[{post.id}] {when}, {post.reactions} reactions, {post.comments} comments, "
+        f"{post.shares} shares\n"
         f"{post.message.strip()[:1500]}"
     )

@@ -3,20 +3,19 @@
 from __future__ import annotations
 
 import base64
-import io
 import time
 from pathlib import Path
 from types import TracebackType
 from typing import Any, Literal
 
 import httpx
-from PIL import Image
+from PIL import Image, ImageFilter
 from pydantic import SecretStr
 
 from fbposter.core.claude import Cost
 from fbposter.core.drafts import MAX_IMAGE_BYTES
 from fbposter.core.errors import ImageError, ImageRefusedError
-from fbposter.core.images import UnreadableImage, open_image, to_jpeg
+from fbposter.core.images import UnreadableImage, jpeg_under, open_image, to_jpeg
 
 BASE_URL = "https://generativelanguage.googleapis.com/v1/models"
 # US dollars for one 2K image.
@@ -31,6 +30,11 @@ Corner = Literal["top left", "top right", "bottom left", "bottom right"]
 
 LOGO_WIDTH = 0.24
 LOGO_MARGIN = 0.035
+# The shadow under the logo: its darkness out of 255, and its offset and blur as parts of the
+# logo's width.
+LOGO_SHADOW = 120
+LOGO_SHADOW_OFFSET = 0.012
+LOGO_SHADOW_BLUR = 0.025
 
 # The international label for pictures made by AI. Facebook reads it.
 AI_LABEL = b"""<x:xmpmeta xmlns:x="adobe:ns:meta/">\
@@ -92,7 +96,7 @@ class Gemini:
             },
         )
         image = _find_image(body)
-        self.cost.add(image_price(self.model))
+        self.cost.add(image_price(self.model), step="drawing", model=self.model)
         return image
 
     def _send(self, method: str, path: str, request: dict[str, Any] | None = None) -> dict:
@@ -165,15 +169,22 @@ def add_logo(image: Image.Image, logo_file: Path, corner: Corner) -> Image.Image
     left = margin if "left" in corner else image.width - logo.width - margin
     top = margin if "top" in corner else image.height - logo.height - margin
     result = image.convert("RGBA")
+    # A soft shadow in the logo's own shape lifts it off a busy or red background, with no
+    # panel behind it.
+    shade = Image.new("RGBA", logo.size, (0, 0, 0, 255))
+    shade.putalpha(logo.getchannel("A").point(lambda value: value * LOGO_SHADOW // 255))
+    layer = Image.new("RGBA", result.size, (0, 0, 0, 0))
+    offset = max(1, round(width * LOGO_SHADOW_OFFSET))
+    layer.paste(shade, (left + offset, top + offset))
+    layer = layer.filter(ImageFilter.GaussianBlur(max(1, round(width * LOGO_SHADOW_BLUR))))
+    result.alpha_composite(layer)
     result.alpha_composite(logo, (left, top))
     return result.convert("RGB")
 
 
-def final_jpeg(image: Image.Image) -> bytes:
-    """Marked as made by AI, and small enough for Facebook."""
-    for quality in (93, 88, 80, 70, 55):
-        buffer = io.BytesIO()
-        image.save(buffer, "JPEG", quality=quality, optimize=True, subsampling=0, xmp=AI_LABEL)
-        if buffer.tell() <= MAX_IMAGE_BYTES:
-            return buffer.getvalue()
-    raise ImageError("The image is too large for Facebook.")
+def final_jpeg(image: Image.Image, *, made_by_ai: bool = True) -> bytes:
+    """Small enough for Facebook, and marked as made by AI when it was. Real photos are not."""
+    content = jpeg_under(image, MAX_IMAGE_BYTES, xmp=AI_LABEL if made_by_ai else None)
+    if content is None:
+        raise ImageError("The image is too large for Facebook.")
+    return content

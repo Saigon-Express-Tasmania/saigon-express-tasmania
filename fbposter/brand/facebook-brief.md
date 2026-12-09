@@ -20,11 +20,26 @@ facts a post may use. The facts about the business are in `../scripts/blog-brand
 - Few words on the image: a headline of 2 to 6 words, and at most one short line under it.
 - Warm natural light. No stock-photo feeling, no plastic-looking food, no crowded collages.
 
+## What sells when
+
+- Cold, wet or windy days: pho, laksa and other soups, and delivery ("stay in, we'll bring it").
+- Warm days: rice paper rolls, salads, vermicelli bowls, iced coffee and bubble tea.
+- Weekdays: lunch posts go up between 10:30 and 11:30, dinner posts between 15:30 and 17:00.
+- Catering: offices order on weekday mornings for meetings and Friday lunches; parties and
+  family events are planned one to two weeks ahead. Post catering on Monday to Wednesday mornings.
+- Weekends: post Thursday evening or Friday for weekend plans, picnics and markets.
+- School holidays: families out during the day, so lunch, picnics and takeaway packs.
+- A real dish from the menu, by name, sells better than "Vietnamese food".
+
 ## Dates that matter to us
 
 - Christmas and end-of-year parties: from mid November (catering).
 - Lunar New Year / Tết: 6 February 2027. Push from early January.
+- Tasmanian school terms 2027 (decyp.tas.gov.au): Term 1 from 4 February to 9 April, holidays
+  10 to 25 April; Term 2 from 26 April to 2 July, holidays 3 to 18 July; Term 3 starts 19 July.
+  Add the later terms here when you check them.
 - Mid-Autumn Festival: 15 September 2027.
+- Public holidays and local events change each year: the daily web research looks them up.
 
 ## Never
 

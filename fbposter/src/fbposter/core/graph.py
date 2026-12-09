@@ -36,6 +36,8 @@ Photos = dict[str, str]
 BASE_URL = "https://graph.facebook.com"
 TIMEOUT = httpx.Timeout(30.0, connect=10.0, read=90.0, write=90.0)
 REQUIRED_SCOPES = ("pages_show_list", "pages_read_engagement", "pages_manage_posts")
+# Counts only: no names or comment texts.
+ENGAGEMENT = "shares,reactions.limit(0).summary(total_count),comments.limit(0).summary(total_count)"
 
 # httpx logs full URLs at INFO level, and some of Meta's URLs have to carry a token.
 for _name in ("httpx", "httpcore"):
@@ -225,6 +227,8 @@ class GraphClient:
         fields = "id,message,created_time,permalink_url"
         if scheduled:
             fields += ",scheduled_publish_time"
+        else:
+            fields += f",{ENGAGEMENT}"
         body = self.get(f"{page_id}/{edge}", {"fields": fields, "limit": str(limit)})
         # body["paging"] is ignored on purpose: its links contain the token.
         return [_page_post(item) for item in body.get("data") or []]
@@ -232,8 +236,7 @@ class GraphClient:
     def old_posts(self, page_id: str, *, page_size: int = 50) -> Iterator[tuple[OldPost, Photos]]:
         """Every post Meta returns, newest first, each with the addresses of its photos."""
         fields = (
-            "id,message,created_time,permalink_url,status_type,shares,"
-            "reactions.limit(0).summary(total_count),"
+            f"id,message,created_time,permalink_url,status_type,{ENGAGEMENT},"
             "attachments{media_type,media,target,subattachments{media_type,type,media,target}}"
         )
         cursor: dict[str, str] = {}
@@ -335,13 +338,28 @@ class GraphClient:
 
 def _page_post(item: dict[str, Any]) -> PagePost:
     post_id = str(item["id"])
+    counted = any(key in item for key in ("reactions", "comments", "shares"))
     return PagePost(
         id=post_id,
         message=item.get("message") or "",
         created_time=_parse_time(item.get("created_time")),
         scheduled_time=_parse_time(item.get("scheduled_publish_time")),
         permalink=item.get("permalink_url") or post_permalink(post_id),
+        reactions=_total(item, "reactions") if counted else None,
+        comments=_total(item, "comments") if counted else None,
+        shares=_count(item.get("shares")) if counted else None,
     )
+
+
+def _total(item: dict[str, Any], key: str) -> int:
+    """The total_count of a summary, such as reactions.limit(0).summary(total_count)."""
+    return _count(((item.get(key) or {}).get("summary") or {}).get("total_count"))
+
+
+def _count(value: Any) -> int:
+    if isinstance(value, dict):
+        value = value.get("count")
+    return value if isinstance(value, int) and not isinstance(value, bool) else 0
 
 
 def _next_cursor(paging: Any) -> dict[str, str] | None:
@@ -385,8 +403,9 @@ def _old_post(item: dict[str, Any], photos: Photos) -> OldPost:
         message=post.message,
         created_time=post.created_time,
         permalink=post.permalink,
-        reactions=((item.get("reactions") or {}).get("summary") or {}).get("total_count") or 0,
-        shares=(item.get("shares") or {}).get("count") or 0,
+        reactions=post.reactions or 0,
+        comments=post.comments or 0,
+        shares=post.shares or 0,
         photos=tuple(photos),
     )
 

@@ -18,7 +18,7 @@ from rich.text import Text
 
 from fbposter.core import auth, generate, seeds
 from fbposter.core.archive import DEFAULT_MONTHS, fetch_old_posts
-from fbposter.core.claude import Claude
+from fbposter.core.claude import Claude, spending
 from fbposter.core.config import (
     Settings,
     load_settings,
@@ -48,6 +48,7 @@ from fbposter.core.publisher import (
     dry_run,
     publish_live,
 )
+from fbposter.core.sources import what_is_known
 
 app = typer.Typer(
     help="Generate drafts and publish them to one Facebook Page.",
@@ -67,6 +68,22 @@ app.add_typer(seeds_app, name="seeds")
 class ImageShape(StrEnum):
     SQUARE = "square"
     PORTRAIT = "portrait"
+
+
+class PostFormat(StrEnum):
+    AI = "ai"
+    PHOTO = "photo"
+    PHOTOS = "photos"
+    LINK = "link"
+
+
+class PostGoal(StrEnum):
+    AUTO = "auto"
+    MENU = "menu"
+    CATERING = "catering"
+    APP = "app"
+    VISIT = "visit"
+    ENGAGE = "engage"
 
 
 JsonOption = Annotated[bool, typer.Option("--json", help="Print one JSON object on stdout.")]
@@ -182,7 +199,10 @@ def list_posts(
     for post in posts:
         when = post.scheduled_time if scheduled else post.created_time
         text = " ".join(post.message.split()) or "(no text)"
-        typer.echo(f"{_local_time(when)}  {post.id}")
+        counts = ""
+        if post.reactions is not None:
+            counts = f"  {post.reactions} reactions, {post.comments} comments, {post.shares} shares"
+        typer.echo(f"{_local_time(when)}  {post.id}{counts}")
         typer.echo(f"  {text if len(text) <= 100 else text[:99] + '…'}")
         typer.echo(f"  {post.permalink}\n")
 
@@ -212,21 +232,63 @@ def generate_command(
         int, typer.Option(min=1, max=generate.MAX_POSTS, help="How many posts to make.")
     ] = 1,
     topic: Annotated[
-        str, typer.Option(help="What to post about. An offer must be stated here to be used.")
+        str,
+        typer.Option(
+            help="What to post about: a dish, an occasion, a language. An offer must be stated "
+            "here, or come from --promotions, to be used."
+        ),
     ] = "",
+    post_format: Annotated[
+        PostFormat,
+        typer.Option(
+            "--format",
+            help="ai: an image drawn by AI from our menu photos. photo: a real menu photo with "
+            "our headline. photos: 2 to 5 real photos. link: a link to one of our pages.",
+        ),
+    ] = PostFormat.AI,
+    goal: Annotated[
+        PostGoal,
+        typer.Option(
+            help="What the post asks people to do. auto lets Claude choose for each post."
+        ),
+    ] = PostGoal.AUTO,
+    store: Annotated[
+        str, typer.Option(help="Aim the posts at one store, by its name or suburb.")
+    ] = "",
+    promotions: Annotated[
+        bool,
+        typer.Option("--promotions", help="Let the posts mention the website's live promotions."),
+    ] = False,
+    pick: Annotated[
+        bool,
+        typer.Option(
+            "--pick", help=f"Plan {generate.EXTRA_IDEAS} more ideas and ask which to make."
+        ),
+    ] = False,
     shape: Annotated[ImageShape, typer.Option(help="Shape of the image.")] = ImageShape.SQUARE,
     as_json: JsonOption = False,
 ) -> None:
-    """Make new drafts with images from current trends. Never publishes them."""
+    """Make new drafts from current trends and our menu. Never publishes them."""
     paths = project_paths()
-    result = generate.run(
-        paths,
-        load_settings(paths),
+    settings = load_settings(paths)
+    options = generate.GenerateOptions(
         count=count,
         topic=topic,
         shape=shape.value,
-        on_step=_print_step,
-    )
+        format=post_format.value,
+        goal=goal.value,
+        store=store,
+        promotions=promotions,
+    ).checked()
+    if pick:
+        if as_json:
+            raise ConfirmationError("--pick asks which ideas to make, so it cannot use --json.")
+        _require_terminal("Leave out --pick to make the ideas without a question.")
+        planned = generate.run_plan(paths, settings, options, on_step=_print_step)
+        chosen = _pick_ideas(planned, count)
+        result = generate.run_make(paths, settings, planned, chosen, on_step=_print_step)
+    else:
+        result = generate.run(paths, settings, options, on_step=_print_step)
     if as_json:
         posts = [post.model_dump(mode="json") for post in result.posts]
         _print_json({"ok": True, "posts": posts, "warnings": result.warnings, "usd": result.usd})
@@ -234,9 +296,15 @@ def generate_command(
     for post in result.posts:
         fields = {
             "Draft": f"{post.name}.md",
+            "Format": post.format,
+            "Goal": post.goal,
+            "Store": post.store,
+            "Link": post.link,
+            "Post at": _local_time(post.suggested_time) if post.suggested_time else "",
             "Based on": post.trend,
             "Source": post.trend_source,
             "Why": post.why,
+            "Other openings": " / ".join(post.alt_openings),
         }
         _print_fields({label: value for label, value in fields.items() if value})
         _print_warnings(post.warnings)
@@ -244,6 +312,96 @@ def generate_command(
     _print_warnings(result.warnings)
     typer.echo(f"Cost: about US${result.usd:.2f}. Nothing was published.")
     typer.echo("Look at the drafts in the desktop app: uv run fbposter-ui")
+
+
+def _pick_ideas(planned: generate.Planned, count: int) -> list[int]:
+    """Show the ideas and ask which to make. Returns their positions."""
+    for number, idea in enumerate(planned.ideas, start=1):
+        opening = next((line for line in idea.caption.splitlines() if line.strip()), "")
+        typer.echo(f"{number}. {idea.topic}  [{idea.goal}]")
+        _print_fields({"   Why": idea.why, "   Opens with": opening})
+    _print_warnings(planned.warnings)
+    typer.echo(f"Planning cost about US${planned.usd:.2f}.")
+    default = " ".join(str(number) for number in range(1, min(count, len(planned.ideas)) + 1))
+    answer = typer.prompt(
+        f"Which to make? Up to {generate.MAX_POSTS} numbers, separated by spaces", default=default
+    )
+    chosen: list[int] = []
+    for word in answer.replace(",", " ").split():
+        if not word.isdigit() or not 1 <= int(word) <= len(planned.ideas):
+            raise ConfigError(f"'{word}' is not one of the ideas. Nothing was made.")
+        chosen.append(int(word) - 1)
+    if not chosen:
+        raise ConfirmationError("No idea was chosen. Nothing was made.")
+    return list(dict.fromkeys(chosen))
+
+
+@app.command("sources")
+def sources_command(
+    again: Annotated[
+        bool, typer.Option("--refresh", help="Read the website again, even if read today.")
+    ] = False,
+    as_json: JsonOption = False,
+) -> None:
+    """Show what the generator knows: trends, web research, the website and the seeds. Free."""
+    paths = project_paths()
+    knowledge = what_is_known(paths, load_settings(paths), again=again, on_step=_print_step)
+    if as_json:
+        shop = knowledge.shop
+        _print_json(
+            {
+                "ok": True,
+                "trends_at": knowledge.trends_at.isoformat() if knowledge.trends_at else None,
+                "trend_sources": {
+                    name: item.model_dump() for name, item in knowledge.trend_sources.items()
+                },
+                "research_day": knowledge.research_day or None,
+                "event_pages": knowledge.event_pages,
+                "website": shop.model_dump(mode="json", exclude={"dishes", "pages"})
+                if shop
+                else None,
+                "menu_items": len(shop.menu()) if shop else 0,
+                "catering_packs": len(shop.catering()) if shop else 0,
+                "pages": len(shop.pages) if shop else 0,
+                "described": knowledge.described,
+                "playbook": knowledge.has_playbook,
+                "warnings": knowledge.shop_warnings,
+            }
+        )
+        return
+    _print_fields(knowledge.rows())
+    _print_warnings(knowledge.shop_warnings)
+
+
+@app.command("costs")
+def costs_command(
+    days: Annotated[
+        int, typer.Option("--days", min=1, max=366, help="How many days to add up.")
+    ] = 7,
+    as_json: JsonOption = False,
+) -> None:
+    """Show what Claude and Gemini cost, by step and by day. Free."""
+    spent = spending(project_paths().costs, days=days)
+    if as_json:
+        _print_json(
+            {
+                "ok": True,
+                "days": days,
+                "usd": round(spent.usd, 4),
+                "calls": spent.calls,
+                "by_step": {step: round(usd, 4) for step, usd in spent.by_step.items()},
+                "by_day": {day: round(usd, 4) for day, usd in spent.by_day.items()},
+            }
+        )
+        return
+    if not spent.calls:
+        typer.echo(f"Nothing was spent in the last {days} days, or not since costs were logged.")
+        return
+    calls = f"{spent.calls} call{'s' if spent.calls != 1 else ''}"
+    typer.echo(f"Spent in the last {days} days: about US${spent.usd:.2f}, in {calls}.\n")
+    _print_fields({step: f"US${usd:.2f}" for step, usd in spent.by_step.items()})
+    typer.echo("")
+    _print_fields({day: f"US${usd:.2f}" for day, usd in spent.by_day.items()})
 
 
 @seeds_app.command("update")

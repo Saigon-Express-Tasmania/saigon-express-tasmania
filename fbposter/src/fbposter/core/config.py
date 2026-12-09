@@ -20,6 +20,8 @@ DEFAULT_API_VERSION = "v26.0"
 DEFAULT_CLAUDE_MODEL = "claude-opus-5-5"
 # Describes old images, each one once. A tenth of a US dollar covers a few hundred.
 DEFAULT_SEED_MODEL = "claude-haiku-5-5"
+# The day's web research: many searches, each sending all that was found so far again.
+DEFAULT_RESEARCH_MODEL = "claude-sonnet-5-5"
 DEFAULT_IMAGE_MODEL = "gemini-3-pro-image"
 
 
@@ -79,6 +81,11 @@ class Paths:
         return self.data / "seed-index.json"
 
     @property
+    def costs(self) -> Path:
+        """What each call to Claude and Gemini cost, one line per call."""
+        return self.data / "costs.jsonl"
+
+    @property
     def ai_lock(self) -> Path:
         """Held while something that costs money runs, so it cannot run twice at once."""
         return self.data / "ai.lock"
@@ -99,8 +106,27 @@ class Paths:
         return self.data / "web-ideas.json"
 
     @property
+    def shop(self) -> Path:
+        """What the website sells, as read on the day: menu, promotions, stores and pages."""
+        return self.data / "shop.json"
+
+    @property
+    def shop_images(self) -> Path:
+        """Photos of dishes from the website, saved the first time a post uses them."""
+        return self.data / "shop" / "images"
+
+    @property
     def facebook_brief(self) -> Path:
         return self.home / "brand" / "facebook-brief.md"
+
+    @property
+    def event_pages(self) -> Path:
+        """Pages the daily web research reads for local events. One address per line."""
+        return self.home / "brand" / "event-pages.txt"
+
+    @property
+    def fonts(self) -> Path:
+        return self.home / "brand" / "fonts"
 
     @property
     def logo(self) -> Path:
@@ -123,6 +149,11 @@ class Paths:
     @property
     def trends(self) -> Path:
         return self.site / "refs" / "seo-trends" / "latest.json"
+
+    @property
+    def site_env(self) -> Path:
+        """The website's own settings. Only its public database address and key are read."""
+        return self.site / ".env.local"
 
 
 def project_paths() -> Paths:
@@ -166,9 +197,17 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr | None = None
     claude_model: str = DEFAULT_CLAUDE_MODEL
     seed_model: str = DEFAULT_SEED_MODEL
+    research_model: str = DEFAULT_RESEARCH_MODEL
     gemini_image_model: str = DEFAULT_IMAGE_MODEL
     # Relative to the fbposter folder.
     seed_images_dir: str = "../refs/POSTER FB INSTA SAIGON"
+
+    # The website's database, read for the menu, promotions and stores. When these two are empty,
+    # the public values in the website's .env.local are used.
+    supabase_url: str | None = None
+    supabase_publishable_key: str | None = None
+    # Only for sales totals. It can read and change everything in the database.
+    supabase_service_role_key: SecretStr | None = None
 
     @field_validator("fb_app_id", "fb_page_id")
     @classmethod
@@ -177,7 +216,13 @@ class Settings(BaseSettings):
             raise ValueError("must be the numeric ID, digits only")
         return value
 
-    @field_validator("fb_app_secret", "fb_page_token", "anthropic_api_key", "gemini_api_key")
+    @field_validator(
+        "fb_app_secret",
+        "fb_page_token",
+        "anthropic_api_key",
+        "gemini_api_key",
+        "supabase_service_role_key",
+    )
     @classmethod
     def _token_is_one_word(cls, value: SecretStr | None) -> SecretStr | None:
         # A stray space or line break would make the HTTP library quote the token in its error.
@@ -185,7 +230,21 @@ class Settings(BaseSettings):
             raise ValueError("contains spaces or unexpected characters; paste it again")
         return value
 
-    @field_validator("claude_model", "seed_model", "gemini_image_model")
+    @field_validator("supabase_publishable_key")
+    @classmethod
+    def _key_is_one_word(cls, value: str | None) -> str | None:
+        if value is not None and not re.fullmatch(r"[!-~]+", value):
+            raise ValueError("contains spaces or unexpected characters; paste it again")
+        return value
+
+    @field_validator("supabase_url")
+    @classmethod
+    def _database_address(cls, value: str | None) -> str | None:
+        if value is not None and not re.fullmatch(r"https://[a-z0-9.-]+(:[0-9]+)?/?", value):
+            raise ValueError("must look like https://abcdefgh.supabase.co")
+        return value.rstrip("/") if value else value
+
+    @field_validator("claude_model", "seed_model", "research_model", "gemini_image_model")
     @classmethod
     def _model_name(cls, value: str) -> str:
         # It becomes part of a web address.

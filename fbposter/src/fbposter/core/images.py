@@ -73,6 +73,17 @@ def to_jpeg(image: Image.Image, *, quality: int = 85) -> bytes:
     return buffer.getvalue()
 
 
+def jpeg_under(image: Image.Image, limit: int, *, xmp: bytes | None = None) -> bytes | None:
+    """The best JPEG of at most `limit` bytes, or None when even a poor one is larger."""
+    extra = {"xmp": xmp} if xmp else {}
+    for quality in (93, 88, 80, 70, 55):
+        buffer = io.BytesIO()
+        image.save(buffer, "JPEG", quality=quality, optimize=True, subsampling=0, **extra)
+        if buffer.tell() <= limit:
+            return buffer.getvalue()
+    return None
+
+
 def facebook_photo_id(name: str) -> str | None:
     """Facebook names its files <number>_<photo ID>_<number>_n.jpg."""
     match = re.match(r"\d+_(\d{10,})_\d+_[a-z]\b", name)

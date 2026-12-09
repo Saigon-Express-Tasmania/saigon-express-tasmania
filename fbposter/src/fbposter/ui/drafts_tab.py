@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLabel,
+    QLineEdit,
     QListWidget,
     QListWidgetItem,
     QPlainTextEdit,
@@ -32,7 +33,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from fbposter.core.drafts import DraftEntry, list_drafts, load_draft
+from fbposter.core.drafts import DraftEntry, list_drafts, load_draft, set_schedule
 from fbposter.core.errors import DuplicateError, FbPosterError
 from fbposter.core.generate import GeneratedPost, GenerateResult, load_info, reject_draft
 from fbposter.core.models import (
@@ -106,6 +107,15 @@ class DraftsTab(QWidget):
         self.reject_button = QPushButton("Reject")
         self.reject_button.setToolTip("Move it to data/rejected and do not suggest it again")
         self.reject_button.clicked.connect(self._on_reject)
+        self.reason = QLineEdit()
+        self.reason.setPlaceholderText("Why reject it? Optional; the next posts avoid it")
+        self.reason.setMaxLength(300)
+        self.reason.returnPressed.connect(self._on_reject)
+        self.schedule_button = QPushButton("Schedule at suggested time")
+        self.schedule_button.setToolTip("Writes the suggested time into the draft")
+        self.schedule_button.clicked.connect(self._on_schedule)
+        self.link_button = QPushButton("Open link")
+        self.link_button.clicked.connect(self._open_link)
 
         self._build_layout()
         session.connected.connect(self._update_controls)
@@ -124,10 +134,17 @@ class DraftsTab(QWidget):
         title.addWidget(self.file_button, alignment=Qt.AlignmentFlag.AlignTop)
         title.addWidget(self.reject_button, alignment=Qt.AlignmentFlag.AlignTop)
         right.addLayout(title)
+        reject = QHBoxLayout()
+        reject.addWidget(self.reason, stretch=1)
+        reject.addWidget(self.schedule_button)
+        right.addLayout(reject)
         right.addWidget(self.about)
         right.addWidget(self.issues)
         right.addWidget(self.message, stretch=3)
-        right.addWidget(self.link)
+        link = QHBoxLayout()
+        link.addWidget(self.link, stretch=1)
+        link.addWidget(self.link_button)
+        right.addLayout(link)
         right.addWidget(self.images)
         right.addWidget(self.output_title)
         right.addWidget(self.output, stretch=2)
@@ -231,6 +248,7 @@ class DraftsTab(QWidget):
         # A file with errors has no parsed text, so show it as it is.
         self.message.setPlainText(draft.message if draft else _raw_text(entry))
         self.link.setVisible(bool(draft and draft.link))
+        self.link_button.setVisible(bool(draft and draft.link))
         self.link.setText(f"Link: {draft.link}" if draft and draft.link else "")
         self._show_images(draft.images if draft else ())
         self._update_controls()
@@ -290,11 +308,19 @@ class DraftsTab(QWidget):
         self.generate_button.setEnabled(not self._session.ai_busy)
         waiting = entry is not None and not entry.archived
         self.file_button.setVisible(waiting)
-        self.reject_button.setVisible(
-            waiting and self._info is not None and entry.status is DraftStatus.DRAFT
+        rejectable = waiting and self._info is not None and entry.status is DraftStatus.DRAFT
+        self.reject_button.setVisible(rejectable)
+        self.reason.setVisible(rejectable)
+        self.schedule_button.setVisible(
+            rejectable
+            and entry.draft is not None
+            and entry.draft.schedule is None
+            and self._info.suggested_time is not None
         )
         self.file_button.setEnabled(idle)
         self.reject_button.setEnabled(idle)
+        self.reason.setEnabled(idle)
+        self.schedule_button.setEnabled(idle)
         self.live.setEnabled(idle)
         self.tree.setEnabled(idle)
         if not live:
@@ -329,13 +355,32 @@ class DraftsTab(QWidget):
         if self._selected is None:
             return
         try:
-            moved = reject_draft(self._session.paths, self._selected.path)
+            moved = reject_draft(self._session.paths, self._selected.path, self.reason.text())
         except FbPosterError as error:
             self._show_output("Not rejected", error.message, RED)
             return
+        self.reason.clear()
         self._show(None)
         self._show_output(f"Rejected. It is kept in {moved.parent}", "")
         self.reload()
+
+    def _on_schedule(self) -> None:
+        entry, info = self._selected, self._info
+        if entry is None or info is None or info.suggested_time is None:
+            return
+        try:
+            set_schedule(entry.path, info.suggested_time)
+        except FbPosterError as error:
+            self._show_output("Not scheduled", error.message, RED)
+            return
+        when = describe_schedule(info.suggested_time)
+        self._show_output(f"It will be scheduled for {when} when you publish it.", "")
+        self.reload(entry.path)
+
+    def _open_link(self) -> None:
+        draft = self._selected.draft if self._selected else None
+        if draft and draft.link and draft.link.startswith(("https://", "http://")):
+            QDesktopServices.openUrl(QUrl(draft.link))
 
     def _on_publish(self) -> None:
         entry, page = self._selected, self._session.page
@@ -425,7 +470,31 @@ def _open(path: Path) -> None:
 
 def _about(info: GeneratedPost) -> str:
     source = f" ({info.trend_source})" if info.trend_source else ""
-    return f"Generated {info.created_at:%d %b %Y}. {info.why}\nBased on: {info.trend}{source}"
+    lines = [
+        f"Generated {info.created_at:%d %b %Y}. {info.why}",
+        f"Based on: {info.trend}{source}",
+    ]
+    aim = [f"Aim: {GOAL_NAMES.get(info.goal, info.goal)}"] if info.goal else []
+    if info.store:
+        aim.append(f"for {info.store}")
+    if info.link:
+        aim.append(f"sends people to {info.link}")
+    if aim:
+        lines.append(", ".join(aim))
+    if info.suggested_time:
+        lines.append(f"Best time to post: {describe_schedule(info.suggested_time)}")
+    if info.alt_openings:
+        lines.append("Other first lines: " + " / ".join(info.alt_openings))
+    return "\n".join(lines)
+
+
+GOAL_NAMES = {
+    "menu": "orders from the menu",
+    "catering": "catering orders",
+    "app": "app downloads",
+    "visit": "store visits",
+    "engage": "comments and shares",
+}
 
 
 def _plain_label() -> QLabel:

@@ -139,6 +139,32 @@ def schedule_issue(schedule: datetime, now: datetime) -> Issue | None:
     return Issue(code=code, field="schedule", message=message)
 
 
+def set_schedule(path: Path, when: datetime, *, now: datetime | None = None) -> None:
+    """Write `schedule:` into a draft's front matter, replacing any that is there.
+
+    Refused when Meta would refuse the time, so a draft never becomes unpublishable this way.
+    """
+    if when.utcoffset() is None:
+        raise DraftError("The time needs a UTC offset.")
+    problem = schedule_issue(when, now or datetime.now(UTC))
+    if problem is not None:
+        raise DraftError(problem.message)
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError) as error:
+        raise DraftError(f"Cannot read {path.name}.") from error
+    match = _FRONT_MATTER.match(text)
+    if match is None:
+        raise DraftError(f"{path.name} has no front matter.")
+    lines = [line for line in match.group(1).splitlines() if not re.match(r"\s*schedule\s*:", line)]
+    lines.append(f"schedule: {when.isoformat(timespec='seconds')}")
+    front = "\n".join(lines)
+    try:
+        path.write_text(f"---\n{front}\n---\n{match.group(2)}", encoding="utf-8", newline="\n")
+    except OSError as error:
+        raise DraftError(f"Could not write {path.name}: {error.strerror}") from None
+
+
 def resolve_draft(name: str, paths: Paths) -> Path:
     """Turn what the user typed (`post`, `post.md` or a path) into a file in drafts/."""
     drafts = paths.drafts.resolve()

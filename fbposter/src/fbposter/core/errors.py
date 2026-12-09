@@ -112,6 +112,13 @@ class ImageRefusedError(ImageError):
     kind = "image_refused"
 
 
+class ShopError(FbPosterError):
+    """The website's database or its pages could not be read."""
+
+    kind = "shop"
+    exit_code = EXIT_API
+
+
 class NetworkError(FbPosterError):
     """The request failed and nothing changed on the Page."""
 

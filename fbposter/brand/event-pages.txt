@@ -1,0 +1,6 @@
+# Pages the daily web research reads for things happening around Hobart, one address per line.
+# Lines that start with # are skipped. Add or remove pages as you like; at most 5 are read a day.
+# Some sites refuse to be read by programs. The web search still finds their events.
+https://www.discovertasmania.com.au/whats-on/
+https://www.tasteofsummer.com.au/
+https://farmgatemarket.com.au/

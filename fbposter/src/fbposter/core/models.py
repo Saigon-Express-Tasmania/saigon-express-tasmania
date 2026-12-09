@@ -129,6 +129,10 @@ class PagePost(_Frozen):
     created_time: datetime | None = None
     scheduled_time: datetime | None = None
     permalink: str
+    # None for a scheduled post, which has none yet.
+    reactions: int | None = None
+    comments: int | None = None
+    shares: int | None = None
 
 
 class OldPost(_Frozen):
@@ -139,6 +143,7 @@ class OldPost(_Frozen):
     created_time: datetime | None = None
     permalink: str
     reactions: int = 0
+    comments: int = 0
     shares: int = 0
     # Photo IDs. Each one is a file in data/archive/images/, named after its ID.
     photos: tuple[str, ...] = ()

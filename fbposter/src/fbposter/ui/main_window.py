@@ -92,7 +92,7 @@ class MainWindow(QMainWindow):
         self.seeds_action.setDisabled(busy)
 
     def _open_generate(self) -> None:
-        dialog = GenerateDialog(self)
+        dialog = GenerateDialog(self.session.paths, self)
         dialog.accepted.connect(lambda: self.ai_bar.generate(dialog.request))
         dialog.open()
 

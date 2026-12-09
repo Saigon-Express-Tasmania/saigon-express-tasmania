@@ -15,6 +15,7 @@ from fbposter.core.drafts import (
     load_draft,
     parse_draft,
     resolve_draft,
+    set_schedule,
 )
 from fbposter.core.errors import DraftError
 from fbposter.core.history import Event, History
@@ -238,3 +239,23 @@ def test_shipped_examples_are_valid(name: str) -> None:
     if not path.exists():
         pytest.skip("this example has been published or removed")
     assert load_draft(path, project).warnings == ()
+
+
+def test_set_schedule(paths: Paths, write_draft: WriteDraft) -> None:
+    path = write_draft("type: text\nschedule: 2026-12-08T09:00:00+11:00", "Hello\n---\nmore")
+    hobart = timezone(timedelta(hours=11))
+    when = datetime(2026, 12, 9, 10, 30, tzinfo=hobart)
+    set_schedule(path, when, now=NOW)
+    text = path.read_text(encoding="utf-8")
+    assert text == "---\ntype: text\nschedule: 2026-12-09T10:30:00+11:00\n---\nHello\n---\nmore\n"
+    assert load_draft(path, paths, now=NOW).schedule == when
+    for wrong in (NOW - timedelta(hours=1), NOW + timedelta(minutes=5), NOW + timedelta(days=31)):
+        with pytest.raises(DraftError):
+            set_schedule(path, wrong, now=NOW)
+    with pytest.raises(DraftError, match="UTC offset"):
+        set_schedule(path, datetime(2026, 12, 9, 10, 30), now=NOW)
+    assert path.read_text(encoding="utf-8") == text
+    no_front = write_draft("", name="plain.md")
+    no_front.write_text("Just text", encoding="utf-8")
+    with pytest.raises(DraftError, match="no front matter"):
+        set_schedule(no_front, when, now=NOW)

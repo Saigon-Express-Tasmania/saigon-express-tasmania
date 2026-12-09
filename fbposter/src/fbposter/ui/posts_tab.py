@@ -21,6 +21,9 @@ from fbposter.core.models import PagePost
 from fbposter.core.publisher import delete_post
 from fbposter.ui.session import Session
 
+# Reactions, comments and shares are counted on published posts only.
+COLUMNS = ["Time", "Text", "Reactions", "Comments", "Shares", "Post ID"]
+
 
 class PostsTab(QWidget):
     def __init__(self, session: Session) -> None:
@@ -40,17 +43,17 @@ class PostsTab(QWidget):
         self.delete_button = QPushButton("Delete...")
         self.delete_button.clicked.connect(self._on_delete)
 
-        self.table = QTableWidget(0, 3)
-        self.table.setHorizontalHeaderLabels(["Time", "Text", "Post ID"])
+        self.table = QTableWidget(0, len(COLUMNS))
+        self.table.setHorizontalHeaderLabels(COLUMNS)
         self.table.verticalHeader().hide()
         self.table.setWordWrap(False)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         header = self.table.horizontalHeader()
-        header.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        for column in range(len(COLUMNS)):
+            header.setSectionResizeMode(column, QHeaderView.ResizeMode.ResizeToContents)
         header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
-        header.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
         self.table.itemSelectionChanged.connect(self._update_controls)
 
         self.note = QLabel()
@@ -112,8 +115,15 @@ class PostsTab(QWidget):
             when = post.scheduled_time or post.created_time
             time = f"{when.astimezone():%Y-%m-%d %H:%M}" if when else ""
             text = " ".join(post.message.split()) or "(no text)"
-            for column, value in enumerate((time, text, post.id)):
-                self.table.setItem(row, column, QTableWidgetItem(value))
+            counts = (post.reactions, post.comments, post.shares)
+            values = (time, text, *("" if count is None else str(count) for count in counts))
+            for column, value in enumerate((*values, post.id)):
+                item = QTableWidgetItem(value)
+                if 2 <= column <= 4:
+                    item.setTextAlignment(
+                        Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+                    )
+                self.table.setItem(row, column, item)
         self._update_controls()
 
     def _update_controls(self, *_: object) -> None:

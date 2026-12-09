@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import ast
 import json
+import re
 import subprocess
 from datetime import timedelta
 from pathlib import Path
 
 import httpx
 import pytest
-from PIL import Image
+from PIL import Image, ImageStat
 
 import fbposter.core.generate as module
 from conftest import (
@@ -73,9 +74,21 @@ def test_the_draft_is_ready_for_the_app(studio: Studio) -> None:
     info = load_info(studio.paths, path)
     assert info == post
     assert (info.trend, info.tries) == ("summer picnics", 1)
-    # The web search, the plan and the check, then one image.
-    assert result.usd == pytest.approx(3 * 0.006 + 0.134)
+    # The web search on the cheaper model, the plan and the check, then one image.
+    assert result.usd == pytest.approx(0.003 + 2 * 0.006 + 0.134)
     assert post.usd == pytest.approx(result.usd, abs=0.001)
+    # Each call is logged, without the post's text.
+    log = studio.paths.costs.read_text(encoding="utf-8")
+    calls = [json.loads(line) for line in log.splitlines()]
+    assert [call["step"] for call in calls] == [
+        "web research",
+        "planning",
+        "drawing",
+        "image check",
+    ]
+    assert calls[0]["model"] == "claude-sonnet-5-5"
+    assert sum(call["usd"] for call in calls) == pytest.approx(result.usd)
+    assert "picnic" not in log.lower()
     # Also found again after publishing, when the name has the post ID in it.
     assert load_info(studio.paths, Path(f"{post.name}--1_2.md")) == post
     assert load_info(studio.paths, Path("my-own.md")) is None
@@ -90,7 +103,7 @@ def test_a_name_is_never_used_twice(studio: Studio) -> None:
 def test_the_generator_cannot_publish() -> None:
     """Nothing it uses may reach the code that writes to Facebook."""
     folder = Path(module.__file__).parent
-    todo, seen = ["generate"], set()
+    todo, seen = ["generate", "sources"], set()
     while todo:
         name = todo.pop()
         seen.add(name)
@@ -99,10 +112,12 @@ def test_the_generator_cannot_publish() -> None:
                 part = node.module.rsplit(".", 1)[1]
                 found = [part] if part != "core" else [alias.name for alias in node.names]
                 todo += [item for item in found if item not in seen]
-    assert "seeds" in seen
-    assert "publisher" not in seen
-    for name in ("generate", "imagegen", "trends", "claude"):
-        assert "graph" not in (folder / f"{name}.py").read_text(encoding="utf-8")
+    assert {"seeds", "shop", "layout", "trends"} <= seen
+    assert not seen & {"publisher", "auth"}
+    # Not even a word that starts with "graph", such as GraphClient. "Photograph" is fine.
+    for name in ("generate", "imagegen", "trends", "claude", "shop", "layout", "sources"):
+        text = (folder / f"{name}.py").read_text(encoding="utf-8")
+        assert not re.search(r"(?<![a-z])graph", text, re.IGNORECASE), name
 
 
 # The plan
@@ -273,6 +288,27 @@ def test_the_real_logo_goes_into_the_corner(corner: str) -> None:
     for name, box in boxes.items():
         changed = result.crop(box).tobytes() != plain.crop(box).tobytes()
         assert changed == (name == corner)
+
+
+def test_the_logo_has_a_soft_shadow_and_no_panel() -> None:
+    plain = Image.new("RGB", (1000, 1000), (240, 240, 240))
+    result = add_logo(plain, LOGO, "bottom right")
+    # The logo spans x 725 to 965 and y 890 to 965. Just under it, the shadow darkens a little.
+    under = result.crop((735, 966, 955, 974)).convert("L")
+    assert ImageStat.Stat(under).mean[0] < 235
+    assert under.getextrema()[0] > 110
+    # A little further out, nothing was drawn: no panel behind the logo.
+    assert result.crop((0, 0, 700, 1000)).tobytes() == plain.crop((0, 0, 700, 1000)).tobytes()
+    assert result.crop((0, 0, 1000, 860)).tobytes() == plain.crop((0, 0, 1000, 860)).tobytes()
+
+
+def test_the_drawing_has_no_empty_corner_for_the_logo(studio: Studio) -> None:
+    studio.generate()
+    brief = studio.drawing()[0]["text"]
+    assert "corner plain" not in brief
+    assert "Do not draw a panel, box, bar, banner, frame or blank patch there" in brief
+    [check] = studio.asked("problems")
+    assert "blank patch behind our logo" in json.dumps(check)
 
 
 def test_even_a_noisy_image_fits(monkeypatch: pytest.MonkeyPatch) -> None:

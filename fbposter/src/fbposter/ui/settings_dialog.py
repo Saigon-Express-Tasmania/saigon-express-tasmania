@@ -93,6 +93,35 @@ SECTIONS = (
         ),
     ),
     Section(
+        "Website",
+        "Posts use the website's menu, photos, promotions, stores and pages, read from its "
+        "database. fbposter only reads. Left empty, the address and public key come from the "
+        "website's own .env.local.",
+        (
+            Field(
+                "SUPABASE_URL",
+                "Database address",
+                "https://supabase.com/dashboard/project/_/settings/api",
+                "Like https://abcdefgh.supabase.co",
+                secret=False,
+            ),
+            Field(
+                "SUPABASE_PUBLISHABLE_KEY",
+                "Public key",
+                "https://supabase.com/dashboard/project/_/settings/api-keys",
+                "The publishable key, sb_publishable_... It is public: the website uses it too.",
+                secret=False,
+            ),
+            Field(
+                "SUPABASE_SERVICE_ROLE_KEY",
+                "Secret key, for sales totals",
+                "https://supabase.com/dashboard/project/_/settings/api-keys",
+                "Optional. Only how many of each dish sold is read and kept. The key itself can "
+                "change anything in the database, so keep it here and nowhere else.",
+            ),
+        ),
+    ),
+    Section(
         "Image libraries",
         "Only saved for now. fbposter does not use these keys yet. "
         "Wikimedia Commons and The Met need no key.",

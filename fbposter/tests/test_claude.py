@@ -1,12 +1,15 @@
 from __future__ import annotations
 
+import json
+from datetime import UTC, datetime
+
 import anthropic
 import httpx2
 import pytest
 from pydantic import BaseModel, SecretStr
 
 from conftest import CLAUDE_KEY, FakeClaude
-from fbposter.core.claude import Claude, Cost, image_part, price, text_part
+from fbposter.core.claude import Claude, Cost, image_part, price, spending, text_part
 from fbposter.core.errors import AnswerError, ClaudeError, DeclinedError
 
 
@@ -127,5 +130,72 @@ def test_web_search_goes_on_after_a_pause(claude_api: FakeClaude) -> None:
     assert [source.url for source in sources] == ["https://a.example", "https://b.example"]
     first, second = claude_api.requests
     assert first["tools"][0]["max_uses"] == 3
+    # What one turn found is read from the cache by the next.
+    assert first["cache_control"] == second["cache_control"] == {"type": "ephemeral"}
     assert [message["role"] for message in second["messages"]] == ["user", "assistant"]
     assert cost.usd == pytest.approx(2 * 0.006 + 4 * 0.01)
+
+
+def test_cached_tokens_cost_less(claude_api: FakeClaude, tmp_path) -> None:
+    usage = {
+        "input_tokens": 1_000,
+        "cache_creation_input_tokens": 10_000,
+        "cache_read_input_tokens": 100_000,
+        "output_tokens": 100,
+        "server_tool_use": {"web_search_requests": 1, "web_fetch_requests": 2},
+    }
+    claude_api.answer = lambda request: {
+        "content": [{"type": "text", "text": "Notes"}],
+        "usage": usage,
+    }
+    log = tmp_path / "data" / "costs.jsonl"
+    with Claude(SecretStr(CLAUDE_KEY), cost=Cost(log)) as claude:
+        claude.search(
+            "What is new?",
+            system="S",
+            max_searches=3,
+            location={"city": "Hobart"},
+            model="claude-sonnet-5-5",
+        )
+    assert claude_api.requests[0]["model"] == "claude-sonnet-5-5"
+    # US$2 a million in, 2.50 to write to the cache, 0.10 to read from it and 10 out.
+    expected = (1_000 * 2 + 10_000 * 2.5 + 100_000 * 0.1 + 100 * 10) / 1_000_000 + 0.01
+    assert claude.cost.usd == pytest.approx(expected)
+    [line] = log.read_text(encoding="utf-8").splitlines()
+    record = json.loads(line)
+    assert record | {"time": "", "usd": 0} == {
+        "time": "",
+        "usd": 0,
+        "step": "web research",
+        "model": "claude-sonnet-5-5",
+        "input": 1_000,
+        "cache_write": 10_000,
+        "cache_read": 100_000,
+        "output": 100,
+        "searches": 1,
+        "fetches": 2,
+    }
+    assert record["usd"] == pytest.approx(expected)
+    assert price("claude-opus-5-5", 0, 0, cache_read=1_000_000) == pytest.approx(0.20)
+
+
+def test_spending_adds_up_the_log(tmp_path) -> None:
+    log = tmp_path / "costs.jsonl"
+    now = datetime(2026, 12, 9, 12, tzinfo=UTC)
+    lines = [
+        {"time": "2026-12-09T10:00:00+00:00", "usd": 0.5, "step": "web research"},
+        {"time": "2026-12-09T11:00:00+00:00", "usd": 0.25, "step": "planning"},
+        {"time": "2026-12-08T11:00:00+00:00", "usd": 0.125, "step": "planning"},
+        # Too old, a time without a zone, and a broken line.
+        {"time": "2026-11-01T11:00:00+00:00", "usd": 9, "step": "planning"},
+        {"time": "2026-12-09T11:00:00", "usd": 9, "step": "planning"},
+    ]
+    log.write_text(
+        "".join(json.dumps(line) + "\n" for line in lines) + "{not json\n", encoding="utf-8"
+    )
+    spent = spending(log, days=7, now=now, zone=UTC)
+    assert spent.calls == 3
+    assert spent.usd == pytest.approx(0.875)
+    assert spent.by_step == {"web research": 0.5, "planning": 0.375}
+    assert spent.by_day == {"2026-12-08": 0.125, "2026-12-09": 0.75}
+    assert spending(tmp_path / "missing.jsonl").calls == 0

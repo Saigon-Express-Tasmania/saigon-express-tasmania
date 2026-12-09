@@ -17,12 +17,15 @@ from PySide6.QtGui import QCloseEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel, QLineEdit, QMessageBox, QWidget
 
-from conftest import API, APP_SECRET, PAGE_ID, TOKEN, Studio, WriteDraft, picture
-from fbposter.core.config import Paths, read_env, save_env
+from conftest import API, APP_SECRET, IDEA, PAGE_ID, TOKEN, Studio, Website, WriteDraft, picture
+from fbposter.core.config import Paths, load_settings, read_env, save_env
+from fbposter.core.generate import ZONE, Planned, load_info
 from fbposter.core.graph import REQUIRED_SCOPES
+from fbposter.core.shop import shop_data
 from fbposter.ui.generate_dialog import GenerateDialog
 from fbposter.ui.main_window import MainWindow
 from fbposter.ui.settings_dialog import SettingsDialog
+from test_formats import PHO, PLATTER
 
 FEED = f"{API}/{PAGE_ID}/feed"
 PLACEHOLDER = Path(__file__).resolve().parents[1] / "drafts" / "images" / "placeholder.png"
@@ -284,7 +287,12 @@ def test_possible_duplicate_needs_a_second_yes(
 @respx.mock
 def test_posts_tab(configured: Paths, ui: Window) -> None:
     mock_page()
-    published = [{"id": "1_2", "message": "First"}, {"id": "1_3", "message": "Second"}]
+    counts = {
+        "reactions": {"summary": {"total_count": 12}},
+        "comments": {"summary": {"total_count": 3}},
+        "shares": {"count": 2},
+    }
+    published = [{"id": "1_2", "message": "First", **counts}, {"id": "1_3", "message": "Second"}]
     respx.get(f"{API}/{PAGE_ID}/published_posts").mock(
         side_effect=[
             httpx.Response(200, json={"data": published}),
@@ -301,6 +309,10 @@ def test_posts_tab(configured: Paths, ui: Window) -> None:
     ui.window.tabs.setCurrentWidget(ui.posts)
     ui.wait()
     assert ui.posts.table.rowCount() == 2
+    row = [ui.posts.table.item(0, column).text() for column in range(6)]
+    assert row[1:] == ["First", "12", "3", "2", "1_2"]
+    fields = respx.calls[-1].request.url.params["fields"]
+    assert "comments.limit(0).summary(total_count)" in fields
     assert not ui.posts.delete_button.isEnabled()
 
     ui.posts.table.selectRow(1)
@@ -494,7 +506,8 @@ def test_settings_never_hold_a_saved_secret(
         for name, row in dialog.rows.items()
         if row.edit.echoMode() is not QLineEdit.EchoMode.Password
     ]
-    assert visible == ["FB_APP_ID", "FB_PAGE_ID"]
+    # The website's address and public key are public anyway.
+    assert visible == ["FB_APP_ID", "FB_PAGE_ID", "SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY"]
     dialog.reject()
 
 
@@ -585,6 +598,109 @@ def test_generate_look_and_reject(studio: Studio, ui: Window) -> None:
     assert (studio.paths.rejected / name).is_file()
     sent = [call.request for call in studio.web.calls if call.request.method != "GET"]
     assert {request.url.host for request in sent} == {"generativelanguage.googleapis.com"}
+
+
+def test_generate_options_and_ideas_first(studio: Studio, website: Website, ui: Window) -> None:
+    mock_page(studio.web)
+    for row in website.tables["promotions"]:
+        row["expires_at"] = None
+    shop_data(studio.paths, load_settings(studio.paths))
+    count = len(website.queries)
+    studio.ideas = [PHO, PLATTER, {**PLATTER, "topic": "Party time"}]
+    shown: list[list[str]] = []
+
+    def choose(parent: QWidget, planned: Planned) -> list[int]:
+        shown.append([idea.topic for idea in planned.ideas])
+        return [1]
+
+    ui.window.ai_bar.choose_ideas = choose
+    ui.start()
+    dialog = ui.open_generate()
+    assert "3 menu items, 1 packs, sales known" in dialog.known.text()
+    # Opening the dialog reads only what is saved.
+    assert len(website.queries) == count
+    assert dialog.topic.completer().model().rowCount() == 4
+    assert dialog.store.isHidden()
+    dialog.more.click()
+    assert not dialog.store.isHidden()
+    stores = [dialog.store.itemText(index) for index in range(dialog.store.count())]
+    assert stores == ["The whole business", "SGE North Hobart", "Saigon Express Sorell"]
+    assert dialog.promotions.isEnabled()
+    assert dialog.live.text() == "Live now: Pho Tuesday; Spring deal"
+    assert "US$0.45 to 0.70" in dialog.cost.text()
+    # Nothing has been searched today, so this run pays for the day's research.
+    assert "first run of the day also searches the web" in dialog.cost.text()
+    dialog.format.setCurrentIndex(dialog.format.findData("link"))
+    assert not dialog.shape.isEnabled()
+    assert "US$0.25 to 0.45" in dialog.cost.text()
+    dialog.goal.setCurrentIndex(dialog.goal.findData("catering"))
+    dialog.store.setCurrentIndex(2)
+    dialog.promotions.setChecked(True)
+    dialog.pick.setChecked(True)
+    request = dialog.request
+    assert request.pick
+    options = request.options
+    assert (options.format, options.goal, options.store, options.promotions) == (
+        "link",
+        "catering",
+        "Saigon Express Sorell",
+        True,
+    )
+    dialog.start_button.click()
+    ui.wait()
+    assert shown == [["Pho weather", "Office lunch", "Party time"]]
+    assert "1 new draft. " in ui.window.ai_bar.status.text()
+    [name] = ui.statuses()
+    assert name.endswith("-office-lunch.md")
+    assert (
+        "Aim: catering orders, for Saigon Express Sorell, sends people to "
+        "https://saigonexpress.com.au/catering/31"
+    ) in ui.drafts.about.text()
+    assert "utm_campaign" in ui.drafts.link.text()
+    assert not ui.drafts.link_button.isHidden()
+    assert "<promotions>" in studio.plan_text()
+    assert not studio.gemini.called
+
+    # Nothing chosen: nothing is made.
+    ui.window.ai_bar.choose_ideas = lambda parent, planned: []
+    dialog = ui.open_generate()
+    dialog.format.setCurrentIndex(dialog.format.findData("link"))
+    dialog.pick.setChecked(True)
+    dialog.start_button.click()
+    ui.wait()
+    assert "No idea was chosen, so nothing was drawn." in ui.window.ai_bar.status.text()
+    assert len(ui.statuses()) == 1
+    assert ui.window.generate_action.isEnabled()
+
+
+def test_reject_with_a_reason_and_the_suggested_time(studio: Studio, ui: Window) -> None:
+    mock_page(studio.web)
+    when = (datetime.now(ZONE) + timedelta(days=2)).replace(
+        hour=10, minute=30, second=0, microsecond=0
+    )
+    studio.ideas = [{**IDEA, "suggested_time": f"{when:%Y-%m-%d %H:%M}"}]
+    ui.start()
+    ui.open_generate().start_button.click()
+    ui.wait()
+    [name] = ui.statuses()
+    about = ui.drafts.about.text()
+    assert "Best time to post: " in about
+    assert "Other first lines: Beach lunch, sorted. / The sand is calling." in about
+    assert ui.drafts.link_button.isHidden()
+    assert not ui.drafts.schedule_button.isHidden()
+    ui.drafts.schedule_button.click()
+    ui.wait()
+    path = studio.paths.drafts / name
+    assert f"schedule: {when.isoformat()}" in path.read_text(encoding="utf-8")
+    assert "10:30" in ui.drafts.details.text()
+    assert ui.drafts.schedule_button.isHidden()
+
+    ui.drafts.reason.setText("Too dark, and no picnics this week")
+    QTest.keyClick(ui.drafts.reason, Qt.Key.Key_Return)
+    ui.wait()
+    assert ui.statuses() == {}
+    assert ui.drafts.reason.text() == ""
+    assert load_info(studio.paths, path).reject_reason == "Too dark, and no picnics this week"
 
 
 def test_own_drafts_cannot_be_rejected(ui: Window, write_draft: WriteDraft) -> None:

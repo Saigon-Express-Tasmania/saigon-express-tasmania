@@ -56,13 +56,22 @@ Meta's docs say App Review is only needed when people without a role on the app 
 
 ## Generate posts
 
-Claude plans, writes and checks. Google's Gemini draws, because Claude cannot make images. Every post becomes a draft that you look at and publish yourself.
+Claude plans, writes and checks. The images are either drawn by Google's Gemini, guided by the photos on our menu, or made from those real photos. Every post becomes a draft that you look at and publish yourself.
+
+Each post has a job: orders from the menu, catering orders, app downloads, store visits, or comments and shares. It is built on a real dish from the website's menu, knows which dishes sell, and links only to pages the website has.
 
 ### Set it up
 
-1. Get a [Claude API key](https://platform.claude.com/settings/keys) and a [Gemini API key](https://aistudio.google.com/apikey). The Gemini key needs billing turned on: its image models are not free.
+1. Get a [Claude API key](https://platform.claude.com/settings/keys) and a [Gemini API key](https://aistudio.google.com/apikey). The Gemini key needs billing turned on: its image models are not free. Posts made from real photos need no Gemini key.
 2. Save both in the desktop app, under **File > Settings**.
-3. Describe your old pictures once:
+3. **The website.** With the website's `.env.local` next to this folder, nothing needs setting up: its public database address and key are read from there. Otherwise fill in **File > Settings > Website**. For sales totals, also add the database's secret key there (see [What is read from the website](#what-is-read-from-the-website)).
+4. Check what the generator knows. This is free:
+
+   ```powershell
+   uv run fbposter sources
+   ```
+
+5. Describe your old pictures once:
 
    ```powershell
    uv run fbposter seeds update
@@ -80,29 +89,67 @@ uv run fbposter generate
 
 # Three posts about a subject you choose, with tall images
 uv run fbposter generate --count 3 --topic "new banh mi at Sorell" --shape portrait
+
+# A real menu photo with our headline, to get menu orders at one store
+uv run fbposter generate --format photo --goal menu --store "North Hobart"
+
+# Catering: plan 3 more ideas than needed, show them, and draw only the ones you pick
+uv run fbposter generate --goal catering --pick
+
+# Mention the website's live promotions
+uv run fbposter generate --promotions
 ```
 
-A post takes a few minutes and costs about US$0.50 to 1 (an estimate). Several posts in one run cost less each. Then, in the Drafts tab:
+| Option | Values | What it does |
+|---|---|---|
+| `--format` | `ai` (default), `photo`, `photos`, `link` | `ai`: Gemini draws, guided by the menu photo of the dish. `photo`: the real menu photo with our headline in a red band and our logo. `photos`: 2 to 5 real photos. `link`: a link post to a dish, catering or store page; Facebook shows the page's own picture |
+| `--goal` | `auto` (default), `menu`, `catering`, `app`, `visit`, `engage` | What the post asks people to do. It picks the call to action and the link. `auto` lets Claude choose for each post |
+| `--store` | a store's name or suburb | Aims the posts at one store, linking to its page or ordering site |
+| `--promotions` | | Lets the posts mention the promotions that are live on the website, word for word |
+| `--pick` | | Plans 3 more ideas, shows them, and makes only the ones you choose. Not with `--json` |
+| `--topic` | any text | A dish, an occasion, a language ("in Vietnamese") or an offer |
+| `--shape` | `square`, `portrait` | For the image formats |
 
-- **Read the notes in orange.** They are problems that the checks found, such as a price you did not give.
+An AI post takes a few minutes and costs about US$0.45 to 0.70. Posts from real photos cost about US$0.30 to 0.50 each, and link posts about US$0.25 to 0.45: they use Claude only, and most of the cost is planning. The first run of each day (Hobart time) also searches the web for news and events, for about US$0.30 to 0.80 more; later runs that day reuse it. Several posts in one run cost less each. `uv run fbposter costs` shows what was really spent, step by step. Then, in the Drafts tab:
+
+- **Read the notes in orange.** They are problems that the checks found, such as a price you did not give, a link the website does not have, a first line that is too long, or no call to action.
+- **Look at the aim, the link and the best time to post** under the draft's name. **Schedule at suggested time** writes that time into the draft, if it is still 10 minutes to 30 days away.
 - **Double-click the image** to see it full size. Look closely at the food: AI food can look different from what you serve.
-- **Open file** to change the text, then press **Refresh**.
-- **Publish** it like any other draft, or **Reject** it. A rejected draft moves to `data/rejected/`, and its subject is not suggested again.
+- **Open file** to change the text, then press **Refresh**. Two other first lines are suggested under the draft. The next posts learn from the changes you make before publishing.
+- **Publish** it like any other draft, or **Reject** it, with a reason if you like. A rejected draft moves to `data/rejected/`. Its subject is not suggested again, and the reason tells the next posts what to avoid.
 
-**Offers, prices and opening hours** are only used if you write them in the topic. The generator is told never to make them up, and the text is checked for them.
+**Offers, prices and opening hours** are only used if you write them in the topic, or tick the live promotions. The generator is told never to make them up, and the text is checked for them.
 
-The images are marked as made by AI, so Facebook may show an "AI info" label on them.
+AI images are marked as made by AI, so Facebook may show an "AI info" label on them. Posts from real photos are not marked.
+
+Link posts carry tracking tags (`utm_source=facebook`, `utm_campaign=<draft name>`) in their `link`, so the website's statistics show which post brought each visit. Captions keep clean addresses.
 
 ### Where the ideas come from
 
 | What | From |
 |---|---|
-| Searches that are popular or rising | The website's keyword tool: `node scripts/seo-keywords.mjs trends`. fbposter runs it when its result is more than a day old. [Its sources](../docs/seo/README.md#any-time-what-is-being-searched-now) include Google Ads, once you connect it |
-| Food trends, local events and holidays | Claude searches the web, at most once a day |
+| Searches that are popular or rising | The website's keyword tool: `node scripts/seo-keywords.mjs trends`. fbposter runs it when its result is more than a day old. [Its sources](../docs/seo/README.md#any-time-what-is-being-searched-now) include Google Ads and Search Console, once you connect them. Repeated suggestions and Wikipedia's news list are left out, and each list is cut to its best 25 |
+| Food trends, local events, holidays and the week's weather | Claude (`RESEARCH_MODEL`) searches the web at most once a day, with up to 8 searches, reads Hobart's forecast from the Bureau of Meteorology, and reads the event pages listed in `brand/event-pages.txt`. Change that list as you like |
+| The menu, what sells, promotions, stores and pages | The website, read at most once a day. See below |
 | Facts about the business | `../scripts/blog-brand-brief.md` |
 | Rules for Facebook posts | `brand/facebook-brief.md`. Change it to change the posts |
 | Your voice and what people liked | `seeds/playbook.md`, made from your old posts |
 | Your look and your dishes | `seeds/descriptions.jsonl`: one description for each old picture |
+| What the owner changes and rejects | The generated text is kept in `data/generated/`, and compared with what was published. Reject reasons are kept too |
+
+`uv run fbposter sources` shows all of this: each trend list and whether it worked, the date of the web research, the menu, promotions and sales totals, and the seeds. Add `--refresh` to read the website again.
+
+### What is read from the website
+
+fbposter only reads. Once a day it keeps in `data/shop.json`:
+
+- **The menu and catering packs**: published, available items with their names, categories, a short description, whether they are popular, their photo address and their page.
+- **Live promotions**: they are only used when you tick them.
+- **The stores**: names, suburbs and their ordering sites.
+- **`sitemap.xml`**: the only pages a post may link to.
+- **Sales totals**, only with `SUPABASE_SERVICE_ROLE_KEY`: how many of each dish sold in the last 30 and 90 days, from menu and catering orders. Test and cancelled orders are left out. Nothing about who ordered, where to or what they wrote is read or kept.
+
+Menu photos are downloaded the first time a post uses them, into `data/shop/images/`.
 
 ### Old posts and pictures (seeds)
 
@@ -182,7 +229,13 @@ uv run fbposter list --scheduled
 
 # Delete a post; always asks first
 uv run fbposter delete 1234567890_987654321
+
+# What Claude and Gemini cost in the last 7 days, by step and by day (free)
+uv run fbposter costs
+uv run fbposter costs --days 30
 ```
+
+Every call to Claude and Gemini is added to `data/costs.jsonl`: the step, the model, the tokens, the searches and the cost. No post text is kept there.
 
 After a live publish, the draft moves to `drafts/published/` with the post ID in its name, and the result is added to `data/history.jsonl`.
 
@@ -199,7 +252,7 @@ In the second case, look at `list` and `list --scheduled` first. If the post is 
 
 ### For scripts and AI agents
 
-`check`, `publish`, `list`, `generate`, `seeds update` and `seeds status` accept `--json` and print one JSON object on stdout.
+`check`, `publish`, `list`, `generate`, `sources`, `costs`, `seeds update` and `seeds status` accept `--json` and print one JSON object on stdout.
 
 | Exit code | Meaning |
 |---|---|
@@ -226,10 +279,11 @@ uv run fbposter-ui
 - **Drafts tab:** your drafts with their status, a preview with thumbnails, and any problems found. **Generate posts...** makes new ones. See [Generate posts](#generate-posts).
 - **The bar at the bottom** shows what is being generated or described. **Stop** takes effect after the current step, and keeps what is finished.
 - **Live mode** is off every time the app starts, even with `DRY_RUN=false`. While it is off, Publish only shows the requests. While it is on, Publish asks first and names the Page, post type and schedule.
-- **Posts on the Page tab:** recent and scheduled posts. Delete asks first, then deletes for real, whatever Live mode is set to.
+- **Generate posts...:** how many, the kind of post, its aim and what it is about. **More options** has the store, the image shape, live promotions and **Show me ideas first**, which lets you tick the ideas worth making before anything is drawn. The dialog also says what the generator knows and roughly what the posts cost.
+- **Posts on the Page tab:** recent and scheduled posts, with their reactions, comments and shares. Delete asks first, then deletes for real, whatever Live mode is set to.
 - **Status bar:** the Page name and the state of the token.
 - **File > Update seeds...:** gets old posts and describes new pictures. It asks before it uses Claude.
-- **File > Settings:** your Meta app, Page and token, and API keys for Claude, Gemini and free image libraries. Saved keys are never shown again: you can replace or remove them. See [API keys](#api-keys).
+- **File > Settings:** your Meta app, Page and token, API keys for Claude and Gemini, the website's database, and free image libraries. Saved keys are never shown again: you can replace or remove them. See [API keys](#api-keys).
 - **File > Exit:** closes the app. It does not close while a post is being published, deleted or generated.
 
 ## Settings
@@ -246,7 +300,10 @@ These live in `.env` in this folder. `.env.example` is the template. Environment
 | `CLAUDE_MODEL` | `claude-opus-5-5` | Plans, writes and checks posts |
 | `GEMINI_IMAGE_MODEL` | `gemini-3-pro-image` | Draws. `gemini-nano-banana-2.1` costs about a third, but is weaker at words |
 | `SEED_MODEL` | `claude-haiku-5-5` | Describes old pictures. Changing it does not describe them again |
+| `RESEARCH_MODEL` | `claude-sonnet-5-5` | The day's web research. It reads many pages, so a cheaper model saves the most here |
 | `SEED_IMAGES_DIR` | `../refs/POSTER FB INSTA SAIGON` | Your own posters |
+| `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | from `../.env.local` | The website's database address and public key |
+| `SUPABASE_SERVICE_ROLE_KEY` | | Optional, for sales totals. It can change anything in the database: keep it in `.env` only |
 
 ### API keys
 
@@ -302,4 +359,4 @@ uv run pytest
 
 The tests mock all HTTP and fail if anything opens a real connection.
 
-`src/fbposter/core/` holds all the logic. `cli.py` and `ui/` only ask, show and call it. `core/publisher.py` builds the requests once for previews, dry runs and live publishing. `core/generate.py` makes drafts and must never import it: a test checks that.
+`src/fbposter/core/` holds all the logic. `cli.py` and `ui/` only ask, show and call it. `core/publisher.py` builds the requests once for previews, dry runs and live publishing. `core/generate.py` makes drafts and must never import it: a test checks that. `core/shop.py` reads the website, `core/layout.py` makes images from real photos, and `core/sources.py` gathers what the generator knows for `fbposter sources`.
