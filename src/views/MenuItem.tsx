@@ -534,7 +534,7 @@ export default function MenuItemView({
       />
 
       {cartCount > 0 ? (
-        <div className="pointer-events-none fixed bottom-0 left-0 right-0 z-50 p-3 pb-5">
+        <div className="pointer-events-none fixed bottom-[var(--cookie-banner-height,0px)] left-0 right-0 z-50 p-3 pb-5 transition-[bottom]">
           <div className="pointer-events-auto mx-auto max-w-2xl">
             <button
               type="button"

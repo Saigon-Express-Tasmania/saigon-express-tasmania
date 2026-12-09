@@ -8,16 +8,13 @@
  *
  * Nothing is ordered: the test answers the order functions itself.
  */
-import { loadEnvConfig } from "@next/env";
 import {
   expect,
   test,
   type APIRequestContext,
   type Page,
 } from "@playwright/test";
-import { createClient } from "@supabase/supabase-js";
-
-loadEnvConfig(process.cwd(), true);
+import { paidCateringItem } from "./helpers/catering";
 
 const CAMPAIGN = "e2e-attribution-test";
 const TAGS = `utm_source=facebook&utm_medium=social&utm_campaign=${CAMPAIGN}`;
@@ -157,27 +154,6 @@ test.describe("/go/ short links", () => {
 // ---------------------------------------------------------------------------
 // Tags from the landing page, sent with an order
 // ---------------------------------------------------------------------------
-
-type CateringProduct = { id: number; name: string; unit_price: string | null };
-
-/** A catering item with a fixed price, as e2e/orders/catering-order.spec.ts picks it. */
-async function paidCateringItem(): Promise<CateringProduct | undefined> {
-  const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "",
-    { auth: { persistSession: false } },
-  );
-  const { data, error } = await supabase
-    .from("products")
-    .select("id, name, unit_price")
-    .eq("product_type", "catering")
-    .eq("is_available", true)
-    .eq("is_published", true)
-    .order("sort_order")
-    .order("id");
-  if (error) throw new Error(error.message);
-  return ((data ?? []) as CateringProduct[]).find((item) => Boolean(item.unit_price?.trim()));
-}
 
 /** Answers the order functions in their place and returns what the website sent. */
 async function holdOrderRequests(page: Page): Promise<Array<Record<string, unknown>>> {

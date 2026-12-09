@@ -1,13 +1,15 @@
 /**
- * The cookie banner's buttons are never covered by the floating message
- * buttons (FloatingWidgets): while the banner is open they sit above it
- * (CookieConsent publishes its height as `--cookie-banner-height`), and they
- * go back to the corner once a choice is made.
+ * The cookie banner's buttons are never covered by what is fixed to the
+ * bottom of the screen: the floating message buttons (FloatingWidgets) and
+ * the cart bars of the menu and catering pages. While the banner is open they
+ * sit above it (CookieConsent publishes its height as
+ * `--cookie-banner-height`), and they go back down once a choice is made.
  *
  * Order attribution depends on "Accept all" (src/lib/order-attribution.ts),
  * so a covered button means fewer orders we can trace back to a post.
  */
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { paidCateringItem } from "./helpers/catering";
 
 const VIEWPORTS = [
   { width: 375, height: 812 },
@@ -22,8 +24,11 @@ async function hitsAcross(element: Locator): Promise<string[]> {
     const y = box.top + box.height / 2;
     return [box.left + 2, box.left + box.width / 2, box.right - 2].map((x) => {
       const hit = document.elementFromPoint(x, y);
-      if (hit && target.contains(hit)) return "itself";
-      return hit?.getAttribute("aria-label") ?? hit?.tagName ?? "nothing";
+      if (!hit) return "nothing";
+      if (target.contains(hit)) return "itself";
+      const control = hit.closest("a, button") ?? hit;
+      const name = control.getAttribute("aria-label") ?? control.textContent?.trim().slice(0, 40);
+      return `${control.tagName} ${name ?? ""}`.trim();
     });
   });
 }
@@ -77,4 +82,77 @@ test("the message buttons go back to the corner after a choice, and up again whe
   const bannerHeight = Math.ceil((await banner.boundingBox())!.height);
   await expect.poll(messengerBottom).toBe(20 + bannerHeight);
   expect(await hitsAcross(accept), "Accept all").toEqual(["itself", "itself", "itself"]);
+});
+
+test("the catering cart bar sits above the banner on a phone", async ({ page }) => {
+  const item = await paidCateringItem();
+  test.skip(!item, "No paid catering item on the menu.");
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(`/catering/${item!.id}`);
+  const { banner, accept, essential } = bannerButtons(page);
+  await expect(accept).toBeVisible();
+
+  // Add it without choosing on the banner first, then close the cart.
+  const options = page.locator("#catering-item-customise-fields");
+  if ((await options.count()) > 0) {
+    await options.getByRole("button").first().click();
+  }
+  await page.getByRole("button", { name: /Add to order/ }).click();
+  const closeCart = page.getByRole("button", { name: "×", exact: true });
+  await closeCart.click();
+  await expect(closeCart).toBeHidden(); // it slides away
+  const cartBar = page.getByRole("button", { name: /View catering cart/ });
+  await expect(cartBar).toBeVisible();
+
+  expect(await hitsAcross(accept), "Accept all").toEqual(["itself", "itself", "itself"]);
+  expect(await hitsAcross(essential), "Essential only").toEqual(["itself", "itself", "itself"]);
+  const bannerTop = (await banner.boundingBox())!.y;
+  const barBox = (await cartBar.boundingBox())!;
+  expect(barBox.y + barBox.height).toBeLessThanOrEqual(bannerTop);
+
+  // Back down to the bottom once the visitor has chosen.
+  await accept.click();
+  await expect(banner).toBeHidden();
+  await expect
+    .poll(async () => {
+      const box = (await cartBar.boundingBox())!;
+      return Math.round(812 - (box.y + box.height));
+    })
+    .toBe(20);
+});
+
+test("the menu checkout bar sits above the banner on a phone", async ({ page, request }) => {
+  const xml = await (await request.get("/sitemap.xml")).text();
+  const menuItem = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)]
+    .map(([, loc]) => new URL(loc).pathname)
+    .find((path) => /^\/menu\/[^/]+$/.test(path));
+  expect(menuItem, "a menu item in the sitemap").toBeTruthy();
+
+  // A cart kept from an earlier visit (CartContext, "saigon-cart-v2").
+  await page.addInitScript(() => {
+    const line = {
+      cartLineId: "e2e-banner",
+      item: { id: 1, name: "Test roll", category: "Rolls", price: "12.50", isAvailable: true, energy: 0 },
+      qty: 1,
+    };
+    window.localStorage.setItem(
+      "saigon-cart-v2",
+      JSON.stringify({ state: { cart: [line] }, version: 0 }),
+    );
+  });
+  await page.setViewportSize({ width: 375, height: 812 });
+
+  for (const path of ["/menu", menuItem!]) {
+    await page.goto(path);
+    const { banner, accept, essential } = bannerButtons(page);
+    const checkoutBar = page.getByRole("button", { name: /Choose Your Store & Checkout/ });
+    await expect(accept, path).toBeVisible();
+    await expect(checkoutBar, path).toBeVisible();
+
+    expect(await hitsAcross(accept), `Accept all on ${path}`).toEqual(["itself", "itself", "itself"]);
+    expect(await hitsAcross(essential), `Essential only on ${path}`).toEqual(["itself", "itself", "itself"]);
+    const bannerTop = (await banner.boundingBox())!.y;
+    const barBox = (await checkoutBar.boundingBox())!;
+    expect(barBox.y + barBox.height, path).toBeLessThanOrEqual(bannerTop);
+  }
 });
