@@ -2,19 +2,22 @@
 
 import Link from "@/components/link";
 import {
+  COOKIE_BANNER_HEIGHT_VAR,
   COOKIE_CONSENT_OPEN_EVENT,
   getCookieConsent,
   setCookieConsent,
   type CookieConsentStatus,
 } from "@/lib/cookie-consent";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 export default function CookieConsent() {
   const t = useTranslations("CookieConsent");
   const [consent, setConsent] = useState<CookieConsentStatus | null>(null);
   const [ready, setReady] = useState(false);
   const [reopened, setReopened] = useState(false);
+  const bannerRef = useRef<HTMLDivElement>(null);
+  const visible = ready && (consent === null || reopened);
 
   useEffect(() => {
     setConsent(getCookieConsent());
@@ -27,7 +30,30 @@ export default function CookieConsent() {
     };
   }, []);
 
-  if (!ready || (consent !== null && !reopened)) {
+  // Publish the banner's height so the floating buttons (FloatingWidgets)
+  // move above it rather than covering "Accept all". A layout effect, so they
+  // move before the banner is first painted.
+  useLayoutEffect(() => {
+    const banner = bannerRef.current;
+    if (!visible || !banner) return;
+
+    const root = document.documentElement;
+    const update = () => {
+      root.style.setProperty(
+        COOKIE_BANNER_HEIGHT_VAR,
+        `${Math.ceil(banner.getBoundingClientRect().height)}px`,
+      );
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(banner);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty(COOKIE_BANNER_HEIGHT_VAR);
+    };
+  }, [visible]);
+
+  if (!visible) {
     return null;
   }
 
@@ -39,6 +65,7 @@ export default function CookieConsent() {
 
   return (
     <div
+      ref={bannerRef}
       role="dialog"
       aria-live="polite"
       aria-label={t("ariaLabel")}

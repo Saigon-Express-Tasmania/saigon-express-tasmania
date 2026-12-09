@@ -252,10 +252,7 @@ test.describe("tags from the landing page", () => {
     await expect(accept).toBeVisible();
     // Held in memory only until the visitor chooses.
     expect(await storedAttribution(page)).toBeNull();
-    // On desktop widths the floating Messenger button covers the right part
-    // of "Accept all" (FloatingWidgets, z-50 over the banner's z-40), so
-    // click its left edge, as a visitor who gets it right does.
-    await accept.click({ position: { x: 12, y: 12 } });
+    await accept.click();
     await expect.poll(() => storedAttribution(page)).not.toBeNull();
 
     // A second tagged landing in the same visit does not replace the first.
