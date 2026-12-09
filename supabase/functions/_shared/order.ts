@@ -1619,6 +1619,15 @@ export async function createOrderCheckoutSession(
     return { url: session.url, draftOrderId: null, mode: input.mode };
   }
 
+  if (
+    input.fulfillmentType === "pick_up" &&
+    (input.financialDetails?.shipping_fee ?? 0) !== 0
+  ) {
+    throw new Error(
+      "Pickup orders cannot include a delivery fee. Please review your order and try again.",
+    );
+  }
+
   let totals = computeCheckoutTotals(input, commerceTax);
   let wholesaleStripeUnitAmountCents: number[] | null = null;
 

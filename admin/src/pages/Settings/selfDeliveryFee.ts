@@ -7,6 +7,7 @@ export {
   estimateEfficiencyKmPerLiter,
   calculateSelfDeliveryFee,
   calculateSelfDeliveryFeeTotal,
+  minimumDeliveryFee,
   type SelfDeliveryFee,
   type SelfDeliveryFeeQuote,
 } from "../../../../src/lib/self-delivery-fee";

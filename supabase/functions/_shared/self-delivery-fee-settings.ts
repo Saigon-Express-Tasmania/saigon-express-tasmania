@@ -1,6 +1,7 @@
 import type { createServiceClient } from "./supabase.ts";
 import {
   calculateSelfDeliveryFeeTotal,
+  minimumDeliveryFee,
   parseSelfDeliveryFee,
   SELF_DELIVERY_FEE_KEY,
   type SelfDeliveryFee,
@@ -53,6 +54,10 @@ export async function fetchDeliveryCityDistanceKm(
   return Number.isFinite(distance) ? distance : null;
 }
 
+/**
+ * Delivery fee for catering and wholesale orders: the distance formula, never
+ * below the minimum. A city with no known distance pays the minimum.
+ */
 export async function resolveCateringShippingFee(
   supabase: ReturnType<typeof createServiceClient>,
   city: string,
@@ -63,7 +68,7 @@ export async function resolveCateringShippingFee(
     fetchDeliveryCityDistanceKm(supabase, city, postalCode),
   ]);
 
-  if (distanceKm == null) return 0;
+  if (distanceKm == null) return minimumDeliveryFee(feeSettings);
   return calculateSelfDeliveryFeeTotal(feeSettings, distanceKm);
 }
 

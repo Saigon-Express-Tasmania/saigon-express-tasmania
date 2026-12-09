@@ -8,6 +8,8 @@ export type SelfDeliveryFee = {
   truck_engine_volume: number;
   maintenance_buffer: number;
   profit_margin: number;
+  /** Smallest fee charged for any delivery, in AUD. Pickup is always free. */
+  min_fee: number;
 };
 
 export const DEFAULT_SELF_DELIVERY_FEE: SelfDeliveryFee = {
@@ -15,7 +17,10 @@ export const DEFAULT_SELF_DELIVERY_FEE: SelfDeliveryFee = {
   truck_engine_volume: 3,
   maintenance_buffer: 20,
   profit_margin: 30,
+  min_fee: 10,
 };
+
+const MAX_MIN_DELIVERY_FEE = 1000;
 
 export type SelfDeliveryFeeQuote = {
   oneWayDistanceKm: number;
@@ -67,10 +72,28 @@ export function parseSelfDeliveryFee(raw: string | undefined): SelfDeliveryFee {
         Number.isFinite(parsed.profit_margin)
           ? clampStep(parsed.profit_margin, 0, 200, 1)
           : DEFAULT_SELF_DELIVERY_FEE.profit_margin,
+      min_fee: minimumDeliveryFee(parsed),
     };
   } catch {
     return { ...DEFAULT_SELF_DELIVERY_FEE };
   }
+}
+
+/**
+ * The smallest fee any delivery is charged. A missing or invalid value (an
+ * older saved setting, or an older cached payload) falls back to the default.
+ */
+export function minimumDeliveryFee(params: Partial<SelfDeliveryFee>): number {
+  const value = params.min_fee;
+  if (
+    typeof value !== "number" ||
+    !Number.isFinite(value) ||
+    value < 0 ||
+    value > MAX_MIN_DELIVERY_FEE
+  ) {
+    return DEFAULT_SELF_DELIVERY_FEE.min_fee;
+  }
+  return roundDeliveryFee(value);
 }
 
 export function parseSelfDeliveryOrigin(raw: string | undefined): string {
@@ -84,6 +107,7 @@ export function serializeSelfDeliveryFee(fee: SelfDeliveryFee): string {
     truck_engine_volume: fee.truck_engine_volume,
     maintenance_buffer: fee.maintenance_buffer,
     profit_margin: fee.profit_margin,
+    min_fee: minimumDeliveryFee(fee),
   });
 }
 
@@ -129,10 +153,12 @@ export function roundDeliveryFee(amount: number): number {
   return Number(amount.toFixed(2));
 }
 
+/** The fee charged for a delivery: the distance formula, but never below the minimum. */
 export function calculateSelfDeliveryFeeTotal(
   params: SelfDeliveryFee,
   oneWayDistanceKm: number,
 ): number {
   const quote = calculateSelfDeliveryFee(params, oneWayDistanceKm);
-  return quote ? roundDeliveryFee(quote.totalFee) : 0;
+  const formulaFee = quote ? roundDeliveryFee(quote.totalFee) : 0;
+  return Math.max(formulaFee, minimumDeliveryFee(params));
 }

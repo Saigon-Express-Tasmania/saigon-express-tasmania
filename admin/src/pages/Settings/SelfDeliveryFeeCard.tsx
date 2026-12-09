@@ -18,6 +18,7 @@ import {
   calculateSelfDeliveryFee,
   clampStep,
   formatAudAmount,
+  minimumDeliveryFee,
   type SelfDeliveryFee,
 } from './selfDeliveryFee';
 
@@ -116,6 +117,7 @@ export function SelfDeliveryFeeCard({
   disabled = false,
 }: SelfDeliveryFeeCardProps) {
   const gasPriceId = useId();
+  const minFeeId = useId();
   const simulationCityId = useId();
   const simulationDistanceId = useId();
   const [simulationDistanceKm, setSimulationDistanceKm] = useState('15');
@@ -163,6 +165,9 @@ export function SelfDeliveryFeeCard({
         : null,
     [parsedSimulationDistance, value],
   );
+  const minFee = minimumDeliveryFee(value);
+  const chargedFee = quote ? Math.max(quote.totalFee, minFee) : null;
+  const minimumApplies = quote != null && quote.totalFee < minFee;
 
   const setField = <K extends keyof SelfDeliveryFee>(
     key: K,
@@ -189,10 +194,12 @@ export function SelfDeliveryFeeCard({
         <CardTitle>Self Delivery Fee</CardTitle>
         <CardDescription className="text-xs">
           <code>self_delivery_fee</code> — in-house delivery pricing inputs.
+          Every delivery is charged at least the minimum fee; pickup is always
+          free.
         </CardDescription>
       </CardHeader>
       <CardContent className="pt-4">
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           <div className="grid gap-1.5">
             <Label htmlFor={gasPriceId} className="text-xs font-medium">
               Gas price (per liter)
@@ -247,6 +254,28 @@ export function SelfDeliveryFeeCard({
             step={1}
             disabled={disabled}
           />
+
+          <div className="grid gap-1.5">
+            <Label htmlFor={minFeeId} className="text-xs font-medium">
+              Minimum delivery fee ($)
+            </Label>
+            <Input
+              id={minFeeId}
+              type="number"
+              min="0"
+              max="1000"
+              step="0.5"
+              value={value.min_fee}
+              disabled={disabled}
+              onChange={(event) => {
+                const parsed = Number(event.target.value);
+                if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 1000) {
+                  setField('min_fee', parsed);
+                }
+              }}
+              className="h-8 max-w-[7rem] px-2 text-xs"
+            />
+          </div>
         </div>
 
         <Separator className="my-4" />
@@ -286,12 +315,17 @@ export function SelfDeliveryFeeCard({
             />
           </div>
 
-          {quote ? (
+          {quote && chargedFee != null ? (
             <div className="ml-auto text-right">
               <p className="text-xs text-muted-foreground">Estimated delivery fee</p>
               <p className="text-lg font-semibold tabular-nums">
-                {formatAudAmount(quote.totalFee)}
+                {formatAudAmount(chargedFee)}
               </p>
+              {minimumApplies ? (
+                <p className="text-xs text-muted-foreground">
+                  Minimum fee applies (formula: {formatAudAmount(quote.totalFee)})
+                </p>
+              ) : null}
             </div>
           ) : (
             <p className="text-xs text-muted-foreground">Enter a valid distance.</p>

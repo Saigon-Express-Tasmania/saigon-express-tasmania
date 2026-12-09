@@ -1,6 +1,7 @@
 import type { DeliveryCity } from "@/types";
 import {
   calculateSelfDeliveryFeeTotal,
+  minimumDeliveryFee,
   type SelfDeliveryFee,
 } from "@/lib/self-delivery-fee";
 
@@ -45,15 +46,21 @@ export function sortDeliveryCities(cities: DeliveryCity[]): DeliveryCity[] {
   );
 }
 
+/**
+ * Delivery fee for a city. Returns 0 until both city and postal code are filled
+ * in; a city with no known distance still pays the minimum fee, as the server does.
+ */
 export function resolveSelfDeliveryShippingFee(
   cityName: string,
   postalCode: string,
   deliveryCities: DeliveryCity[],
   selfDeliveryFee: SelfDeliveryFee,
 ): number {
+  if (!cityName.trim() || !postalCode.trim()) return 0;
+
   const city = findDeliveryCity(deliveryCities, cityName, postalCode);
   if (city?.distanceKm == null || !Number.isFinite(city.distanceKm)) {
-    return 0;
+    return minimumDeliveryFee(selfDeliveryFee);
   }
 
   return calculateSelfDeliveryFeeTotal(selfDeliveryFee, city.distanceKm);
