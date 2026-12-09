@@ -2,7 +2,8 @@
 
 Two tests answer one question: can a customer order everything on the catering
 menu without being blocked? Both read the live Supabase project named in
-`.env.local`, and need `SUPABASE_SERVICE_ROLE_KEY` there.
+`.env.local`, and need `SUPABASE_SERVICE_ROLE_KEY` there. `npm test` runs both,
+together with the keyword tool's tests and the link checker (`npm run test:e2e`).
 
 ## 1. Every item, size, option and suburb: `npm run test:catering`
 

@@ -126,6 +126,9 @@ async function fetchSitemap(fetchPage: Fetch): Promise<SitemapEntry[]> {
 
 const DYNAMIC_PAGE_PATTERN = /^(?:\/vi)?\/(menu|catering|news)\/[^/?]+$/;
 
+/** Blog articles: English only (see `englishOnly` in src/app/sitemap.ts). */
+const ARTICLE_PATTERN = /^\/news\/[^/?]+$/;
+
 /** Every static and category URL, plus a sample of each kind of detail page. */
 function pagesToCheck(entries: SitemapEntry[]): SitemapEntry[] {
   const sampled = new Map<string, number>();
@@ -140,7 +143,7 @@ function pagesToCheck(entries: SitemapEntry[]): SitemapEntry[] {
 }
 
 test.describe("seo", () => {
-  test("sitemap lists every kind of public page in both languages", async ({ fetchPage }) => {
+  test("sitemap lists every kind of public page in both languages, articles in English", async ({ fetchPage }) => {
     const entries = await fetchSitemap(fetchPage);
     const paths = new Set(entries.map((entry) => entry.path));
 
@@ -161,7 +164,7 @@ test.describe("seo", () => {
       expect(paths, `sitemap is missing ${expected}`).toContain(expected);
     }
 
-    for (const kind of ["menu", "catering", "news"]) {
+    for (const kind of ["menu", "catering"]) {
       for (const prefix of ["", "/vi"]) {
         const pattern = new RegExp(`^${prefix}/${kind}/[^/?]+$`);
         expect(
@@ -170,6 +173,16 @@ test.describe("seo", () => {
         ).toBe(true);
       }
     }
+
+    // Articles are written in English only: one entry each, no /vi copy.
+    expect(
+      entries.some((entry) => ARTICLE_PATTERN.test(entry.path)),
+      "sitemap has no /news/<item> entries",
+    ).toBe(true);
+    expect(
+      entries.filter((entry) => /^\/vi\/news\/[^/?]+$/.test(entry.path)).map((entry) => entry.path),
+      "sitemap lists Vietnamese copies of English-only articles",
+    ).toEqual([]);
 
     expect(
       entries.some((entry) => /^\/menu\?category=/.test(entry.path)),
@@ -185,6 +198,10 @@ test.describe("seo", () => {
     }
 
     for (const entry of entries) {
+      if (ARTICLE_PATTERN.test(entry.path)) {
+        expect(entry.alternates, `hreflang alternates for ${entry.path}`).toEqual({});
+        continue;
+      }
       expect(
         Object.keys(entry.alternates).sort(),
         `hreflang alternates for ${entry.path}`,
@@ -297,7 +314,8 @@ test.describe("seo", () => {
     const firstOf = (pattern: RegExp) =>
       entries.find((entry) => pattern.test(entry.path))?.path;
 
-    const expectations: Array<[string | undefined, string[]]> = [
+    // A list of types means "any one of them".
+    const expectations: Array<[string | undefined, (string | string[])[]]> = [
       ["/", ["Organization", "WebSite", "Restaurant"]],
       ["/vi", ["Organization", "WebSite", "Restaurant"]],
       ["/menu", ["Menu"]],
@@ -309,7 +327,9 @@ test.describe("seo", () => {
       ["/faq", ["FAQPage"]],
       [firstOf(/^\/menu\/[^/?]+$/), ["MenuItem", "BreadcrumbList"]],
       [firstOf(/^\/catering\/[^/?]+$/), ["Product", "BreadcrumbList"]],
-      [firstOf(/^\/news\/[^/?]+$/), ["NewsArticle", "BreadcrumbList"]],
+      // News is a NewsArticle; guides and recipes are a BlogPosting
+      // (buildBlogArticleNode in src/lib/json-ld/article.ts).
+      [firstOf(ARTICLE_PATTERN), [["NewsArticle", "BlogPosting"], "BreadcrumbList"]],
     ];
 
     for (const [path, expectedTypes] of expectations) {
@@ -317,7 +337,14 @@ test.describe("seo", () => {
       const html = await (await fetchPage(path!)).text();
       const types = jsonLdTypes(html);
       for (const type of expectedTypes) {
-        expect(types, `${path} JSON-LD types`).toContain(type);
+        if (Array.isArray(type)) {
+          expect(
+            type.some((candidate) => types.includes(candidate)),
+            `${path} JSON-LD types ${JSON.stringify(types)} include one of ${type.join(", ")}`,
+          ).toBe(true);
+        } else {
+          expect(types, `${path} JSON-LD types`).toContain(type);
+        }
       }
     }
   });

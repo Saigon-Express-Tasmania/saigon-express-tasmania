@@ -29,6 +29,7 @@ npm run admin:dev        # admin SPA via Vite (:5173)
 npm run admin:build      # tsc -b admin + vite build
 npm run admin:lint
 
+npm test                                  # all website tests in order, stopping at the first failure: keyword tool, test:catering, test:e2e, test:e2e:orders
 npm run test:e2e                          # Playwright; starts `next dev` on :3099
 npx playwright test e2e/broken-links.spec.ts -g "<title>"   # single test
 $env:PLAYWRIGHT_REUSE_SERVER = "1"; $env:PLAYWRIGHT_BASE_URL = "http://localhost:3000"; npx playwright test   # against an already-running server

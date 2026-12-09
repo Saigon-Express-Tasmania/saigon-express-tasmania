@@ -14,6 +14,7 @@
     "admin:build": "npm exec -- tsc -b admin/tsconfig.json && npm exec -- vite build admin",
     "admin:lint": "eslint admin",
     "admin:preview": "npm exec -- vite preview admin",
+    "test": "node --test scripts/lib/google-ads.test.mjs && npm run test:catering && npm run test:e2e && npm run test:e2e:orders",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:orders": "playwright test -c playwright.orders.config.ts",
