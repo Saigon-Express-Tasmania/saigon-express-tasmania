@@ -5,6 +5,11 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useWholesaleCart } from "@/contexts/WholesaleCartContext";
 import { useWholesaleInventory } from "@/contexts/WholesaleInventoryContext";
 import { useSupabase } from "@/hooks/useSupabase";
+import {
+  rememberPendingPurchase,
+  trackBeginCheckout,
+  type AnalyticsItem,
+} from "@/lib/analytics";
 import { getOrderAttribution } from "@/lib/order-attribution";
 import { getClientStripeMode } from "@/lib/stripe-mode";
 import { invokeEdgeFunction } from "@/lib/supabase/edge-functions";
@@ -500,6 +505,14 @@ export default function WholesaleShoppingCart({
       ? "/wholesale/orders"
       : `/${locale}/wholesale/orders`;
 
+  const analyticsItems = (): AnalyticsItem[] =>
+    sortedCart.map((item) => ({
+      id: item.productId,
+      name: item.productName,
+      price: item.unitPrice,
+      quantity: item.qty,
+    }));
+
   const handleBeginReview = () => {
     if (cart.length === 0) {
       toast.error("Your cart is empty.");
@@ -555,6 +568,7 @@ export default function WholesaleShoppingCart({
         commerceTax,
       ),
     );
+    trackBeginCheckout(analyticsItems(), "wholesale");
     setCartView("review");
   };
 
@@ -653,6 +667,12 @@ export default function WholesaleShoppingCart({
         throw new Error("No checkout URL returned");
       }
 
+      // Paid on Stripe: reported by WholesaleOrders on return.
+      rememberPendingPurchase({
+        items: analyticsItems(),
+        channel: "wholesale",
+        value: orderReview.grand_total,
+      });
       clearWholesaleOrderReviewDraft();
       setCartOpen(false);
       toast.success("Redirecting to secure payment…");

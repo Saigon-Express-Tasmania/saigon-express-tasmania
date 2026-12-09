@@ -22,6 +22,12 @@ import {
   orderStatusIsPositive,
 } from "@/lib/order-status";
 import { resolvePortalType } from "@/lib/privileges";
+import {
+  rememberPendingPurchase,
+  savedOrderItems,
+  trackBeginCheckout,
+  trackPendingPurchase,
+} from "@/lib/analytics";
 import { clearCateringOrderRateLimit } from "@/lib/catering-order-rate-limit";
 import { getClientStripeMode } from "@/lib/stripe-mode";
 import { invokeEdgeFunction } from "@/lib/supabase/edge-functions";
@@ -725,6 +731,8 @@ export default function MemberCateringOrders() {
       );
       void loadOrders();
     } else if (checkout === "success") {
+      // A new order from the cart or a quote paid below.
+      trackPendingPurchase(searchParams.get("sessionId"));
       clearCateringOrderRateLimit();
       clearCart();
       toast.success("Payment successful! Your catering order has been placed.");
@@ -771,6 +779,9 @@ export default function MemberCateringOrders() {
         return;
       }
 
+      const orderedItems = savedOrderItems(order.items);
+      const financialDetails = buildCateringPaymentFinancialDetails(order);
+      trackBeginCheckout(orderedItems, "catering");
       setPayingOrderId(order.id);
       try {
         const result = await invokeEdgeFunction<{ url?: string | null }>(
@@ -791,7 +802,7 @@ export default function MemberCateringOrders() {
               origin: window.location.origin,
               returnTo: "/member/catering-orders",
               successReturnTo: "/member/catering-orders",
-              financialDetails: buildCateringPaymentFinancialDetails(order),
+              financialDetails,
             },
           },
         );
@@ -804,6 +815,12 @@ export default function MemberCateringOrders() {
           throw new Error("No checkout URL returned");
         }
 
+        // Reported on return to this page.
+        rememberPendingPurchase({
+          items: orderedItems,
+          channel: "catering",
+          value: financialDetails.grand_total_inc_gst,
+        });
         window.location.href = result.data.url;
       } catch (error) {
         const message =

@@ -14,6 +14,12 @@ import {
   MEMBER_PORTAL_LIGHT_ROUNDED_PANEL_CLASS,
 } from "@/lib/member-portal-surfaces";
 import { useSupabase } from "@/hooks/useSupabase";
+import {
+  rememberPendingPurchase,
+  savedOrderItems,
+  trackBeginCheckout,
+  trackPendingPurchase,
+} from "@/lib/analytics";
 import { buildCateringPaymentFinancialDetails } from "@/lib/catering-order-review";
 import { clearCateringOrderRateLimit } from "@/lib/catering-order-rate-limit";
 import { getClientStripeMode } from "@/lib/stripe-mode";
@@ -277,6 +283,9 @@ export default function OrderTrackingDetails({
     if (!checkout) return;
 
     if (checkout === "success") {
+      // A quote paid below. (A guest's new order arrives here from the
+      // catering page without a session id, already reported there.)
+      trackPendingPurchase(searchParams.get("sessionId"));
       if (isCateringOrder) {
         clearCateringOrderRateLimit();
       }
@@ -306,6 +315,8 @@ export default function OrderTrackingDetails({
       return;
     }
 
+    const orderedItems = savedOrderItems(order.items);
+    trackBeginCheckout(orderedItems, "catering");
     setIsPaying(true);
     try {
       const result = await invokeEdgeFunction<{ url?: string | null }>("checkout", {
@@ -335,6 +346,12 @@ export default function OrderTrackingDetails({
         throw new Error(t("paymentFailed"));
       }
 
+      // Reported on return to this page.
+      rememberPendingPurchase({
+        items: orderedItems,
+        channel: "catering",
+        value: paymentTotals.grand_total_inc_gst,
+      });
       window.location.href = result.data.url;
     } catch (error) {
       const message =

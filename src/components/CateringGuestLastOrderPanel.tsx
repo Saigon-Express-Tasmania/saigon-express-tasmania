@@ -5,6 +5,11 @@ import { AnimatePresence, motion } from "framer-motion";
 import Link from "@/components/link";
 import WholesaleCartItemThumbnail from "@/components/WholesaleCartItemThumbnail";
 import { useGuestCateringOrder } from "@/contexts/GuestCateringOrderContext";
+import {
+  rememberPendingPurchase,
+  savedOrderItems,
+  trackBeginCheckout,
+} from "@/lib/analytics";
 import { buildCateringPaymentFinancialDetails } from "@/lib/catering-order-review";
 import { useCommerceTax } from "@/contexts/CommerceTaxContext";
 import { formatGstRateLabel } from "@/lib/gst";
@@ -172,6 +177,8 @@ export default function CateringGuestLastOrderPanel() {
 
     if (!paymentTotals) return;
 
+    const orderedItems = savedOrderItems(trackedOrder.items);
+    trackBeginCheckout(orderedItems, "catering");
     setIsPaying(true);
     try {
       const result = await invokeEdgeFunction<{ url?: string | null }>("checkout", {
@@ -200,6 +207,12 @@ export default function CateringGuestLastOrderPanel() {
         throw new Error("Failed to start payment");
       }
 
+      // Reported by GuestCateringOrderContext on return from Stripe.
+      rememberPendingPurchase({
+        items: orderedItems,
+        channel: "catering",
+        value: paymentTotals.grand_total_inc_gst,
+      });
       window.location.href = result.data.url;
     } catch (error) {
       const message =

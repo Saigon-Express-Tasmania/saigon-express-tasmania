@@ -24,6 +24,7 @@ import {
   getCategorySectionId,
 } from "@/lib/category-list-scroll";
 import { buildWholesaleProductsAvailabilityRpcArgs } from "@/lib/wholesale-availability-rpc";
+import { trackPendingPurchase } from "@/lib/analytics";
 import { resolvePortalType } from "@/lib/privileges";
 import { isWholesaleMemberConfirmed } from "@/lib/wholesale-registration-status";
 import type { SiteCategory, UserProfile, WholesaleProduct } from "@/types";
@@ -252,6 +253,9 @@ export default function WholesaleShop({
     if (!checkout) return;
 
     if (checkout === "success") {
+      // Payments normally return to the orders page; this covers one that
+      // comes back here.
+      trackPendingPurchase(searchParams.get("sessionId"));
       clearCart();
       toast.success("Payment successful! Your wholesale order has been placed.");
     } else if (checkout === "cancelled") {
