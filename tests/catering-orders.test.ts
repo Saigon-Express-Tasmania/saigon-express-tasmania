@@ -44,6 +44,7 @@ import {
   type ItemCustomisation,
   type OptionGroup,
 } from "@/lib/product-customizations";
+import { attributionFromSearchParams } from "@/lib/order-attribution";
 import { minimumDeliveryFee } from "@/lib/self-delivery-fee";
 import {
   getCateringPacks,
@@ -70,6 +71,10 @@ import {
   validateOrderCheckoutInput,
   type OrderCheckoutItem,
 } from "../supabase/functions/_shared/order.ts";
+import {
+  NO_ORDER_ATTRIBUTION,
+  type OrderAttribution,
+} from "../supabase/functions/_shared/order-attribution.ts";
 import {
   assertCateringShippingFeeMatches,
   resolveCateringShippingFee,
@@ -278,6 +283,23 @@ type PlacedOrder = {
   body: Record<string, unknown>;
 };
 
+/**
+ * Every test customer arrives from a Facebook link post and accepted cookies,
+ * so the website sends the landing page's tags with the order.
+ */
+const FACEBOOK_CAMPAIGN = "auto-2026-12-10-spring-rolls-to-share";
+const landingAttribution = attributionFromSearchParams(
+  new URLSearchParams(
+    `utm_source=facebook&utm_medium=social&utm_campaign=${FACEBOOK_CAMPAIGN}&fbclid=IwAR0test`,
+  ),
+);
+const SAVED_ATTRIBUTION: OrderAttribution = {
+  utm_source: "facebook",
+  utm_medium: "social",
+  utm_campaign: FACEBOOK_CAMPAIGN,
+  fbclid_present: true,
+};
+
 /** CateringShoppingCart: handleConfirmPayment (paid) or handlePlaceQuoteOrder (quote). */
 function placeOrder(cart: CateringCartItem[], fulfilment: Fulfilment): PlacedOrder {
   const form = guestReview(cart, fulfilment);
@@ -288,7 +310,7 @@ function placeOrder(cart: CateringCartItem[], fulfilment: Fulfilment): PlacedOrd
   const items = cart.map((item) => cateringCartCheckoutLine(item));
   const isQuote = isCateringCartTotalEstimated(cart);
   const body = isQuote
-    ? { mode: "test", ...fields, items }
+    ? { mode: "test", ...fields, items, attribution: landingAttribution }
     : {
         mode: "test",
         orderType: "catering",
@@ -297,6 +319,7 @@ function placeOrder(cart: CateringCartItem[], fulfilment: Fulfilment): PlacedOrd
         successReturnTo: "/catering",
         ...fields,
         items,
+        attribution: landingAttribution,
       };
 
   return {
@@ -376,10 +399,19 @@ async function serverAccepts(order: PlacedOrder): Promise<void> {
     const { input, grandTotal, shippingFee } = await checkoutFunctionAccepts(order.body);
     // The customer pays on Stripe exactly the total the website showed.
     expect(stripeChargeCents(input.items, shippingFee)).toBe(Math.round(grandTotal * 100));
+    expect(input.attribution).toEqual(SAVED_ATTRIBUTION);
   } else {
-    await cateringOrderFunctionAccepts(order.body);
+    const { input } = await cateringOrderFunctionAccepts(order.body);
+    expect(input.attribution).toEqual(SAVED_ATTRIBUTION);
   }
   expect(order.form.grand_total).toBeGreaterThan(0);
+}
+
+/** The input the order's function would save, for a body changed by a test. */
+async function acceptedInput(order: PlacedOrder, body: Record<string, unknown>) {
+  return order.path === "checkout"
+    ? (await checkoutFunctionAccepts(body)).input
+    : (await cateringOrderFunctionAccepts(body)).input;
 }
 
 // ---------------------------------------------------------------------------
@@ -483,6 +515,51 @@ describe("whole orders, placed the way a guest places them", () => {
       const order = placeOrder(cart, { suburb: farthestSuburb });
       expect(order.path).toBe("catering-order");
       await serverAccepts(order);
+    },
+  );
+});
+
+describe("where the order came from (UTM tags)", () => {
+  // One order down each path the website can send.
+  const orders = [paidChoices[0], quoteChoices[0]]
+    .filter((choice): choice is MenuChoice => choice !== undefined)
+    .map((choice) => placeOrder([cartLine(choice)], { pickupStoreId: pickupStore.id }));
+
+  it.each(orders.map((order) => [order.path, order] as const))(
+    "%s: a tag the server cannot use is dropped, and the order still goes through",
+    async (_path, order) => {
+      const unusable: unknown[] = [
+        { utmCampaign: "x".repeat(101), fbclidPresent: false },
+        { utmSource: "<script>", utmMedium: "a/b", utmCampaign: "   " },
+        "utm_source=facebook",
+        ["facebook"],
+        null,
+      ];
+      for (const attribution of unusable) {
+        const input = await acceptedInput(order, { ...order.body, attribution });
+        expect(input.attribution, JSON.stringify(attribution)).toEqual(NO_ORDER_ATTRIBUTION);
+      }
+
+      const partly = await acceptedInput(order, {
+        ...order.body,
+        attribution: { utmSource: " facebook ", utmCampaign: "bad/name", fbclidPresent: "true" },
+      });
+      expect(partly.attribution).toEqual({
+        utm_source: "facebook",
+        utm_medium: null,
+        utm_campaign: null,
+        fbclid_present: false,
+      });
+    },
+  );
+
+  it.each(orders.map((order) => [order.path, order] as const))(
+    "%s: an order without tags (or without cookie consent) saves none",
+    async (_path, order) => {
+      const body = { ...order.body };
+      delete body.attribution;
+      const input = await acceptedInput(order, body);
+      expect(input.attribution).toEqual(NO_ORDER_ATTRIBUTION);
     },
   );
 });

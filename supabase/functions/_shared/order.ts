@@ -20,6 +20,11 @@ import {
 import { sendOrderConfirmationEmail } from "./order-confirmation-email.ts";
 import { sendOrderPaymentReceivedEmail } from "./order-payment-received-email.ts";
 import { validateCateringCatalogUnitPrices } from "./catering-catalog-price.ts";
+import {
+  hasOrderAttribution,
+  parseOrderAttribution,
+  type OrderAttribution,
+} from "./order-attribution.ts";
 
 export type { StripePaymentMode };
 
@@ -112,6 +117,8 @@ export type OrderCheckoutInput = {
   billingAddress?: WholesaleBillingAddress;
   financialDetails?: WholesaleFinancialDetails;
   items: OrderCheckoutItem[];
+  /** Saved on a new order only; paying an existing order keeps its own. */
+  attribution: OrderAttribution;
 };
 
 export type OrderCheckoutResult = {
@@ -1316,6 +1323,7 @@ export function validateOrderCheckoutInput(body: unknown): OrderCheckoutInput {
     billingAddress,
     financialDetails,
     items,
+    attribution: parseOrderAttribution(data.attribution),
   };
 }
 
@@ -1735,6 +1743,8 @@ export async function createOrderCheckoutSession(
       notes: input.notes ?? null,
       po_number: input.poNumber ?? null,
       ...addressFields,
+      // Copied onto the paid order by a trigger (20261209200000_order_attribution.sql).
+      ...(hasOrderAttribution(input.attribution) ? input.attribution : {}),
     })
     .select("id")
     .single();

@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useWholesaleCart } from "@/contexts/WholesaleCartContext";
 import { useWholesaleInventory } from "@/contexts/WholesaleInventoryContext";
 import { useSupabase } from "@/hooks/useSupabase";
+import { getOrderAttribution } from "@/lib/order-attribution";
 import { getClientStripeMode } from "@/lib/stripe-mode";
 import { invokeEdgeFunction } from "@/lib/supabase/edge-functions";
 import { useLocale } from "next-intl";
@@ -639,6 +640,7 @@ export default function WholesaleShoppingCart({
             unitPrice: Number(item.unitPrice),
             itemName: item.productName,
           })),
+          attribution: getOrderAttribution(),
         },
       });
 
