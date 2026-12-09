@@ -49,7 +49,7 @@ export default function PrivacyPolicy() {
           <h1 className="font-serif text-4xl md:text-5xl font-bold mb-4">
             Privacy Policy
           </h1>
-          <p className="text-stone-400 text-sm">Effective Date: June 20, 2026</p>
+          <p className="text-stone-400 text-sm">Effective Date: December 9, 2026</p>
         </div>
       </div>
 
@@ -107,7 +107,9 @@ export default function PrivacyPolicy() {
                 <strong>Cookies:</strong> We use essential cookies and similar
                 technologies to keep you logged in, remember your cart, and
                 process orders. With your consent, we also use analytics cookies
-                (such as Google Analytics) to understand site traffic.
+                (such as Google Analytics) to understand site traffic, and we may
+                use advertising cookies (such as Google Ads and the Meta Pixel) to
+                measure our ads and show you relevant ones.
               </>,
             ]}
           />
@@ -133,6 +135,11 @@ export default function PrivacyPolicy() {
                 newsletters, special offers, and updates about new Saigon Express
                 locations (only if you have opted in to receive these
                 communications).
+              </>,
+              <>
+                <strong>Advertising:</strong> With your consent, to measure how
+                well our ads on Google, Facebook, and Instagram work, and to show
+                our ads to people who have visited our website.
               </>,
               <>
                 <strong>Business Operations:</strong> To process wholesale
@@ -168,6 +175,16 @@ export default function PrivacyPolicy() {
                 drivers or third-party delivery partners.
               </>,
               <>
+                <strong>Analytics and Advertising Partners:</strong> If you accept
+                analytics and advertising cookies, Google and Meta (Facebook and
+                Instagram) may receive information about your visit. This includes
+                your IP address, browser details, and cookie identifiers, the
+                pages and dishes you view, the items you add to your cart, your
+                order number and order value, and whether you sent us an inquiry.
+                They may store it outside Australia and use it under their own
+                privacy policies.
+              </>,
+              <>
                 <strong>Legal Obligations:</strong> We may disclose your
                 information if required to do so by law, or in response to a
                 valid request by public authorities (e.g., a court or government
@@ -188,8 +205,8 @@ export default function PrivacyPolicy() {
 
         <Section title="5. Your Rights and Choices">
           <p>
-            Under the Australian Privacy Principles, you have rights regarding
-            your personal data:
+            You have these rights and choices regarding your personal data,
+            including those under the Australian Privacy Principles:
           </p>
           <BulletList
             items={[
@@ -199,17 +216,25 @@ export default function PrivacyPolicy() {
                 correct any inaccuracies.
               </>,
               <>
-                <strong>Opt-Out of Marketing:</strong> You can unsubscribe from
-                our marketing emails at any time by clicking the
+                <strong>Deletion:</strong> You may ask us to delete the personal
+                information we hold about you, including your account. Contact us
+                using the details in section 7 and tell us the email address or
+                phone number you used with us. We may ask you to confirm who you
+                are. We will delete the information unless we need to keep it, for
+                example for tax and accounting records.
+              </>,
+              <>
+                <strong>Opt-Out of Marketing:</strong>{" "}
+                You can unsubscribe from our marketing emails at any time by clicking the
                 &ldquo;unsubscribe&rdquo; link at the bottom of the email, or by
                 contacting us directly.
               </>,
               <>
                 <strong>Cookie choices:</strong> When you first visit our site,
-                you can accept analytics cookies or choose essential cookies only.
-                Essential cookies support ordering, accounts, and cart
-                functionality; choosing essential only does not prevent you from
-                placing orders. You can change your choice at any time using{" "}
+                you can accept analytics and advertising cookies or choose
+                essential cookies only. Essential cookies support ordering,
+                accounts, and cart functionality; choosing essential only does not
+                prevent you from placing orders. You can change your choice at any time using{" "}
                 <strong>Cookie settings</strong> in the site footer. You can also
                 set your browser to refuse cookies, though blocking essential
                 cookies may affect login, cart, or checkout functionality.

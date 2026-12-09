@@ -7,7 +7,7 @@ The keyword list Saigon Express Tasmania targets in search, and the routine for 
 | [keywords.csv](keywords.csv) | **Source of truth.** One keyword per row: group, priority, target page, and Google Ads data once imported. Edit this file (Excel, Google Sheets or a text editor). |
 | [KEYWORDS.md](KEYWORDS.md) | Readable report generated from the CSV. Don't edit it by hand: run `build`. |
 | [negative-keywords.txt](negative-keywords.txt) | Negative keywords for Google Ads campaigns. |
-| [`scripts/seo-keywords.mjs`](../../scripts/seo-keywords.mjs) | Tool to export, import Google Ads data, discover new keywords, audit page copy and rebuild the report. |
+| [`scripts/seo-keywords.mjs`](../../scripts/seo-keywords.mjs) | Tool to export, get Google Ads data, collect trends, discover new keywords, audit page copy and rebuild the report. |
 
 ## How the list is organised
 
@@ -22,7 +22,7 @@ The keyword list Saigon Express Tasmania targets in search, and the routine for 
 | `priority` | `P1` = high intent and volume, target now. `P2` = solid long tail. `P3` = niche or blog content. Before any Google Ads data is imported, these are estimates. |
 | `target_page` | The one page that should rank for the keyword. `/menu/[item]` and `/catering/[item]` mean the matching item page; `/stores/<slug>` is a store's own page; `/menu?category=<alias>` is a menu category; `/vi/...` means the Vietnamese page. |
 | `notes` | Season, meaning of a Vietnamese keyword, where a keyword came from. For `/news` rows the blog post generator reads two markers: `season Nov-Dec` (only written in those months, and ahead of other topics then) and `research` (search the web for current dates, events and places before writing). Rows in category `Recipes` are used by `--type recipe`. |
-| `avg_monthly_searches`, `competition`, `cpc_low_aud`, `cpc_high_aud`, `volume_updated` | Filled in by `import` from a Google Ads Keyword Planner export. Volume is a number (`1300`) or a range (`1000-10000`) when the Ads account shows ranges only. |
+| `avg_monthly_searches`, `competition`, `cpc_low_aud`, `cpc_high_aud`, `volume_updated` | Filled in by `volumes` from Google Ads, or by `import` from a Keyword Planner export. Volume is a number (`1300`) or a range (`1000-10000`) when the Ads account shows ranges only. |
 
 **One keyword, one page.** Two pages chasing the same keyword compete with each other. To move a keyword, change its `target_page` instead of adding a second row.
 
@@ -53,6 +53,16 @@ node scripts/seo-keywords.mjs stats
 
 ### Every quarter: refresh search volumes from Google Ads
 
+Once [Google Ads is connected](#connect-google-ads-and-search-console), one command does it:
+
+```powershell
+node scripts/seo-keywords.mjs volumes --reprioritise
+```
+
+It counts searches in Tasmania. `--location Australia` counts the whole country. `--reprioritise` and `--add-new` work as described in step 3 below; here `--add-new` adds Google's ideas for our website and our P1 keywords. Then commit the CSV and the report.
+
+Without the connection, do it by hand:
+
 1. Export the keywords to check, for example all P1 and P2 English keywords:
 
    ```powershell
@@ -70,6 +80,52 @@ node scripts/seo-keywords.mjs stats
    - `--add-new` also adds Keyword Planner's own ideas as `unsorted` rows. Use it after **Discover new keywords** in Keyword Planner. Then give each new row a `group` and `target_page`, or delete it.
 
 4. The report `KEYWORDS.md` rebuilds automatically. Commit the CSV and the report.
+
+### Any time: what is being searched now
+
+```powershell
+node scripts/seo-keywords.mjs trends
+```
+
+This collects searches and topics that are popular or rising, and saves them in `refs/seo-trends/` (`latest.json`, plus one file per day). [fbposter](../../fbposter/README.md) uses that file to make Facebook posts, and runs this command itself when the file is more than a day old. A source that has no key or does not answer is reported, and the rest go on.
+
+| Source | What it gives | Needs (in `.env.local`) |
+| --- | --- | --- |
+| `google_ads` | Searches related to our website and P1 keywords, and how fast they grow | [Google Ads](#connect-google-ads-and-search-console) |
+| `search_console` | Searches that already show our website, and which are rising | [Search Console](#connect-google-ads-and-search-console) |
+| `google_trends` | What Australia and Tasmania search today, on any subject | Nothing |
+| `google_suggest`, `bing_suggest` | What people type after our dishes and suburbs | Nothing. These are unofficial and may stop working |
+| `wikipedia` | Interest in our dishes, and the most read pages in Australia | Nothing |
+| `youtube` | Popular new videos about our food | `YOUTUBE_API_KEY` |
+| `pinterest` | Rising food ideas in Australia and New Zealand | `PINTEREST_ACCESS_TOKEN` |
+
+`--sources wikipedia,google_trends` runs only some of them and saves nothing. `--json` prints the result as JSON.
+
+### Connect Google Ads and Search Console
+
+You do this once. It needs an administrator of the Google Ads account, and an owner of the site in Search Console.
+
+1. **Create a project** in the [Google Cloud Console](https://console.cloud.google.com/). In **APIs & Services > Library**, turn on the **Google Ads API** and the **Google Search Console API**.
+2. **Get Basic access.** Complete brand verification for the project. Then open the project's **Google Ads API Overview** page, expand **Upgrade access level** and click **Apply for access** until the level is **Basic**. The lower level, Explorer, has no keyword planning. Google may refuse a project that is on the Free Trial, so check its billing first. Don't apply in the API Center of Google Ads: Google no longer handles requests from there, and developer tokens are no longer needed. ([Google's page on access levels](https://developers.google.com/google-ads/api/docs/api-policy/access-levels))
+3. **Create a service account** in **IAM & Admin > Service Accounts**. It needs no roles. Under its **Keys** tab, create a JSON key. Save the file outside this repo: anyone who has it can read our data.
+4. **Add its email address** (it ends in `.iam.gserviceaccount.com`) in two places:
+   - Google Ads, **Admin > Access and security > Users > +**. Choose **Read only**. If `volumes` then reports a permission problem, change it to **Standard**.
+   - [Search Console](https://search.google.com/search-console), **Settings > Users and permissions > Add user**. **Restricted** is enough.
+5. **Add this to `.env.local`** in the repo root:
+
+   ```
+   GOOGLE_SERVICE_ACCOUNT_FILE=C:/keys/saigon-express.json
+   GOOGLE_ADS_CUSTOMER_ID=123-456-7890
+   ```
+
+   The customer ID is at the top right in Google Ads. If the service account was added to a manager account instead, also set `GOOGLE_ADS_LOGIN_CUSTOMER_ID` to the manager's ID.
+6. **Try it:**
+
+   ```powershell
+   node scripts/seo-keywords.mjs trends --sources google_ads,search_console
+   ```
+
+Search Console works without steps 2 and the Google Ads half of step 4.
 
 ### When the menu, catering range or stores change: discover new keywords
 
@@ -123,7 +179,7 @@ For each page's main keyword, in order of weight: page title → H1 → first pa
 
 Check how a page will look when shared with the [Facebook Sharing Debugger](https://developers.facebook.com/tools/debug/). Use it to refresh Facebook's copy after changing a title or image.
 
-**Advertising tags** load only after a visitor accepts cookies, and only when their ID is set in the site's environment (Netlify → Site configuration → Environment variables). All are optional:
+**Advertising tags** load only after a visitor accepts cookies, and only when their ID is set in the site's environment (Netlify → Site configuration → Environment variables). All are optional. Where to find the Meta values: [Facebook and Meta setup](../facebook/README.md#6-the-website-optional).
 
 | Variable | What it turns on |
 | --- | --- |
@@ -151,10 +207,10 @@ Keyword groups map onto ad campaigns directly: one campaign per `group`, ad grou
 
 ## Open recommendations
 
-- [ ] Run the first Keyword Planner import (no volumes recorded yet), with `--reprioritise`.
+- [ ] Connect Google Ads and Search Console (see above), then run `volumes --reprioritise`: no volumes are recorded yet.
 - [x] Give each store its own page (`/stores/north-hobart`, `/stores/sandy-bay`, …) with address, hours, nearby suburbs and `Restaurant` structured data, and point that store's `location` keywords at it. Done 2026-12-04.
 - [ ] Set up a Google Business Profile for every store, and set its website link to the store's own page (`https://saigonexpress.com.au/stores/<slug>`). Most "near me" and suburb searches are won on Google Maps.
-- [ ] Set the advertising IDs in Netlify (see **Social and advertising tags**) and mention advertising cookies in the privacy policy.
+- [ ] Set the advertising IDs in Netlify (see **Social and advertising tags**), after the privacy policy that mentions advertising cookies is live.
 - [ ] Rewrite the catering category descriptions in the admin (see the audit section).
 - [ ] Have each store check its page: opening hours, phone, the intro paragraph and the Halal note on Sandy Bay.
 - [ ] Publish one `/news` article a month from the `question` and `blog` groups. Start with Christmas catering ideas and Lunar New Year / Tết food. `npm run blog:generate` writes and publishes one with Claude, using the unused `/news` keywords from this list (see [`scripts/generate-blog-post.mjs`](../../scripts/generate-blog-post.mjs); `npm run blog:generate -- topics` lists what's left).

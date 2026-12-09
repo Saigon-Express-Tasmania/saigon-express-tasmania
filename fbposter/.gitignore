@@ -1,0 +1,17 @@
+# Secrets and local state
+.env
+.env.*
+!.env.example
+data/
+drafts/published/
+# Generated posts. They are yours to publish or reject, not part of the project.
+drafts/auto-*
+drafts/images/auto-*
+
+# Python
+.venv/
+__pycache__/
+*.egg-info/
+dist/
+.pytest_cache/
+.ruff_cache/

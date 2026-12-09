@@ -93,6 +93,7 @@ const nextConfig: NextConfig = {
           "**/scripts/**",
           "**/supabase/**",
           "**/refs/**",
+          "**/fbposter/**",
         ],
       };
     }

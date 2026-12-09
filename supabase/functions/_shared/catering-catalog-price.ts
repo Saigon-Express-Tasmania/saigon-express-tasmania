@@ -1,5 +1,9 @@
 import { createServiceClient } from "./supabase.ts";
 import type { OrderItemCustomisation } from "./order-item-customisation.ts";
+import {
+  type CateringOptionCatalog,
+  resolveCateringOptionSelections,
+} from "./catering-option-prices.ts";
 
 export type CateringCatalogPriceItem = {
   productId: number;
@@ -107,12 +111,74 @@ export function resolveCateringCatalogUnitPrice(
   );
 }
 
+function hasOptionSelections(item: CateringCatalogPriceItem): boolean {
+  return Object.values(item.customisation?.selections ?? {}).some(
+    (optionKeys) => optionKeys.length > 0,
+  );
+}
+
+async function fetchCateringOptionCatalog(
+  supabase: ReturnType<typeof createServiceClient>,
+): Promise<CateringOptionCatalog> {
+  const { data, error } = await supabase
+    .from("product_customizations")
+    .select("key, title, sort_order, product_customization_options (key, title, price)")
+    .eq("kind", "catering");
+
+  if (error) {
+    throw new Error(`Failed to load catering options: ${error.message}`);
+  }
+
+  const catalog: CateringOptionCatalog = {};
+  for (const row of data ?? []) {
+    const group = row as Record<string, unknown>;
+    const key = String(group.key ?? "").trim();
+    if (!key) continue;
+
+    const options: CateringOptionCatalog[string]["options"] = {};
+    const optionRows = Array.isArray(group.product_customization_options)
+      ? group.product_customization_options
+      : [];
+    for (const optionRow of optionRows) {
+      const option = optionRow as Record<string, unknown>;
+      const optionKey = String(option.key ?? "").trim();
+      const price = Number(option.price ?? 0);
+      if (!optionKey) continue;
+      options[optionKey] = {
+        title: String(option.title ?? optionKey),
+        price: Number.isFinite(price) && price > 0 ? price : 0,
+      };
+    }
+
+    catalog[key] = {
+      title: String(group.title ?? key),
+      sortOrder: Number(group.sort_order ?? 0),
+      options,
+    };
+  }
+
+  return catalog;
+}
+
+/**
+ * Checks each catering line's unit price against the catalogue: the option
+ * extra must equal the prices of the selected options, and the rest must equal
+ * the product's price (or the chosen size tier).
+ *
+ * Changes the items in place: each line's `customisation.groups` is rebuilt
+ * from the catalogue, so the stored order shows the options that were charged
+ * rather than labels sent by the browser.
+ */
 export async function validateCateringCatalogUnitPrices(
   items: CateringCatalogPriceItem[],
 ): Promise<void> {
   const supabase = createServiceClient();
   const productIds = [...new Set(items.map((item) => item.productId))];
   if (productIds.length === 0) return;
+
+  const optionCatalog: CateringOptionCatalog = items.some(hasOptionSelections)
+    ? await fetchCateringOptionCatalog(supabase)
+    : {};
 
   const { data, error } = await supabase
     .from("products")
@@ -144,8 +210,30 @@ export async function validateCateringCatalogUnitPrices(
     }
 
     const extraPrice = Number(item.customisation?.extraPrice ?? 0);
-    const baseUnitPrice =
-      item.unitPrice - (Number.isFinite(extraPrice) ? extraPrice : 0);
+    const clientExtraPrice = Number.isFinite(extraPrice) ? extraPrice : 0;
+    const resolvedOptions = resolveCateringOptionSelections(
+      item.customisation?.selections ?? {},
+      optionCatalog,
+    );
+
+    if (
+      !resolvedOptions ||
+      Math.abs(resolvedOptions.extraPrice - clientExtraPrice) > 0.01
+    ) {
+      throw new Error(
+        `The options for ${item.itemName} have changed. Please remove it from your cart and add it again.`,
+      );
+    }
+
+    if (item.customisation) {
+      if (resolvedOptions.groups.length > 0) {
+        item.customisation.groups = resolvedOptions.groups;
+      } else {
+        delete item.customisation.groups;
+      }
+    }
+
+    const baseUnitPrice = item.unitPrice - clientExtraPrice;
 
     const catalogueAmount = resolveCateringCatalogUnitPrice(row, {
       variantLabel: item.variantLabel,

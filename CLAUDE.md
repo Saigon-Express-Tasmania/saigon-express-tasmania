@@ -14,6 +14,8 @@ One repo, three deployables that share a single Supabase project:
 
 `scripts/` holds one-off Node data/migration/seed scripts (scraping, image optimization, R2 uploads); `refs/` is untracked reference data. Both, along with `admin/` and `supabase/`, are excluded from the root `tsconfig.json`, ESLint config, and Next's dev watcher.
 
+`fbposter/` is a separate Python app (uv, Typer CLI, PySide6 UI) that makes posts (Claude plans, writes and checks; Gemini draws) and publishes draft files to the Facebook Page. It has its own `.env` and is not deployed. From the website it only reads `scripts/blog-brand-brief.md`, the seed posters in `refs/` and the trends from `scripts/seo-keywords.mjs`, which it runs. Run its commands from that folder: `uv run pytest`, `uv run ruff check .`. Its tests mock all HTTP; never call the live Graph API or pass `--live` unless the user asks. `generate` and `seeds update` cost money, so ask before running them. `seeds/descriptions.jsonl` is paid for and made once: never delete or regenerate it. `core/generate.py` must not be able to publish, which a test checks. See `fbposter/README.md`.
+
 ## Commands
 
 ```powershell
@@ -34,7 +36,9 @@ $env:PLAYWRIGHT_REUSE_SERVER = "1"; $env:PLAYWRIGHT_BASE_URL = "http://localhost
 
 Blog posts can be written by `npm run blog:generate -- [--type seo|recipe|news] [--draft|--dry-run]` (`scripts/generate-blog-post.mjs`): it first runs `seo:keywords discover --add` to pull new product and store keywords, Claude writes from `docs/seo/keywords.csv` and `scripts/blog-brand-brief.md`, photos come from our own product catalogue (the planner picks them) and Pexels/Unsplash/Pixabay/Openverse/Wikimedia Commons (all but Unsplash copied to R2), and the row goes into `blog_posts` with the service-role key. It does not clear the site's cache: run `npm run cache:revalidate -- blog-posts` (or use the admin) for a published post to show. Run logs and previews go to `refs/blog-generator/`.
 
-There are no unit tests in the repo (vitest is installed but unused); the only test suite is the Playwright crawler in `e2e/`.
+`npm run seo:keywords -- <command>` (`scripts/seo-keywords.mjs`) keeps `docs/seo/keywords.csv`: `volumes` gets search volumes from the Google Ads API, and `trends` collects what is searched now into `refs/seo-trends/latest.json`, which fbposter reads. See `docs/seo/README.md`.
+
+The website has no unit tests (vitest is installed but unused); its only test suite is the Playwright crawler in `e2e/`. The Google Ads and trend code of the keyword tool has mocked tests: `node --test scripts/lib/google-ads.test.mjs`.
 
 Supabase (CLI via `npx supabase@latest`, project must be linked):
 
