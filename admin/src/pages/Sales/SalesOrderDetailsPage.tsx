@@ -37,6 +37,7 @@ import {
   type SalesOrderForm,
   type SalesOrderRow,
 } from './salesOrderShared';
+import { SendThankYouEmailButton, ThankYouEmailBadge } from './ThankYouEmailControls';
 import { useSalesOrderRowActions } from './useSalesOrderRowActions';
 
 export function SalesOrderDetailsPage() {
@@ -108,6 +109,7 @@ export function SalesOrderDetailsPage() {
     handleFulfillStatusChange,
     handleFulfillCancel,
     handleFulfillSaveDetails,
+    handleSendThankYouEmail,
     handleDelete,
     enrichOrderWithPaymentStatus,
   } = useSalesOrderRowActions({
@@ -221,6 +223,7 @@ export function SalesOrderDetailsPage() {
                       {form.items.length} item{form.items.length === 1 ? '' : 's'}
                     </Badge>
                   ) : null}
+                  {order ? <ThankYouEmailBadge sentAt={order.thank_you_email_sent_at} /> : null}
                 </div>
               ) : null}
             </div>
@@ -237,6 +240,11 @@ export function SalesOrderDetailsPage() {
                 >
                   <PackageCheck className="h-4 w-4 text-emerald-600" />
                 </Button>
+                <SendThankYouEmailButton
+                  order={order}
+                  disabled={saving || loading}
+                  onSend={(resend) => void handleSendThankYouEmail(order.id, resend)}
+                />
                 <Button
                   variant="outline"
                   size="sm"
@@ -291,6 +299,7 @@ export function SalesOrderDetailsPage() {
         onStatusChange={handleFulfillStatusChange}
         onCancelOrder={handleFulfillCancel}
         onSaveDetails={(id, details) => void handleFulfillSaveDetails(id, details)}
+        onSendThankYouEmail={(id, resend) => void handleSendThankYouEmail(id, resend)}
       />
     </DashboardLayout>
   );

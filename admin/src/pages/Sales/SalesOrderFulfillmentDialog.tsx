@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
   DialogContent,
@@ -19,6 +20,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { Check, Circle, Loader2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -44,6 +46,13 @@ import {
   type SalesOrderItemForm,
   type SalesOrderRow,
 } from './salesOrderShared';
+import { hasCustomerEmail } from './thankYouEmailActions';
+import { SendThankYouEmailButton, ThankYouEmailBadge } from './ThankYouEmailControls';
+
+export type FulfillStatusChangeOptions = {
+  /** Email the customer the thank-you / Google review email once it is completed. */
+  sendThankYouEmail?: boolean;
+};
 
 export type SalesOrderFulfillmentDetails = {
   items: SalesOrderItemForm[];
@@ -63,9 +72,15 @@ type SalesOrderFulfillmentDialogProps = {
   saving: boolean;
   isGstInclusive?: boolean;
   onOpenChange: (open: boolean) => void;
-  onStatusChange: (orderId: number, status: OrderStatus) => void;
+  onStatusChange: (
+    orderId: number,
+    status: OrderStatus,
+    options?: FulfillStatusChangeOptions,
+  ) => void;
   onCancelOrder: (orderId: number) => void;
   onSaveDetails?: (orderId: number, details: SalesOrderFulfillmentDetails) => void;
+  /** Manual send of the thank-you email; resend = it was sent before. */
+  onSendThankYouEmail?: (orderId: number, resend: boolean) => void;
 };
 
 function formatMoney(value: string | number): string {
@@ -117,8 +132,14 @@ export function SalesOrderFulfillmentDialog({
   onStatusChange,
   onCancelOrder,
   onSaveDetails,
+  onSendThankYouEmail,
 }: SalesOrderFulfillmentDialogProps) {
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
+  // The admin's tick/untick for one order; other orders start from the default.
+  const [thankYouChoice, setThankYouChoice] = useState<{
+    orderId: number;
+    send: boolean;
+  } | null>(null);
   const [items, setItems] = useState<SalesOrderItemForm[]>([]);
   const [totals, setTotals] = useState<FulfillmentTotals | null>(null);
   const [itemsLoading, setItemsLoading] = useState(false);
@@ -199,6 +220,16 @@ export function SalesOrderFulfillmentDialog({
   const currentIndex = getFulfillmentStepIndex(order.status, workflow);
   const showCancel = canCancelOrder(order.status);
   const isCancelled = order.status === 'cancelled';
+
+  const canEmailCustomer = hasCustomerEmail(order.customer_email);
+  const thankYouAlreadySent = Boolean(order.thank_you_email_sent_at);
+  // Offered until the order is completed; ticked by default when it can be sent.
+  const showThankYouCheckbox =
+    !isCancelled && order.status !== 'completed' && !thankYouAlreadySent;
+  const sendThankYouOnComplete =
+    showThankYouCheckbox &&
+    canEmailCustomer &&
+    (thankYouChoice?.orderId === order.id ? thankYouChoice.send : true);
 
   return (
     <>
@@ -426,7 +457,15 @@ export function SalesOrderFulfillmentDialog({
                           role="option"
                           aria-selected={isSelected}
                           disabled={saving || isCurrent}
-                          onClick={() => onStatusChange(order.id, status)}
+                          onClick={() =>
+                            onStatusChange(
+                              order.id,
+                              status,
+                              status === 'completed'
+                                ? { sendThankYouEmail: sendThankYouOnComplete }
+                                : undefined,
+                            )
+                          }
                           className={cn(
                             'flex w-full items-center gap-3 rounded-md border px-3 py-2 text-left text-sm transition-colors',
                             'hover:bg-muted/80 disabled:cursor-default disabled:opacity-100',
@@ -471,6 +510,47 @@ export function SalesOrderFulfillmentDialog({
                     flow.
                   </p>
                 )}
+
+                <div className="space-y-3 rounded-md border bg-muted/30 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-medium">Thank-you email</span>
+                      <ThankYouEmailBadge sentAt={order.thank_you_email_sent_at} short />
+                    </div>
+                    {onSendThankYouEmail ? (
+                      <SendThankYouEmailButton
+                        order={order}
+                        disabled={saving}
+                        onSend={(resend) => onSendThankYouEmail(order.id, resend)}
+                      />
+                    ) : null}
+                  </div>
+                  {showThankYouCheckbox && canEmailCustomer ? (
+                    <div className="flex items-start gap-2">
+                      <Checkbox
+                        id={id('send-thank-you')}
+                        checked={sendThankYouOnComplete}
+                        disabled={saving}
+                        onCheckedChange={(checked) =>
+                          setThankYouChoice({ orderId: order.id, send: checked === true })
+                        }
+                        className="mt-0.5"
+                      />
+                      <Label
+                        htmlFor={id('send-thank-you')}
+                        className="text-sm font-normal leading-snug"
+                      >
+                        When I mark it Completed, email the customer a thank-you with our
+                        Google review link
+                      </Label>
+                    </div>
+                  ) : null}
+                  {!canEmailCustomer ? (
+                    <p className="text-xs text-muted-foreground">
+                      This order has no customer email address.
+                    </p>
+                  ) : null}
+                </div>
               </div>
             </SalesOrderFormSection>
             </div>

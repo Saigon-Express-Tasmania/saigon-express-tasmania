@@ -76,6 +76,8 @@ import {
   type PaymentTerms,
   type SalesOrderItemForm,
 } from './salesOrderShared';
+import { sendThankYouEmailWithToast } from './thankYouEmailActions';
+import { SendThankYouEmailButton, ThankYouEmailBadge } from './ThankYouEmailControls';
 import { useSalesOrderType } from './useSalesOrderType';
 
 type ArchivedOrderRow = {
@@ -102,6 +104,7 @@ type ArchivedOrderRow = {
   archived_at: string;
   created_at: string;
   updated_at: string;
+  thank_you_email_sent_at: string | null;
   payment_status?: PaymentStatus;
 } & OrderAddressDbFields;
 
@@ -224,6 +227,22 @@ export function ArchivedOrders() {
       setLoading(false);
     }
   }, [orderType]);
+
+  const handleSendThankYouEmail = async (orderId: number, resend: boolean) => {
+    setSaving(true);
+    try {
+      const sentAt = await sendThankYouEmailWithToast(orderId, resend);
+      if (sentAt) {
+        setRows((current) =>
+          current.map((row) =>
+            row.id === orderId ? { ...row, thank_you_email_sent_at: sentAt } : row,
+          ),
+        );
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
 
   useEffect(() => {
     if (isAdmin && orderType) {
@@ -560,6 +579,7 @@ export function ArchivedOrders() {
                             >
                               {row.payment_status ?? 'unpaid'}
                             </Badge>
+                            <ThankYouEmailBadge sentAt={row.thank_you_email_sent_at} />
                           </div>
                         </td>
                         <td className="px-4 py-3 text-sm text-muted-foreground">
@@ -567,6 +587,12 @@ export function ArchivedOrders() {
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex justify-end gap-2">
+                            <SendThankYouEmailButton
+                              order={row}
+                              iconOnly
+                              disabled={saving}
+                              onSend={(resend) => void handleSendThankYouEmail(row.id, resend)}
+                            />
                             <Button
                               variant="outline"
                               size="sm"

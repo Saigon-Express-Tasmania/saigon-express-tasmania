@@ -15,9 +15,12 @@ import type {
 export const ORDER_HEADER_COLUMNS =
   'id, is_testing, order_type, customer_account, customer_name, customer_email, customer_phone, store_id, requested_fulfillment_method, requested_target_date, requested_pick_up_store_id, payment_terms, po_number, subtotal, coupon_code, coupon_discount, wholesale_discount, tax_total, shipping_fee, grand_total, status, notes, cancel_token, tracking_token, shipping_dba_name, shipping_special_instructions, shipping_preferred_window, shipping_address, shipping_city, shipping_state, shipping_postal_code, shipping_country, billing_legal_name, billing_tax_id, billing_address, billing_city, billing_state, billing_postal_code, billing_country, status_updated_at, created_at';
 
+/** Live orders: the header plus columns that drafts don't have. */
+export const ORDER_COLUMNS = `${ORDER_HEADER_COLUMNS}, thank_you_email_sent_at`;
+
 export const DRAFT_ORDER_COLUMNS = `${ORDER_HEADER_COLUMNS}, expires_at, updated_at`;
 
-export const ARCHIVED_ORDER_COLUMNS = `${ORDER_HEADER_COLUMNS}, archived_reason, archived_at, updated_at`;
+export const ARCHIVED_ORDER_COLUMNS = `${ORDER_HEADER_COLUMNS}, thank_you_email_sent_at, archived_reason, archived_at, updated_at`;
 
 export const ORDER_ITEM_SELECT =
   'id, order_id, item_type, product_id, sku, name, quantity, uom, unit_price, line_total, customisation';
@@ -265,7 +268,7 @@ export async function fetchSalesOrdersPage(input: {
 
   let query = supabase
     .from('orders')
-    .select(ORDER_HEADER_COLUMNS, { count: 'exact' })
+    .select(ORDER_COLUMNS, { count: 'exact' })
     .eq('order_type', orderType)
     .eq('is_testing', isTesting)
     .order('id', { ascending: false });

@@ -5,6 +5,7 @@ import type { RefObject } from 'react';
 import type { OrderType } from './orderType';
 import { formatTargetDateDisplay } from './salesOrderDb';
 import type { SalesOrderRow } from './salesOrderShared';
+import { ThankYouEmailBadge } from './ThankYouEmailControls';
 
 type SalesOrdersTableProps = {
   orders: SalesOrderRow[];
@@ -62,6 +63,12 @@ export function SalesOrdersTable({
             <th className="px-4 py-3 text-left text-sm font-semibold">Total</th>
             <th className="px-4 py-3 text-left text-sm font-semibold">Status</th>
             <th className="px-4 py-3 text-left text-sm font-semibold">Payment</th>
+            <th
+              className="px-4 py-3 text-left text-sm font-semibold"
+              title="Thank-you email with the Google review link"
+            >
+              Thank-you
+            </th>
             <th className="px-4 py-3 text-right text-sm font-semibold">Actions</th>
           </tr>
         </thead>
@@ -110,6 +117,9 @@ export function SalesOrdersTable({
                 >
                   {order.payment_status ?? 'unpaid'}
                 </Badge>
+              </td>
+              <td className="px-4 py-3">
+                <ThankYouEmailBadge sentAt={order.thank_you_email_sent_at} short />
               </td>
               <td className="px-4 py-3">
                 <div className="flex justify-end gap-2">
