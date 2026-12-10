@@ -6,11 +6,10 @@
  * proposed; otherwise it is marked failed ("changed since the proposal"), so the assistant never
  * overwrites an edit someone made in the meantime. Undo works the same way in reverse.
  */
-import { ENV } from '@/constants/env';
 import { syncProductCategories } from '@/lib/product-categories';
-import { fetchSettingsByKeys } from '@/lib/settings';
 import supabase from '@/lib/supabase/client';
-import { revalidateFrontendCache } from '@/pages/Settings/tools';
+import { revalidateWebsite } from '@/lib/revalidate-website';
+import { applyPostRow, revertPostRow } from './blog-apply';
 import { sameLinks, sameValues } from './compare';
 import { buildProductImagePatch } from './product-images';
 import type { ChangeRow, ChangeSet, ChangeStatus, ToolContext } from './types';
@@ -106,19 +105,27 @@ export function changeRowFromLog(log: ChangeLogRow): ChangeRow {
     };
     for (const key of IMAGE_LOG_KEYS) delete after[key];
   }
+  // Blog post rows carry their photos (_photos), even an empty list; a status change does not.
+  const isPost = log.table_name === 'blog_posts' && '_photos' in after;
   const kind: ChangeRow['kind'] = isImage
     ? 'image'
-    : log.table_name === 'product_categories'
-      ? 'categories'
-      : log.before == null
-        ? 'insert'
-        : 'update';
+    : isPost
+      ? 'post'
+      : log.table_name === 'product_categories'
+        ? 'categories'
+        : log.before == null
+          ? 'insert'
+          : 'update';
   const tags =
-    log.table_name === 'product_customization_options' || log.table_name === 'product_customizations'
-      ? ['product-customizations']
-      : log.table_name === 'categories' || log.table_name === 'product_categories'
-        ? ['categories', ...ALL_PRODUCT_TAGS]
-        : ALL_PRODUCT_TAGS;
+    log.table_name === 'blog_posts'
+      ? ['blog-posts']
+      : log.table_name === 'seo_keywords'
+        ? []
+        : log.table_name === 'product_customization_options' || log.table_name === 'product_customizations'
+          ? ['product-customizations']
+          : log.table_name === 'categories' || log.table_name === 'product_categories'
+            ? ['categories', ...ALL_PRODUCT_TAGS]
+            : ALL_PRODUCT_TAGS;
   return {
     key: String(log.id),
     table: log.table_name,
@@ -172,16 +179,7 @@ async function logStatus(row: ChangeRow, status: ChangeStatus, extra: Record<str
 // Website cache
 // ---------------------------------------------------------------------------
 
-export async function revalidateWebsite(tags: string[]): Promise<void> {
-  const unique = [...new Set(tags)].filter(Boolean);
-  if (unique.length === 0) return;
-  const settings = await fetchSettingsByKeys(['site_url']);
-  await revalidateFrontendCache({
-    frontendUrl: settings.site_url?.trim() ?? '',
-    revalidateToken: ENV.cacheRevalidateSecret ?? '',
-    tags: unique,
-  });
-}
+export { revalidateWebsite };
 
 // ---------------------------------------------------------------------------
 // Apply
@@ -235,6 +233,10 @@ async function applyRow(row: ChangeRow, uploadMedia: ToolContext['uploadMedia'])
       );
       return;
     }
+
+    case 'post':
+      await applyPostRow(row, uploadMedia);
+      return;
 
     case 'image': {
       if (!row.image) throw new Error('This change has no image.');
@@ -332,6 +334,10 @@ export async function rejectChangeRows(rows: ChangeRow[], onRowUpdate?: (row: Ch
 
 async function revertRow(row: ChangeRow): Promise<void> {
   switch (row.kind) {
+    case 'post':
+      await revertPostRow(row);
+      return;
+
     case 'update':
     case 'image': {
       if (!row.before) throw new Error('Nothing to restore.');

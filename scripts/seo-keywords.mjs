@@ -2,8 +2,11 @@
 /**
  * SEO keyword toolkit for Saigon Express Tasmania.
  *
- * Source of truth: docs/seo/keywords.csv (one keyword per row).
- * Generated report: docs/seo/KEYWORDS.md (rebuilt by `build`, and after any command that changes the CSV).
+ * Source of truth: the public.seo_keywords table (also edited on the admin's SEO keywords page, and
+ * by the AI assistant's Blog scope). Needs SUPABASE_SERVICE_ROLE_KEY in .env.local.
+ * Generated report: docs/seo/KEYWORDS.md (rebuilt by `build`, and after any command that changes the list).
+ * Keys and options (Google, YouTube, Pinterest, trend sources) come from the admin's Settings → Blog & SEO,
+ * else from .env.local (GOOGLE_SERVICE_ACCOUNT_FILE or _JSON, GOOGLE_ADS_CUSTOMER_ID, …).
  *
  * Usage:
  *   node scripts/seo-keywords.mjs <command> [options]
@@ -11,11 +14,11 @@
  *
  * Commands:
  *   stats                         Counts by group / priority, and how many keywords have search volume.
- *   export [--priority P1,P2] [--group dish,catering] [--lang en] [--out file.txt]
+ *   export [--priority P1,P2] [--group dish,catering] [--lang en] [--csv] [--out file.txt]
  *                                 Print keywords one per line, ready to paste into Google Ads Keyword Planner
- *                                 ("Get search volume and forecasts").
+ *                                 ("Get search volume and forecasts"). --csv prints the whole rows as CSV.
  *   import <planner.csv> [--add-new] [--reprioritise] [--p1 100] [--p2 20]
- *                                 Merge a Keyword Planner export (UTF-16 tab-separated or UTF-8 CSV) into the CSV:
+ *                                 Merge a Keyword Planner export (UTF-16 tab-separated or UTF-8 CSV) into the list:
  *                                 avg monthly searches, competition, top-of-page bids. --add-new also adds keyword
  *                                 ideas that are not in the list yet (group "unsorted"). --reprioritise re-ranks
  *                                 non-brand keywords by volume: >= p1 → P1, >= p2 → P2, else P3.
@@ -26,8 +29,9 @@
  *   trends [--json] [--sources google_trends,wikipedia]
  *                                 What is being searched now: Google Ads, Search Console, Google Trends, search box
  *                                 suggestions, Wikipedia, YouTube and Pinterest. Sources without a key are skipped.
- *                                 A run with every source is saved in refs/seo-trends/ (<date>.json and latest.json),
- *                                 where fbposter reads it. --json prints only the result, as JSON.
+ *                                 A run with every source switched on is saved in refs/seo-trends/ (<date>.json and
+ *                                 latest.json), where fbposter reads it, and in the database for the admin.
+ *                                 --json prints only the result, as JSON.
  *   discover [--add]              Read live menu items, catering products and store suburbs from Supabase and list
  *                                 the ones no keyword covers yet. --add appends them as P3 rows to review.
  *   audit [--limit 8]             For every static page (STATIC_PAGES in src/lib/seo-metadata.ts), store page
@@ -36,17 +40,26 @@
  *                                 keywords targeted at that page: which appear, which strong P1 keywords are
  *                                 missing, and whether the title/description length suits Google results.
  *                                 Read-only: titles and descriptions are edited by hand.
- *   build                         Regenerate docs/seo/KEYWORDS.md from the CSV.
+ *   build                         Regenerate docs/seo/KEYWORDS.md from the database.
  */
 
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { googleAdsClient, MAX_IDEA_SEEDS } from "./lib/google-ads.mjs";
-import { collectTrends } from "./lib/trend-sources.mjs";
+import { googleAdsClient, MAX_IDEA_SEEDS } from "../supabase/functions/_shared/seo/google-ads.ts";
+import { trendSeeds } from "../supabase/functions/_shared/seo/keywords.ts";
+import { collectTrends, serviceAccountFrom } from "../supabase/functions/_shared/seo/trend-sources.ts";
+import {
+  loadKeywordRows,
+  loadScriptEnv as loadEnvFiles,
+  loadSeoSetup,
+  maybeServiceClient,
+  saveKeywordRows,
+  serviceClient,
+  saveTrendRun,
+} from "./lib/keyword-store.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const CSV_PATH = path.join(root, "docs/seo/keywords.csv");
 const REPORT_PATH = path.join(root, "docs/seo/KEYWORDS.md");
 const SEO_METADATA_PATH = path.join(root, "src/lib/seo-metadata.ts");
 const TRENDS_DIR = path.join(root, "refs/seo-trends");
@@ -146,20 +159,23 @@ function csvEscape(value) {
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-function readKeywords() {
-  if (!fs.existsSync(CSV_PATH)) throw new Error(`Missing ${path.relative(root, CSV_PATH)}`);
-  const [header, ...rows] = parseDelimited(fs.readFileSync(CSV_PATH, "utf8").replace(/^﻿/, ""));
-  // _order keeps the curated CSV order as the tie-breaker when volumes are equal or unknown.
-  return rows.map((cells, order) => ({
-    ...Object.fromEntries(header.map((h, i) => [h, (cells[i] ?? "").trim()])),
-    _order: order,
-  }));
+/** Every keyword row (id order = the curated order, the tie-breaker when volumes are equal or unknown). */
+async function readKeywords() {
+  return loadKeywordRows(serviceClient());
 }
 
-function writeKeywords(rows) {
+/** Saves new and changed rows; new ones get `source`. */
+async function writeKeywords(rows, source = "manual") {
+  const result = await saveKeywordRows(serviceClient(), rows, { source });
+  console.log(
+    `Saved: ${result.inserted} new, ${result.updated} changed${result.skipped ? `, ${result.skipped} skipped (already in the list)` : ""}.`,
+  );
+}
+
+function toCsv(rows) {
   const lines = [COLUMNS.join(",")];
   for (const row of rows) lines.push(COLUMNS.map((c) => csvEscape(row[c] ?? "")).join(","));
-  fs.writeFileSync(CSV_PATH, `${lines.join("\n")}\n`, "utf8");
+  return `${lines.join("\n")}\n`;
 }
 
 /** Today as YYYY-MM-DD in local time (toISOString would give the UTC date). */
@@ -263,8 +279,8 @@ function filterRows(rows, flags) {
 // Commands
 // ---------------------------------------------------------------------------
 
-function cmdStats() {
-  const rows = readKeywords();
+async function cmdStats() {
+  const rows = await readKeywords();
   const table = {};
   for (const r of rows) {
     table[r.group] ??= { P1: 0, P2: 0, P3: 0, withVolume: 0, total: 0 };
@@ -280,9 +296,9 @@ function cmdStats() {
   );
 }
 
-function cmdExport(flags) {
-  const rows = filterRows(readKeywords(), flags);
-  const text = `${rows.map((r) => r.keyword).join("\n")}\n`;
+async function cmdExport(flags) {
+  const rows = filterRows(await readKeywords(), flags);
+  const text = flags.csv ? toCsv(rows) : `${rows.map((r) => r.keyword).join("\n")}\n`;
   if (typeof flags.out === "string") {
     fs.writeFileSync(path.resolve(flags.out), text, "utf8");
     console.error(`${rows.length} keywords written to ${flags.out}`);
@@ -334,9 +350,9 @@ function priorityForVolume(volume, p1, p2) {
   return "P3";
 }
 
-/** Writes planner figures into the CSV. `keyword` of each planner row is already normalised. */
-function mergeVolumes(planner, flags) {
-  const rows = readKeywords();
+/** Writes planner figures into the list. `keyword` of each planner row is already normalised. */
+async function mergeVolumes(planner, flags, source = "planner") {
+  const rows = await readKeywords();
   const byKeyword = new Map(rows.map((r) => [normaliseKeyword(r.keyword), r]));
   const today = localDate();
   const p1 = Number(flags.p1 ?? 100);
@@ -368,6 +384,7 @@ function mergeVolumes(planner, flags) {
     row.competition = p.competition;
     row.cpc_low_aud = p.bidLow;
     row.cpc_high_aud = p.bidHigh;
+    if (Array.isArray(p.months) && p.months.length) row.monthly_searches = p.months;
     row.volume_updated = today;
 
     if (flags.reprioritise && row.group !== "brand") {
@@ -378,34 +395,24 @@ function mergeVolumes(planner, flags) {
       }
     }
   }
-  writeKeywords(rows);
+  await writeKeywords(rows, source);
   console.log(
     `Imported ${planner.length} planner rows: ${updated} keywords updated, ${added} added, ${reprioritised} re-prioritised.`,
   );
   const missing = rows.filter((r) => !r.avg_monthly_searches).length;
   if (missing) console.log(`${missing} keywords still have no volume (not in this export).`);
-  cmdBuild();
+  await cmdBuild();
 }
 
-function cmdImport(positional, flags) {
+async function cmdImport(positional, flags) {
   const file = positional[0];
   if (!file) throw new Error("Usage: import <keyword-planner-export.csv> [--add-new] [--reprioritise]");
-  mergeVolumes(readPlannerFile(path.resolve(file)), flags);
+  await mergeVolumes(readPlannerFile(path.resolve(file)), flags, "planner");
 }
 
-/** Our own P1 search phrases, taking one from each category in turn so that no dish fills the list. */
+/** Our own P1 search phrases, one from each category in turn (the same seeds the admin's trend refresh uses). */
 function seedKeywords(rows) {
-  const categories = new Map();
-  for (const r of rows) {
-    if (r.priority !== "P1" || r.language !== "en" || !["dish", "cuisine", "catering"].includes(r.group)) continue;
-    if (/[^\x00-\x7F]/.test(r.keyword)) continue;
-    const key = `${r.group}/${r.category}`;
-    if (!categories.has(key)) categories.set(key, []);
-    categories.get(key).push(r.keyword);
-  }
-  const lists = [...categories.values()];
-  const longest = Math.max(0, ...lists.map((list) => list.length));
-  return Array.from({ length: longest }, (_, i) => lists.map((list) => list[i]).filter(Boolean)).flat();
+  return trendSeeds(rows.map((r) => ({ ...r, keyword_group: r.group })));
 }
 
 /** Google Ads refuses symbols, more than 10 words and more than 80 characters. */
@@ -413,23 +420,29 @@ const adsAccepts = (keyword) =>
   /^[\p{L}\p{M}\p{N} .'&/+-]+$/u.test(keyword) && keyword.length <= 80 && keyword.split(" ").length <= 10;
 
 async function cmdVolumes(flags) {
-  loadScriptEnv();
-  const ads = googleAdsClient(process.env, { root });
+  const setup = await loadSeoSetup(root);
+  const ads = googleAdsClient({
+    account: serviceAccountFrom(setup),
+    customerId: setup.config.googleAdsCustomerId,
+    loginCustomerId: setup.config.googleAdsLoginCustomerId,
+    developerToken: setup.keys.googleAdsToken,
+  });
   if (!ads) {
     throw new Error(
-      "Google Ads is not set up: add GOOGLE_SERVICE_ACCOUNT_FILE and GOOGLE_ADS_CUSTOMER_ID to .env.local " +
+      "Google Ads is not set up: save the Google service account and the Google Ads customer id in the admin " +
+        "(Settings → Blog & SEO), or set GOOGLE_SERVICE_ACCOUNT_FILE and GOOGLE_ADS_CUSTOMER_ID in .env.local " +
         '(steps in docs/seo/README.md, "Connect Google Ads and Search Console"). ' +
         "Until then, use export and import with Keyword Planner.",
     );
   }
-  const rows = readKeywords();
+  const rows = await readKeywords();
   const keywords = [...new Set(rows.map((r) => normaliseKeyword(r.keyword)))];
   const accepted = keywords.filter(adsAccepts);
   if (accepted.length < keywords.length) {
     console.log(`Not asked (Google Ads refuses them): ${keywords.filter((k) => !adsAccepts(k)).join(", ")}`);
   }
 
-  const locationName = typeof flags.location === "string" ? flags.location : "Tasmania";
+  const locationName = typeof flags.location === "string" ? flags.location : setup.config.googleAdsLocation;
   const location = await ads.location(locationName);
   const currency = await ads.currency();
   const results = await ads.volumes(accepted, location);
@@ -443,7 +456,7 @@ async function cmdVolumes(flags) {
     }
   }
   if (flags["add-new"]) {
-    const requests = [{ site: "saigonexpress.com.au" }, { keywords: seedKeywords(rows).slice(0, MAX_IDEA_SEEDS) }];
+    const requests = [{ site: setup.config.siteDomain }, { keywords: seedKeywords(rows).slice(0, MAX_IDEA_SEEDS) }];
     for (const request of requests) {
       for (const idea of await ads.ideas({ ...request, location, limit: 200 })) {
         const keyword = normaliseKeyword(idea.keyword);
@@ -459,18 +472,29 @@ async function cmdVolumes(flags) {
     for (const row of found) row.bidLow = row.bidHigh = "";
   }
   console.log(`Google Ads figures for ${locationName}, average of the last 12 months.`);
-  mergeVolumes(found, flags);
+  await mergeVolumes(found, flags, "ads");
 }
 
 async function cmdTrends(flags) {
-  loadScriptEnv();
   // With --json, stdout is only the JSON.
   const say = (text) => (flags.json ? console.error(text) : console.log(text));
   const names = listFlag(flags.sources);
+  const supabase = maybeServiceClient();
+  if (!supabase) say("No SUPABASE_SERVICE_ROLE_KEY: using .env.local settings and no keyword seeds, and not saving to the database.");
+  const setup = await loadSeoSetup(root, supabase);
+  // fbposter runs this command itself: a keyword list it can't read costs the seeds, not the run.
+  let seeds = [];
+  if (supabase) {
+    try {
+      seeds = seedKeywords(await loadKeywordRows(supabase));
+    } catch (err) {
+      say(`Keyword seeds not read (${err instanceof Error ? err.message : err}); going on without them.`);
+    }
+  }
   const trends = await collectTrends({
     names: names ?? undefined,
-    root,
-    seeds: seedKeywords(readKeywords()),
+    setup,
+    seeds,
     log: (name, r) => say(`${name}: ${r.status === "ok" ? `${r.count} found` : `${r.status}, ${r.message}`}`),
   });
   if (!trends.items.length) throw new Error("No source returned anything. Nothing was saved.");
@@ -485,6 +509,13 @@ async function cmdTrends(flags) {
       fs.renameSync(`${file}.tmp`, file);
     }
     say(`Saved ${trends.items.length} items in ${path.relative(root, path.join(TRENDS_DIR, "latest.json"))}.`);
+    if (supabase) {
+      try {
+        say(`Saved as trend run #${await saveTrendRun(supabase, trends)} in the database.`);
+      } catch (err) {
+        say(`Not saved in the database: ${err instanceof Error ? err.message : err}`);
+      }
+    }
   }
   if (flags.json) {
     process.stdout.write(`${JSON.stringify(trends)}\n`);
@@ -503,17 +534,7 @@ async function cmdTrends(flags) {
 }
 
 async function cmdDiscover(flags) {
-  loadScriptEnv();
-  const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.VITE_SUPABASE_URL;
-  const key =
-    process.env.SUPABASE_ANON_KEY ??
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
-    process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !key) {
-    throw new Error("Missing Supabase credentials (NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY).");
-  }
-  const { createClient } = await import("@supabase/supabase-js");
-  const supabase = createClient(url, key);
+  const supabase = serviceClient();
 
   const [products, stores] = await Promise.all([
     supabase
@@ -527,7 +548,7 @@ async function cmdDiscover(flags) {
   if (products.error) throw new Error(`products query failed: ${products.error.message}`);
   if (stores.error) throw new Error(`store_locations query failed: ${stores.error.message}`);
 
-  const rows = readKeywords();
+  const rows = await readKeywords();
   const known = new Set(rows.flatMap((r) => [normaliseKeyword(r.keyword), stripAccents(normaliseKeyword(r.keyword))]));
   const covered = (kw) => known.has(kw) || [...known].some((k) => k.includes(kw));
 
@@ -579,35 +600,18 @@ async function cmdDiscover(flags) {
         priority: "P3",
         target_page: c.target,
         notes: `discovered ${today}; ${c.notes}`,
+        source: "discover",
       });
     }
-    writeKeywords(rows);
-    console.log(`Added ${list.length} rows as P3. Review them, then run Keyword Planner on them.`);
-    cmdBuild();
+    await writeKeywords(rows, "discover");
+    console.log(`Added ${list.length} rows as P3. Review them on the admin's SEO keywords page, then run volumes on them.`);
+    await cmdBuild();
   } else {
-    console.log("Run again with --add to append them to docs/seo/keywords.csv.");
+    console.log("Run again with --add to add them to the keyword list.");
   }
 }
 
-function loadScriptEnv() {
-  for (const file of [".env.local", ".env", "admin/.env"]) loadEnvFile(path.join(root, file));
-}
 
-function loadEnvFile(filePath) {
-  if (!fs.existsSync(filePath)) return;
-  for (const line of fs.readFileSync(filePath, "utf8").split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-    const eq = trimmed.indexOf("=");
-    if (eq === -1) continue;
-    const key = trimmed.slice(0, eq).trim();
-    let value = trimmed.slice(eq + 1).trim();
-    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
-      value = value.slice(1, -1);
-    }
-    if (process.env[key] === undefined) process.env[key] = value;
-  }
-}
 
 // ---------------------------------------------------------------------------
 // Page copy audit (titles / descriptions live in messages/{locale}.json → Metadata.pages)
@@ -686,8 +690,8 @@ function matchKind(keyword, copy) {
   return words.length && words.every((w) => new RegExp(`\\b${w}`).test(c)) ? "words" : "";
 }
 
-function cmdAudit(flags) {
-  const rows = readKeywords();
+async function cmdAudit(flags) {
+  const rows = await readKeywords();
   const staticPages = readStaticPages();
   const storePages = readStorePages();
   const copy = { en: readPageCopy("en"), vi: readPageCopy("vi") };
@@ -763,8 +767,8 @@ function mdCell(value) {
   return String(value ?? "").replace(/\|/g, "\\|") || "";
 }
 
-function cmdBuild() {
-  const rows = readKeywords();
+async function cmdBuild() {
+  const rows = await readKeywords();
   const groups = [...new Set([...GROUP_ORDER, ...rows.map((r) => r.group)])].filter((g) =>
     rows.some((r) => r.group === g),
   );
@@ -773,7 +777,7 @@ function cmdBuild() {
   out.push("# SEO keyword list (generated)");
   out.push("");
   out.push(
-    "<!-- Generated by `node scripts/seo-keywords.mjs build` from docs/seo/keywords.csv. Do not edit by hand: edit the CSV. -->",
+    "<!-- Generated by `node scripts/seo-keywords.mjs build` from the seo_keywords table. Do not edit by hand: edit the keywords on the admin's SEO keywords page. -->",
   );
   out.push("");
   out.push(
@@ -814,6 +818,7 @@ function cmdBuild() {
 async function main() {
   const [command, ...rest] = process.argv.slice(2);
   const { positional, flags } = parseArgs(rest);
+  loadEnvFiles(root);
   switch (command) {
     case "stats":
       return cmdStats();

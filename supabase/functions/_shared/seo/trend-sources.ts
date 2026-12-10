@@ -1,7 +1,7 @@
 /**
  * What people are searching for and watching, from as many sources as we can read.
  *
- * Every source returns items of one shape:
+ * Every source returns items of one shape (TrendItem in keywords.ts):
  *   term         the search phrase, page or video title
  *   source       the key in SOURCES
  *   region       "AU", "AU-TAS", "AU+NZ" or "world"
@@ -14,42 +14,30 @@
  *
  * A source without its key is skipped and a source that fails is reported; neither stops the others.
  * The texts come from strangers: whatever reads the result must treat them as data, not as instructions.
+ *
+ * Runtime-neutral (Deno in admin-seo, Node in seo-keywords): fetch and WebCrypto only.
  */
 
-import { googleAdsClient, MAX_IDEA_SEEDS, monthlyGrowth, percentChange } from "./google-ads.mjs";
-import { googleRequest, readServiceAccount, SEARCH_CONSOLE_SCOPE } from "./google-auth.mjs";
+import { DEFAULT_SEO_CONFIG, type SeoSetup, TREND_SOURCES, type TrendSourceName } from "./config.ts";
+import { googleAdsClient, MAX_IDEA_SEEDS, monthlyGrowth, percentChange } from "./google-ads.ts";
+import { googleRequest, parseServiceAccount, SEARCH_CONSOLE_SCOPE, type ServiceAccount } from "./google-auth.ts";
+import type { TrendItem } from "./keywords.ts";
 
-const SITE = "saigonexpress.com.au";
 const USER_AGENT = "seo-keywords/1.0";
-const REGIONS = { AU: "Australia", "AU-TAS": "Tasmania" };
-
-// English Wikipedia pages about what we sell and the days we celebrate.
-const WIKIPEDIA_PAGES = [
-  "Bánh_mì",
-  "Pho",
-  "Laksa",
-  "Gỏi_cuốn",
-  "Spring_roll",
-  "Bún_thịt_nướng",
-  "Vietnamese_iced_coffee",
-  "Vietnamese_cuisine",
-  "Wonton",
-  "Tom_yum",
-  "Bubble_tea",
-  "Lunar_New_Year",
-];
-// Typed into the search boxes next to our own keywords, to catch what is new.
-const TREND_SEARCHES = ["viral food", "food trends", "things to do hobart"];
-const VIDEO_SEARCHES = ["vietnamese food", "banh mi", "food trend australia"];
+const REGIONS: Record<string, string> = { AU: "Australia", "AU-TAS": "Tasmania" };
 
 /** The source cannot run because it is not set up. */
 class NotSetUp extends Error {}
 
-const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const isoDate = (date) => date.toISOString().slice(0, 10);
-const daysAgo = (days) => new Date(Date.now() - days * 86_400_000);
+type HttpError = Error & { status?: number };
+type SourceContext = { setup: SeoSetup; seeds: string[]; account: () => ServiceAccount | null };
+type Source = (context: SourceContext) => Promise<TrendItem[]>;
 
-function item(source, fields) {
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const isoDate = (date: Date) => date.toISOString().slice(0, 10);
+const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
+
+function item(source: string, fields: Partial<TrendItem>): TrendItem {
   return {
     term: "",
     source,
@@ -65,7 +53,10 @@ function item(source, fields) {
   };
 }
 
-async function get(url, { headers = {}, retries = 1 } = {}) {
+async function get(
+  url: string,
+  { headers = {}, retries = 1 }: { headers?: Record<string, string>; retries?: number } = {},
+): Promise<Response> {
   const response = await fetch(url, {
     headers: { "User-Agent": USER_AGENT, ...headers },
     signal: AbortSignal.timeout(20_000),
@@ -75,32 +66,44 @@ async function get(url, { headers = {}, retries = 1 } = {}) {
     return get(url, { headers, retries: retries - 1 });
   }
   if (!response.ok) {
-    const error = new Error(`${new URL(url).host} answered ${response.status}`);
+    const error: HttpError = new Error(`${new URL(url).host} answered ${response.status}`);
     error.status = response.status;
     throw error;
   }
   return response;
 }
 
-const byGrowth = (a, b) => (b.growth ?? -Infinity) - (a.growth ?? -Infinity) || (b.volume ?? 0) - (a.volume ?? 0);
+const byGrowth = (a: TrendItem, b: TrendItem) =>
+  (b.growth ?? -Infinity) - (a.growth ?? -Infinity) || (b.volume ?? 0) - (a.volume ?? 0);
+
+/** The service account from the settings, or null; a key that cannot be read is an error (without its text). */
+export function serviceAccountFrom(setup: SeoSetup): ServiceAccount | null {
+  return setup.keys.google ? parseServiceAccount(setup.keys.google) : null;
+}
 
 // ---------------------------------------------------------------------------
 // Google, with the service account
 // ---------------------------------------------------------------------------
 
-async function googleAds({ env, root, seeds }) {
-  const ads = googleAdsClient(env, { root });
-  if (!ads) throw new NotSetUp("needs GOOGLE_SERVICE_ACCOUNT_FILE and GOOGLE_ADS_CUSTOMER_ID");
-  const items = [];
+const googleAds: Source = async ({ setup, seeds, account }) => {
+  const ads = googleAdsClient({
+    account: account(),
+    customerId: setup.config.googleAdsCustomerId,
+    loginCustomerId: setup.config.googleAdsLoginCustomerId,
+    developerToken: setup.keys.googleAdsToken,
+  });
+  if (!ads) throw new NotSetUp("needs the Google service account and the Google Ads customer id");
+  const site = setup.config.siteDomain;
+  const items: TrendItem[] = [];
   // Small areas have small, jumpy figures, so a keyword needs a minimum to count.
   for (const [region, minimum] of [
     ["AU", 100],
     ["AU-TAS", 20],
-  ]) {
+  ] as const) {
     const location = await ads.location(REGIONS[region]);
-    const ideas = new Map();
+    const ideas = new Map<string, Awaited<ReturnType<typeof ads.ideas>>[number]>();
     for (const request of [
-      { site: SITE },
+      { site },
       { keywords: seeds.slice(0, MAX_IDEA_SEEDS) },
       { keywords: seeds.slice(MAX_IDEA_SEEDS, 2 * MAX_IDEA_SEEDS) },
     ]) {
@@ -127,27 +130,39 @@ async function googleAds({ env, root, seeds }) {
     );
   }
   return items;
-}
+};
 
-async function searchConsole({ env, root }) {
-  const account = readServiceAccount(env, root);
-  if (!account) throw new NotSetUp("needs GOOGLE_SERVICE_ACCOUNT_FILE");
+type SearchConsoleRow = { keys: string[]; clicks: number; impressions: number; position: number };
+
+const searchConsole: Source = async ({ setup, account: readAccount }) => {
+  const account = readAccount();
+  if (!account) throw new NotSetUp("needs the Google service account");
+  const domain = setup.config.siteDomain;
   const api = "https://searchconsole.googleapis.com/webmasters/v3/sites";
-  const sites = (await googleRequest(account, SEARCH_CONSOLE_SCOPE, api)).siteEntry ?? [];
+  const sites = ((await googleRequest(account, SEARCH_CONSOLE_SCOPE, api)).siteEntry ?? []) as Array<{
+    siteUrl: string;
+    permissionLevel: string;
+  }>;
   const site = sites
-    .filter((s) => s.siteUrl.includes(SITE) && s.permissionLevel !== "siteUnverifiedUser")
+    .filter((s) => s.siteUrl.includes(domain) && s.permissionLevel !== "siteUnverifiedUser")
     // "sc-domain:" covers every address of the site.
-    .sort((a, b) => b.siteUrl.startsWith("sc-domain:") - a.siteUrl.startsWith("sc-domain:"))[0];
-  if (!site) throw new Error(`the service account is not a user of ${SITE} in Search Console`);
+    .sort((a, b) => Number(b.siteUrl.startsWith("sc-domain:")) - Number(a.siteUrl.startsWith("sc-domain:")))[0];
+  if (!site) throw new Error(`the service account is not a user of ${domain} in Search Console`);
 
-  const query = async (from, to) => {
+  const query = async (from: number, to: number) => {
     const url = `${api}/${encodeURIComponent(site.siteUrl)}/searchAnalytics/query`;
-    const body = { startDate: isoDate(daysAgo(from)), endDate: isoDate(daysAgo(to)), dimensions: ["query"], rowLimit: 1000 };
-    const rows = (await googleRequest(account, SEARCH_CONSOLE_SCOPE, url, { body })).rows ?? [];
+    const body = {
+      startDate: isoDate(daysAgo(from)),
+      endDate: isoDate(daysAgo(to)),
+      dimensions: ["query"],
+      rowLimit: 1000,
+    };
+    const rows = ((await googleRequest(account, SEARCH_CONSOLE_SCOPE, url, { body })).rows ?? []) as SearchConsoleRow[];
     return new Map(rows.map((row) => [row.keys[0], row]));
   };
   // The last two or three days are incomplete.
-  const [now, before] = [await query(30, 3), await query(58, 31)];
+  const now = await query(30, 3);
+  const before = await query(58, 31);
   return [...now]
     .filter(([, row]) => row.impressions >= 20)
     .map(([term, row]) =>
@@ -162,7 +177,7 @@ async function searchConsole({ env, root }) {
     )
     .sort(byGrowth)
     .slice(0, 40);
-}
+};
 
 // ---------------------------------------------------------------------------
 // Free, without a key
@@ -180,16 +195,17 @@ function decodeXml(text = "") {
     .trim();
 }
 
-async function googleTrends() {
-  const items = [];
+const googleTrends: Source = async () => {
+  const items: TrendItem[] = [];
   for (const region of Object.keys(REGIONS)) {
     const xml = await (await get(`https://trends.google.com/trending/rss?geo=${region}`)).text();
     for (const [, block] of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
-      const tag = (name) => decodeXml(block.match(new RegExp(`<${name}>([\\s\\S]*?)</${name}>`))?.[1]);
+      const tag = (name: string) => decodeXml(block.match(new RegExp(`<${name}>([\\s\\S]*?)</${name}>`))?.[1]);
       // A search can come with several stories, and the first is often not the local one.
       const stories = [...block.matchAll(/<ht:news_item_title>([\s\S]*?)<\/ht:news_item_title>/g)]
         .map(([, title]) => decodeXml(title))
         .filter(Boolean);
+      const published = new Date(tag("pubDate") || Date.now());
       items.push(
         item("google_trends", {
           term: tag("title"),
@@ -198,22 +214,27 @@ async function googleTrends() {
           period: "day",
           url: tag("ht:news_item_url"),
           note: [...new Set(stories)].slice(0, 3).join(" / "),
-          date: isoDate(new Date(tag("pubDate") || Date.now())),
+          date: isoDate(Number.isNaN(published.getTime()) ? new Date() : published),
         }),
       );
     }
   }
   if (!items.length) throw new Error("the Google Trends feeds were empty");
   return items;
-}
+};
 
 /** Search box suggestions for our dishes. The order is the search engine's own: most typed first. */
-async function suggestions(source, seeds, address) {
-  const items = [];
-  const seen = new Set([...seeds, ...TREND_SEARCHES]);
-  for (const seed of [...TREND_SEARCHES, ...seeds.slice(0, 15)]) {
+async function suggestions(
+  source: string,
+  seeds: string[],
+  trendSearches: string[],
+  address: (query: string) => string,
+): Promise<TrendItem[]> {
+  const items: TrendItem[] = [];
+  const seen = new Set([...seeds, ...trendSearches]);
+  for (const seed of [...trendSearches, ...seeds.slice(0, 15)]) {
     const response = await get(address(encodeURIComponent(seed)));
-    const [, phrases = []] = JSON.parse((await response.text()) || "[]");
+    const [, phrases = []] = JSON.parse((await response.text()) || "[]") as [string, string[]?];
     const words = seed.split(" ");
     const fresh = phrases.filter(
       // "pho" also brings "phone" and "photos": a phrase must share a whole word with ours.
@@ -229,23 +250,55 @@ async function suggestions(source, seeds, address) {
   return items;
 }
 
-const googleSuggest = ({ seeds }) =>
-  suggestions("google_suggest", seeds, (q) => `https://suggestqueries.google.com/complete/search?client=firefox&gl=au&hl=en&q=${q}`);
+export const googleSuggestUrl = (q: string) =>
+  `https://suggestqueries.google.com/complete/search?client=firefox&gl=au&hl=en&q=${q}`;
+export const bingSuggestUrl = (q: string) => `https://api.bing.com/osjson.aspx?mkt=en-AU&query=${q}`;
 
-const bingSuggest = ({ seeds }) =>
-  suggestions("bing_suggest", seeds, (q) => `https://api.bing.com/osjson.aspx?mkt=en-AU&query=${q}`);
+const googleSuggest: Source = ({ seeds, setup }) =>
+  suggestions("google_suggest", seeds, setup.config.trendSearches, googleSuggestUrl);
 
-async function wikipedia() {
+const bingSuggest: Source = ({ seeds, setup }) =>
+  suggestions("bing_suggest", seeds, setup.config.trendSearches, bingSuggestUrl);
+
+/** Autocomplete phrases for one seed (no key needed): what people type after it. */
+export async function autocomplete(seed: string): Promise<string[]> {
+  const results = await Promise.allSettled(
+    [googleSuggestUrl, bingSuggestUrl].map(async (address) => {
+      const response = await get(address(encodeURIComponent(seed)), { retries: 0 });
+      const [, phrases = []] = JSON.parse((await response.text()) || "[]") as [string, string[]?];
+      return phrases;
+    }),
+  );
+  const seen = new Set<string>();
+  for (const result of results) {
+    if (result.status !== "fulfilled") continue;
+    for (const phrase of result.value) {
+      const text = String(phrase).toLowerCase().replace(/\s+/g, " ").trim();
+      if (text && text !== seed.toLowerCase()) seen.add(text);
+    }
+  }
+  return [...seen];
+}
+
+const wikipedia: Source = async ({ setup }) => {
   const api = "https://wikimedia.org/api/rest_v1/metrics/pageviews";
-  const items = [];
-  const stamp = (days) => isoDate(daysAgo(days)).replaceAll("-", "");
-  const sum = (days) => days.reduce((total, day) => total + day.views, 0);
-  for (const page of WIKIPEDIA_PAGES) {
+  const items: TrendItem[] = [];
+  const stamp = (days: number) => isoDate(daysAgo(days)).replaceAll("-", "");
+  const sum = (days: Array<{ views: number }>) => days.reduce((total, day) => total + day.views, 0);
+  for (const page of setup.config.wikipediaPages) {
     // Wikimedia limits how fast it can be asked.
     await pause(1_500);
     const url = `${api}/per-article/en.wikipedia/all-access/user/${encodeURIComponent(page)}/daily/${stamp(29)}/${stamp(2)}`;
-    const days = (await (await get(url)).json()).items ?? [];
-    const [earlier, lastWeek] = [days.slice(0, -7), days.slice(-7)];
+    let days: Array<{ views: number }>;
+    try {
+      days = ((await (await get(url)).json()) as { items?: Array<{ views: number }> }).items ?? [];
+    } catch (error) {
+      // A page name that does not exist should not stop the rest.
+      if ((error as HttpError).status === 404) continue;
+      throw error;
+    }
+    const earlier = days.slice(0, -7);
+    const lastWeek = days.slice(-7);
     if (!earlier.length) continue;
     items.push(
       item("wikipedia", {
@@ -265,9 +318,11 @@ async function wikipedia() {
   for (const day of [1, 2, 3]) {
     try {
       const url = `${api}/top-per-country/AU/all-access/${isoDate(daysAgo(day)).replaceAll("-", "/")}`;
-      const { articles } = (await (await get(url)).json()).items[0];
+      const data = (await (await get(url)).json()) as {
+        items: Array<{ articles: Array<{ article: string; project: string; views_ceil: number }> }>;
+      };
       items.push(
-        ...articles
+        ...data.items[0].articles
           .filter((a) => a.project === "en.wikipedia" && !/^(Main_Page$|[A-Z][a-z]+:)/.test(a.article))
           .slice(0, 20)
           .map((a) =>
@@ -283,23 +338,23 @@ async function wikipedia() {
       );
       break;
     } catch (error) {
-      if (error.status !== 404) throw error;
+      if ((error as HttpError).status !== 404) throw error;
     }
   }
   return items;
-}
+};
 
 // ---------------------------------------------------------------------------
 // Optional keys
 // ---------------------------------------------------------------------------
 
-async function youtube({ env }) {
-  const key = env.YOUTUBE_API_KEY;
-  if (!key) throw new NotSetUp("needs YOUTUBE_API_KEY");
+const youtube: Source = async ({ setup }) => {
+  const key = setup.keys.youtube;
+  if (!key) throw new NotSetUp("needs a YouTube Data API key");
   const api = "https://www.googleapis.com/youtube/v3";
   const headers = { "X-Goog-Api-Key": key };
-  const found = new Map();
-  for (const q of VIDEO_SEARCHES) {
+  const found = new Map<string, string>();
+  for (const q of setup.config.videoSearches) {
     const params = new URLSearchParams({
       part: "snippet",
       type: "video",
@@ -310,12 +365,16 @@ async function youtube({ env }) {
       maxResults: "10",
       q,
     });
-    const data = await (await get(`${api}/search?${params}`, { headers })).json();
+    const data = (await (await get(`${api}/search?${params}`, { headers })).json()) as {
+      items?: Array<{ id: { videoId: string } }>;
+    };
     for (const video of data.items ?? []) found.set(video.id.videoId, q);
   }
   if (!found.size) return [];
   const params = new URLSearchParams({ part: "snippet,statistics", id: [...found.keys()].join(",") });
-  const data = await (await get(`${api}/videos?${params}`, { headers })).json();
+  const data = (await (await get(`${api}/videos?${params}`, { headers })).json()) as {
+    items?: Array<{ id: string; snippet: { title: string; publishedAt: string }; statistics?: { viewCount?: string } }>;
+  };
   return (data.items ?? [])
     .map((video) =>
       item("youtube", {
@@ -327,20 +386,22 @@ async function youtube({ env }) {
         date: video.snippet.publishedAt.slice(0, 10),
       }),
     )
-    .sort((a, b) => b.volume - a.volume)
+    .sort((a, b) => (b.volume ?? 0) - (a.volume ?? 0))
     .slice(0, 20);
-}
+};
 
-async function pinterest({ env }) {
-  const token = env.PINTEREST_ACCESS_TOKEN;
-  if (!token) throw new NotSetUp("needs PINTEREST_ACCESS_TOKEN");
-  const items = [];
+const pinterest: Source = async ({ setup }) => {
+  const token = setup.keys.pinterest;
+  if (!token) throw new NotSetUp("needs a Pinterest access token");
+  const items: TrendItem[] = [];
   for (const [type, note] of [
     ["growing", "growing over the last quarter"],
     ["seasonal", "seasonal, growing now"],
   ]) {
     const url = `https://api.pinterest.com/v5/trends/keywords/AU+NZ/top/${type}?interests=food_and_drinks&limit=30`;
-    const data = await (await get(url, { headers: { Authorization: `Bearer ${token}` } })).json();
+    const data = (await (await get(url, { headers: { Authorization: `Bearer ${token}` } })).json()) as {
+      trends?: Array<{ keyword: string; pct_growth_mom?: number; pct_growth_yoy?: number }>;
+    };
     for (const trend of data.trends ?? []) {
       items.push(
         item("pinterest", {
@@ -354,11 +415,27 @@ async function pinterest({ env }) {
     }
   }
   return items;
+};
+
+/** A cheap call that fails when a YouTube key is wrong. */
+export async function testYoutubeKey(key: string): Promise<void> {
+  await get(`https://www.googleapis.com/youtube/v3/videoCategories?part=snippet&regionCode=AU`, {
+    headers: { "X-Goog-Api-Key": key },
+    retries: 0,
+  });
+}
+
+/** A cheap call that fails when a Pinterest token is wrong. */
+export async function testPinterestToken(token: string): Promise<void> {
+  await get("https://api.pinterest.com/v5/user_account", {
+    headers: { Authorization: `Bearer ${token}` },
+    retries: 0,
+  });
 }
 
 // ---------------------------------------------------------------------------
 
-export const SOURCES = {
+export const SOURCES: Record<TrendSourceName, Source> = {
   google_ads: googleAds,
   search_console: searchConsole,
   google_trends: googleTrends,
@@ -369,33 +446,56 @@ export const SOURCES = {
   pinterest,
 };
 
+export type SourceResult = { status: "ok" | "skipped" | "failed"; count: number; message: string };
+export type TrendRun = { generated_at: string; sources: Record<string, SourceResult>; items: TrendItem[] };
+
 /**
  * Runs the sources side by side. `seeds` are our own search phrases, the most important first.
- * Returns { generated_at, sources: { name: { status, count, message } }, items }.
+ * Without `names`, the sources switched on in the settings run.
  */
-export async function collectTrends({ names = Object.keys(SOURCES), env = process.env, root, seeds, log = () => {} }) {
-  const unknown = names.filter((name) => !SOURCES[name]);
+export async function collectTrends({
+  names,
+  setup = { config: DEFAULT_SEO_CONFIG, keys: {} },
+  seeds,
+  log = () => {},
+}: {
+  names?: string[];
+  setup?: SeoSetup;
+  seeds: string[];
+  log?: (name: string, result: SourceResult) => void;
+}): Promise<TrendRun> {
+  const wanted = names ?? setup.config.trendSources;
+  const unknown = wanted.filter((name) => !(TREND_SOURCES as readonly string[]).includes(name));
   if (unknown.length) {
-    throw new Error(`Unknown source: ${unknown.join(", ")}. Choose from: ${Object.keys(SOURCES).join(", ")}.`);
+    throw new Error(`Unknown source: ${unknown.join(", ")}. Choose from: ${TREND_SOURCES.join(", ")}.`);
   }
+  let account: ServiceAccount | null | undefined;
+  const context: SourceContext = {
+    setup,
+    seeds,
+    account: () => (account === undefined ? (account = serviceAccountFrom(setup)) : account),
+  };
   const results = await Promise.all(
-    names.map(async (name) => {
-      let result;
+    (wanted as TrendSourceName[]).map(async (name): Promise<[string, SourceResult & { items: TrendItem[] }]> => {
+      let result: SourceResult & { items: TrendItem[] };
       try {
-        const items = await SOURCES[name]({ env, root, seeds });
+        const items = await SOURCES[name](context);
         result = { status: "ok", count: items.length, message: "", items };
       } catch (error) {
         const status = error instanceof NotSetUp ? "skipped" : "failed";
-        const message = error.name === "TimeoutError" ? "no answer in time" : error.message;
+        const err = error as Error;
+        const message = err?.name === "TimeoutError" ? "no answer in time" : String(err?.message ?? error);
         result = { status, count: 0, message, items: [] };
       }
-      log(name, result);
+      log(name, { status: result.status, count: result.count, message: result.message });
       return [name, result];
     }),
   );
   return {
     generated_at: new Date().toISOString(),
-    sources: Object.fromEntries(results.map(([name, { status, count, message }]) => [name, { status, count, message }])),
+    sources: Object.fromEntries(
+      results.map(([name, { status, count, message }]) => [name, { status, count, message }]),
+    ),
     items: results.flatMap(([, result]) => result.items),
   };
 }

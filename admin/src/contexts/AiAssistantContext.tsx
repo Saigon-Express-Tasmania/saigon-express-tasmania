@@ -8,8 +8,16 @@ import { toast } from 'sonner';
 import { useStorage } from '@/hooks/useStorage';
 import { streamChatStep, type ChatStepResult } from '@/lib/ai/api';
 import { applyChangeRows, logProposal, rejectChangeRows, revertChangeRows, type ApplyOutcome } from '@/lib/ai/changes';
-import { itemId, wrapWithNotes, type ChatItem, type ToolItem } from '@/lib/ai/chat-items';
+import {
+  describeServerTool,
+  itemId,
+  serverToolSummary,
+  wrapWithNotes,
+  type ChatItem,
+  type ToolItem,
+} from '@/lib/ai/chat-items';
 import { loadConversationHistory } from '@/lib/ai/history';
+import { dropUndownloadableImages } from '@/lib/ai/media-errors';
 import { CHAT_MODELS, DEFAULT_CHAT_MODEL, DEFAULT_EFFORT, EFFORTS } from '@/lib/ai/models';
 import { AI_SCOPES, findScope } from '@/lib/ai/scopes';
 import type {
@@ -24,8 +32,10 @@ import type {
   ToolContext,
 } from '@/lib/ai/types';
 
-/** Model steps per admin message before the loop pauses. */
+/** Model steps per admin message before the loop pauses (a scope can set its own). */
 const MAX_STEPS = 25;
+/** Resumes of a turn that the server paused (pause_turn) in a row, before the loop stops. */
+const MAX_RESUMES = 4;
 const RETRY_DELAYS_MS = [2000, 6000];
 
 const STORAGE = {
@@ -159,6 +169,8 @@ export function AiAssistantProvider({ children }: { children: ReactNode }) {
   const titleRef = useRef('');
   const messagesRef = useRef<AiMessage[]>([]);
   const systemRef = useRef<AiSystemBlock[] | null>(null);
+  /** The code execution container the web tools filter results in; kept for later steps. */
+  const containerRef = useRef<string | undefined>(undefined);
   const proposalsRef = useRef<Record<string, ChangeSet>>({});
   const proposalCounterRef = useRef(0);
   const notesRef = useRef<string[]>([]);
@@ -281,7 +293,8 @@ export function AiAssistantProvider({ children }: { children: ReactNode }) {
         signal: options.signal,
         uploadMedia,
         reportCost: addCost,
-        propose: async ({ tool, summary, rows }) => {
+        messages: () => messagesRef.current,
+        propose: async ({ tool, summary, rows, manualOnly }) => {
           proposalCounterRef.current += 1;
           const set: ChangeSet = {
             proposalId: crypto.randomUUID(),
@@ -291,10 +304,11 @@ export function AiAssistantProvider({ children }: { children: ReactNode }) {
             rows: rows.map((row, index) => ({ ...row, key: String(index), status: 'proposed' as const })),
             interactionId: options.interactionId,
             createdAt: new Date().toISOString(),
+            ...(manualOnly ? { manualOnly: true } : {}),
           };
           await logProposal(set, conversationRef.current);
           putProposal(set);
-          if (!autoApplySnapshot) return set;
+          if (!autoApplySnapshot || manualOnly) return set;
           const { set: applied } = await applyRows(set);
           return applied;
         },
@@ -399,9 +413,13 @@ export function AiAssistantProvider({ children }: { children: ReactNode }) {
       newMessageCount: number,
       signal: AbortSignal,
       itemByToolUse: Map<string, string>,
+      continuation = false,
     ): Promise<ChatStepResult | null> => {
+      let imagesDropped = 0;
       for (let attempt = 0; ; attempt++) {
         const createdItems: string[] = [];
+        // Server tool calls (web search) of this attempt: their result comes later in the stream.
+        const serverItems = new Map<string, string>();
         let assistantId: string | null = null;
         let text = '';
         let thinking = '';
@@ -443,6 +461,8 @@ export function AiAssistantProvider({ children }: { children: ReactNode }) {
               tools: scope.tools,
               messages: messagesRef.current,
               newMessageCount,
+              ...(continuation ? { continuation: true } : {}),
+              ...(containerRef.current ? { container: containerRef.current } : {}),
             },
             (event) => {
               if (event.type === 'text') {
@@ -468,6 +488,31 @@ export function AiAssistantProvider({ children }: { children: ReactNode }) {
                 itemByToolUse.set(event.id, item.id);
                 addItem(item);
                 setStatus(`${scope.describeToolCall(event.name)}…`);
+              } else if (event.type === 'server_tool') {
+                closeAssistant();
+                const label = describeServerTool(event.name, event.input);
+                const item: ToolItem = {
+                  id: itemId(),
+                  kind: 'tool',
+                  toolUseId: event.id,
+                  name: event.name,
+                  label,
+                  status: 'running',
+                  server: true,
+                };
+                createdItems.push(item.id);
+                serverItems.set(event.id, item.id);
+                addItem(item);
+                setStatus(`${label}…`);
+              } else if (event.type === 'server_tool_done') {
+                const id = serverItems.get(event.id);
+                if (id) {
+                  patchItem(id, {
+                    status: event.error ? 'error' : 'done',
+                    summary: serverToolSummary(event),
+                  } as Partial<ToolItem>);
+                }
+                setStatus('Thinking…');
               }
             },
             signal,
@@ -484,6 +529,14 @@ export function AiAssistantProvider({ children }: { children: ReactNode }) {
         // Drop what this attempt showed; a retry streams it again.
         for (const id of createdItems) removeItem(id);
         for (const [toolUseId, id] of [...itemByToolUse]) if (createdItems.includes(id)) itemByToolUse.delete(toolUseId);
+
+        // An image Anthropic may not download (robots.txt) fails every step until it is taken out.
+        if (imagesDropped < 2 && dropUndownloadableImages(messagesRef.current, result.error) > 0) {
+          imagesDropped += 1;
+          setStatus('An image could not be downloaded; trying again without it…');
+          attempt -= 1;
+          continue;
+        }
 
         if (result.retryable && attempt < RETRY_DELAYS_MS.length && !signal.aborted) {
           setStatus(`Connection problem; retrying in ${RETRY_DELAYS_MS[attempt] / 1000}s…`);
@@ -542,7 +595,7 @@ export function AiAssistantProvider({ children }: { children: ReactNode }) {
       loopRef.current = (async () => {
         try {
           if (!systemRef.current) {
-            setStatus('Reading the catalogue…');
+            setStatus(scope.preparing ?? 'Getting ready…');
             systemRef.current = await scope.buildSystem();
           }
           if (!titleRef.current) titleRef.current = trimmed.slice(0, 80);
@@ -550,13 +603,16 @@ export function AiAssistantProvider({ children }: { children: ReactNode }) {
           appendUserText(wrapWithNotes(trimmed, notes));
 
           const itemByToolUse = new Map<string, string>();
+          const maxSteps = scope.maxSteps ?? MAX_STEPS;
+          let resumes = 0;
           for (let step = 0; ; step++) {
             if (controller.signal.aborted) break;
-            if (step >= MAX_STEPS) {
-              addNotice('info', `Paused after ${MAX_STEPS} steps. Send "continue" to carry on.`);
+            if (step >= maxSteps) {
+              addNotice('info', `Paused after ${maxSteps} steps. Send "continue" to carry on.`);
               break;
             }
-            const result = await runStep(scope, 1, controller.signal, itemByToolUse);
+            const continuation = resumes > 0;
+            const result = await runStep(scope, continuation ? 0 : 1, controller.signal, itemByToolUse, continuation);
             if (!result) break;
             if (!result.ok) {
               addNotice('error', result.error);
@@ -566,11 +622,23 @@ export function AiAssistantProvider({ children }: { children: ReactNode }) {
             const message = result.message;
             messagesRef.current.push({ role: 'assistant', content: message.content } as unknown as AiMessage);
             addUsage(message.usage, result.costUsd);
+            if (message.container?.id) containerRef.current = message.container.id;
 
             if (message.stop_reason === 'refusal') {
               addNotice('error', 'The model declined this request. Try rewording it.');
               break;
             }
+            // A long server tool turn (several web searches): send it back as it is and the
+            // server carries on where it stopped.
+            if (message.stop_reason === 'pause_turn') {
+              resumes += 1;
+              if (resumes > MAX_RESUMES) {
+                addNotice('info', 'The web research went on for a long time, so it was paused. Send "continue" to carry on.');
+                break;
+              }
+              continue;
+            }
+            resumes = 0;
             const toolUses = message.content.filter((block): block is AiToolUseBlock => block.type === 'tool_use');
             if (toolUses.length === 0) {
               if (message.stop_reason === 'max_tokens') {
@@ -614,6 +682,7 @@ export function AiAssistantProvider({ children }: { children: ReactNode }) {
     titleRef.current = '';
     messagesRef.current = [];
     systemRef.current = null;
+    containerRef.current = undefined;
     proposalsRef.current = {};
     proposalCounterRef.current = 0;
     notesRef.current = [];

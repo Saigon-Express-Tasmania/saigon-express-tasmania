@@ -2,10 +2,12 @@
  * The admin AI assistant's provider settings (public.ai_settings, service role only).
  *
  * API keys are read here and never returned to a browser: callers get a short hint instead.
- * When no key is saved, the Edge Function secrets ANTHROPIC_API_KEY / GEMINI_API_KEY are used.
+ * When no key is saved, the Edge Function secrets ANTHROPIC_API_KEY / GEMINI_API_KEY are used (and,
+ * for Blog & SEO, the secrets named in _shared/seo/config.ts).
  */
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.107.0";
 import { DEFAULT_IMAGE_MODEL, type ImageModel, isImageModel } from "./models.ts";
+import { SEO_KEY_NAMES, SEO_KEYS, type SeoKeyName, type SeoSetup, seoSetupFrom } from "../seo/config.ts";
 
 export type AiProvider = "anthropic" | "gemini";
 
@@ -75,4 +77,45 @@ export function providerStatus(settings: AiSettings, provider: AiProvider): Prov
     source: found?.source ?? null,
     updatedAt: found?.source === "db" ? settings.get(KEY_SETTING[provider])?.updated_at ?? null : null,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Blog & SEO (stock photo libraries, trend sources, Google): keys and options
+// ---------------------------------------------------------------------------
+
+/** Keys and options in force: saved settings first, then the Edge Function secrets. */
+export function seoSetup(settings: AiSettings): SeoSetup {
+  return seoSetupFrom(
+    (key) => settings.get(key)?.value,
+    (name) => Deno.env.get(name),
+  );
+}
+
+export type SeoKeyStatus = ProviderStatus & { label: string };
+
+/** Each SEO key's status (never the key). The Google key's hint is its service account's email. */
+export function seoKeyStatus(settings: AiSettings): Record<SeoKeyName, SeoKeyStatus> {
+  const out = {} as Record<SeoKeyName, SeoKeyStatus>;
+  for (const name of SEO_KEY_NAMES) {
+    const spec = SEO_KEYS[name];
+    const saved = settings.get(spec.setting)?.value?.trim();
+    const env = Deno.env.get(spec.env)?.trim();
+    const key = saved || env || "";
+    let hint: string | null = key ? keyHint(key) : null;
+    if (key && name === "google") {
+      try {
+        hint = JSON.parse(key).client_email ?? hint;
+      } catch {
+        hint = "unreadable key";
+      }
+    }
+    out[name] = {
+      label: spec.label,
+      set: Boolean(key),
+      hint,
+      source: saved ? "db" : env ? "env" : null,
+      updatedAt: saved ? settings.get(spec.setting)?.updated_at ?? null : null,
+    };
+  }
+  return out;
 }

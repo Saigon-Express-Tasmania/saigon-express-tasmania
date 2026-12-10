@@ -24,7 +24,7 @@ export const AI_DRAFT_FOLDER = 'ai-assistant/drafts';
 /** Drafts drawn in this browser session, so applying one does not download it again. */
 const draftCache = new Map<string, Blob>();
 
-function base64ToBlob(base64: string, mimeType: string): Blob {
+export function base64ToBlob(base64: string, mimeType: string): Blob {
   const binary = atob(base64);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
@@ -71,15 +71,46 @@ export async function uploadDraftImage(
   return { url: publicUrl, path, file };
 }
 
-/** A small JPEG of an image as base64, so the model can look at what was drawn cheaply. */
-export async function smallJpegBase64(file: File, size = 512): Promise<string> {
-  const [small] = await resizeImageToSizes(file, [size]);
-  const bytes = new Uint8Array(await small.arrayBuffer());
+export async function blobToBase64(blob: Blob): Promise<string> {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
   let binary = '';
   for (let i = 0; i < bytes.length; i += 0x8000) {
     binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   }
   return btoa(binary);
+}
+
+/** A small JPEG of an image as base64, so the model can look at what was drawn cheaply. */
+export async function smallJpegBase64(file: File, size = 512): Promise<string> {
+  const [small] = await resizeImageToSizes(file, [size]);
+  return blobToBase64(small);
+}
+
+/**
+ * Any image as a JPEG at most `size` px on its longest side, base64, on white (so transparent
+ * images don't turn black). For showing the model a photo it could not be given as a link.
+ */
+export async function previewJpegBase64(blob: Blob, size = 512): Promise<string> {
+  const bitmap = await createImageBitmap(blob);
+  try {
+    const scale = Math.min(1, size / Math.max(bitmap.width, bitmap.height));
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Could not get canvas context.');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+    ctx.drawImage(bitmap, 0, 0, width, height);
+    const jpeg = await new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob((out) => (out ? resolve(out) : reject(new Error('Could not encode the preview.'))), 'image/jpeg', 0.72),
+    );
+    return blobToBase64(jpeg);
+  } finally {
+    bitmap.close();
+  }
 }
 
 /** Whether the browser can load an image URL (an <img> load ignores CORS). */

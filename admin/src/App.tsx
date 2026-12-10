@@ -26,6 +26,7 @@ import {
 import { useSupabaseAuth } from './hooks/useSupabaseAuth';
 import { Emails } from './pages/Emails';
 import { BlogPosts } from './pages/BlogPosts';
+import { SeoKeywords } from './pages/SeoKeywords';
 import { FeaturedReviewsPage } from './pages/FeaturedReviewsPage';
 import { Feedbacks } from './pages/Feedbacks';
 import { LocalizationPage } from './pages/LocalizationPage';
@@ -74,6 +75,7 @@ export function App() {
             <Route path="/wholesale-tiers" element={<WholesaleTiers />} />
             <Route path="/customizations" element={<Customizations />} />
             <Route path="/blog-posts" element={<BlogPosts />} />
+            <Route path="/seo-keywords" element={<SeoKeywords />} />
             <Route path="/featured-reviews" element={<FeaturedReviewsPage />} />
             <Route path="/feedbacks" element={<Feedbacks />} />
             <Route path="/emails" element={<Emails />} />

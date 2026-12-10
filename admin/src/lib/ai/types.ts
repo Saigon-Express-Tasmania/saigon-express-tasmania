@@ -4,7 +4,8 @@ import type { UploadMediaOptions, UploadMediaResult } from '@/contexts/StorageCo
 export type AiMessage = Anthropic.Beta.BetaMessageParam;
 export type AiAssistantMessage = Anthropic.Beta.BetaMessage;
 export type AiContentBlock = Anthropic.Beta.BetaContentBlock;
-export type AiTool = Anthropic.Beta.BetaTool;
+/** A client tool (run here) or a server tool (web search and fetch, run by Anthropic). */
+export type AiTool = Anthropic.Beta.BetaToolUnion;
 export type AiSystemBlock = Anthropic.Beta.BetaTextBlockParam;
 export type AiToolResultContent = Anthropic.Beta.BetaToolResultBlockParam['content'];
 export type AiToolResultBlock = Anthropic.Beta.BetaToolResultBlockParam;
@@ -17,7 +18,9 @@ export type ChangeTable =
   | 'product_categories'
   | 'categories'
   | 'product_customizations'
-  | 'product_customization_options';
+  | 'product_customization_options'
+  | 'blog_posts'
+  | 'seo_keywords';
 
 export type ChangeStatus = 'proposed' | 'applied' | 'rejected' | 'failed' | 'reverted';
 
@@ -27,8 +30,10 @@ export type ChangeStatus = 'proposed' | 'applied' | 'rejected' | 'failed' | 'rev
  * - insert: create the record from `after`
  * - categories: replace a product's category links (`after.category_ids`, `after.primary_category_id`)
  * - image: upload the draft image's sizes, then patch the product's image columns
+ * - post: create or edit a blog post: store its photos, then write the post and its related posts
+ *   (see blog-apply.ts)
  */
-export type ChangeKind = 'update' | 'insert' | 'categories' | 'image';
+export type ChangeKind = 'update' | 'insert' | 'categories' | 'image' | 'post';
 
 export type ImageDraft = {
   draftUrl: string;
@@ -70,6 +75,8 @@ export type ChangeSet = {
   rows: ChangeRow[];
   interactionId: number | null;
   createdAt: string;
+  /** Never applied by Auto-apply (publishing a post, for example). */
+  manualOnly?: boolean;
 };
 
 export type ToolResult = {
@@ -89,11 +96,17 @@ export type ToolContext = {
   uploadMedia: (file: File, options?: UploadMediaOptions) => Promise<UploadMediaResult>;
   /** Adds the cost of a call made by a tool (an image) to the chat's running total. */
   reportCost: (usd: number) => void;
-  /** Logs a new proposal, shows it in the chat, and applies it at once when Auto-apply is on. */
+  /** The conversation so far (read only), e.g. to check a post's sources against its web searches. */
+  messages: () => readonly AiMessage[];
+  /**
+   * Logs a new proposal, shows it in the chat, and applies it at once when Auto-apply is on
+   * (never when manualOnly).
+   */
   propose: (proposal: {
     tool: string;
     summary: string;
     rows: Array<Omit<ChangeRow, 'key' | 'status'>>;
+    manualOnly?: boolean;
   }) => Promise<ChangeSet>;
 };
 
@@ -110,4 +123,8 @@ export type AiScope = {
   runTool: (name: string, input: unknown, context: ToolContext) => Promise<ToolResult>;
   /** One line for a tool call in the chat before its result is known. */
   describeToolCall: (name: string) => string;
+  /** Status shown while the system prompt is built ("Reading the catalogue…"). */
+  preparing?: string;
+  /** Model steps per admin message before the loop pauses (default 25). */
+  maxSteps?: number;
 };

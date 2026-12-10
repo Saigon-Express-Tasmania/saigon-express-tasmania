@@ -52,6 +52,7 @@ import {
   resolveSiteAssetUrl,
 } from '@/lib/blog-news-logos';
 import { generateTagsFromBlogPost } from '@/lib/blog-tag-keywords';
+import { revalidateWebsite } from '@/lib/revalidate-website';
 import { fetchSettingsByKeys } from '@/lib/settings';
 import { generateStorageFileName } from '@/lib/storage-file-name';
 import { cn } from '@/lib/utils';
@@ -91,7 +92,7 @@ const CONTENT_AUTO_SAVE_MS = 3000;
 const BLOG_IMAGE_UPLOAD_FOLDER = 'blog-posts';
 
 const BLOG_POST_COLUMNS =
-  'id, slug, title, excerpt, content, category, featured_image_url, news_logo_image_url, tags, published_at, view_count, is_published, show_wholesale_cta, reference, created_at, updated_at';
+  'id, slug, title, excerpt, content, category, featured_image_url, news_logo_image_url, tags, published_at, view_count, is_published, show_wholesale_cta, primary_keyword, reference, created_at, updated_at';
 
 type SortColumn = 'id' | 'title' | 'category';
 type SortDirection = 'asc' | 'desc';
@@ -238,6 +239,7 @@ function buildBlogPostPayload(form: BlogPostInput) {
     view_count: Math.max(0, Number(form.view_count) || 0),
     is_published: form.is_published,
     show_wholesale_cta: form.show_wholesale_cta,
+    primary_keyword: form.primary_keyword.trim() || null,
     reference: form.reference,
   };
 }
@@ -259,9 +261,21 @@ function postToInput(
     view_count: post.view_count,
     is_published: post.is_published,
     show_wholesale_cta: post.show_wholesale_cta,
+    primary_keyword: post.primary_keyword ?? '',
     reference: normalizeBlogPostReference(post.reference),
     related_post_ids: relatedPostIds,
   };
+}
+
+/** The website caches its post list and pages; clear them so the change shows at once. */
+async function refreshWebsitePosts(): Promise<void> {
+  try {
+    await revalidateWebsite(['blog-posts']);
+  } catch (err) {
+    toast.warning(
+      `Saved, but the website's cache was not cleared (${err instanceof Error ? err.message : String(err)}). The change shows within a day, or use Sync with Website in the header.`,
+    );
+  }
 }
 
 async function loadRelatedPostIds(postId: number): Promise<number[]> {
@@ -913,6 +927,8 @@ export function BlogPosts() {
       if (postId !== null) {
         await saveRelatedPosts(postId, form.related_post_ids);
       }
+      const wasPublished = editingId !== null && posts.some((post) => post.id === editingId && post.is_published);
+      if (payload.is_published || wasPublished) void refreshWebsitePosts();
 
       lastSavedContentRef.current = form.content.trim();
       clearContentAutoSaveTimer();
@@ -939,6 +955,7 @@ export function BlogPosts() {
 
       if (deleteError) throw deleteError;
       toast.success('Blog post deleted.');
+      if (deleteTarget.is_published) void refreshWebsitePosts();
       setDeleteTarget(null);
       await loadPosts();
     } catch (err) {
@@ -1424,6 +1441,22 @@ export function BlogPosts() {
                     placeholder="Sorell, NewStore"
                     className="bg-background/80"
                   />
+                  <Label htmlFor="post-primary-keyword" className="pt-2">
+                    Primary keyword
+                  </Label>
+                  <Input
+                    id="post-primary-keyword"
+                    value={form.primary_keyword}
+                    onChange={(e) =>
+                      setForm((current) => ({ ...current, primary_keyword: e.target.value }))
+                    }
+                    placeholder="e.g. pho recipe"
+                    className="bg-background/80"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    The one Google search this post aims at. Use it in the title, the first paragraph and a heading;
+                    no two posts should share one.
+                  </p>
                 </BlogPostFormSection>
 
                 {posts.length > (editingId !== null ? 1 : 0) && (

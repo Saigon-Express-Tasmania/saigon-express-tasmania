@@ -16,6 +16,8 @@ export type ChatItem =
       status: 'running' | 'done' | 'error';
       summary?: string;
       proposalId?: string;
+      /** A server tool (web search or fetch), run by Anthropic rather than here. */
+      server?: boolean;
     }
   | { id: string; kind: 'notice'; tone: 'error' | 'info'; text: string };
 
@@ -59,6 +61,33 @@ function toolResultText(block: Block): string {
   return '';
 }
 
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url.slice(0, 60);
+  }
+}
+
+/** The chat line of a server tool call: "Searched the web: "pho broth"". */
+export function describeServerTool(name: string, input: { query?: unknown; url?: unknown } = {}): string {
+  if (name === 'web_search') {
+    return typeof input.query === 'string' && input.query ? `Searched the web: "${input.query}"` : 'Searched the web';
+  }
+  if (name === 'web_fetch') {
+    return typeof input.url === 'string' && input.url ? `Read a page on ${hostOf(input.url)}` : 'Read a web page';
+  }
+  if (name.includes('code_execution')) return 'Filtered the search results';
+  return name;
+}
+
+/** One line for a server tool's result: "8 results", or Anthropic's error code. */
+export function serverToolSummary(result: { error?: string; count?: number }): string {
+  if (result.error) return `Failed: ${result.error.replace(/_/g, ' ')}`;
+  if (typeof result.count === 'number') return `${result.count} result${result.count === 1 ? '' : 's'}`;
+  return 'Done';
+}
+
 /** "Proposal P3 …" in a write tool's result. */
 export function proposalNumberIn(text: string): number | null {
   const match = /Proposal P(\d+)\b/.exec(text);
@@ -91,6 +120,25 @@ export function itemsFromMessages(
         .join('\n\n')
         .trim();
       if (text || thinking) items.push({ id: itemId(), kind: 'assistant', text, thinking, streaming: false });
+      for (const block of blocks.filter((b) => b.type === 'server_tool_use')) {
+        const result = blocks.find((b) => b.type !== 'server_tool_use' && b.tool_use_id === block.id);
+        const content = result?.content as unknown;
+        const error =
+          content && typeof content === 'object' && !Array.isArray(content)
+            ? (content as { error_code?: string }).error_code
+            : undefined;
+        items.push({
+          id: itemId(),
+          kind: 'tool',
+          toolUseId: String(block.id ?? ''),
+          name: String(block.name ?? ''),
+          label: describeServerTool(String(block.name ?? ''), (block.input ?? {}) as { query?: string; url?: string }),
+          // A paused turn can end before the result; it then comes with the next message.
+          status: error ? 'error' : 'done',
+          summary: result ? serverToolSummary({ error, count: Array.isArray(content) ? content.length : undefined }) : undefined,
+          server: true,
+        });
+      }
       for (const block of blocks.filter((b) => b.type === 'tool_use')) {
         const name = String(block.name ?? '');
         const item: ToolItem = {

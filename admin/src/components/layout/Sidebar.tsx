@@ -18,6 +18,7 @@ import {
   Gift,
   GraduationCap,
   Home,
+  TrendingUp,
   IceCreamBowl,
   Inbox,
   Languages,
@@ -229,6 +230,12 @@ const navItems: NavItem[] = [
     title: "Blog Posts",
     href: "/blog-posts",
     icon: Newspaper,
+    group: "Content",
+  },
+  {
+    title: "SEO Keywords",
+    href: "/seo-keywords",
+    icon: TrendingUp,
     group: "Content",
   },
   {

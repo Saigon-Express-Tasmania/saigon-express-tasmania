@@ -3,7 +3,7 @@ import type { StoreLocation } from "@/types";
 /**
  * Per-store landing pages (`/stores/<slug>`). Each store targets the search
  * keywords of its own suburb ("vietnamese restaurant north hobart", "takeaway
- * sorell", "halal food sandy bay" — see `docs/seo/keywords.csv`, group
+ * sorell", "halal food sandy bay" — see the `seo_keywords` table, group
  * `location`), which a single shared `/stores` page cannot rank for.
  *
  * Stores come from the `store_locations` table. The entries below add what the

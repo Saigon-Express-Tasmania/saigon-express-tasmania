@@ -32,7 +32,8 @@ type SeoTranslator = Awaited<ReturnType<typeof getSeoTranslations>>;
 /**
  * Title and description of a category page, written around the search phrase
  * people use for it ("pho hobart", "banh mi hobart", "{category} catering
- * hobart" — see `docs/seo/keywords.csv`).
+ * hobart" — see the `seo_keywords` table, edited on the admin's SEO keywords
+ * page).
  *
  * `Metadata.category.<page>.overrides.<category-slug>` in the messages holds
  * hand-written copy for the categories that matter most; every other category
