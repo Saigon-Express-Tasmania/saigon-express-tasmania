@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { AiAssistantPanel } from '@/components/ai-assistant/AiAssistantPanel';
 import { Sidebar, SidebarMobileMenu } from './Sidebar';
 import { UserNav } from './UserNav';
 
@@ -45,6 +46,9 @@ export function DashboardLayout({
         {/* Main Content Area */}
         <main className="relative z-40 flex-1 overflow-y-auto p-6">{children}</main>
       </div>
+
+      {/* AI assistant */}
+      <AiAssistantPanel />
     </div>
   );
 }

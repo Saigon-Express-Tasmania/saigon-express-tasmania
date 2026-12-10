@@ -33,6 +33,7 @@ import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { fetchSettings, saveSettings } from '@/lib/settings';
 import { SelfDeliveryFeeCard } from './SelfDeliveryFeeCard';
+import { AiSettingsCard } from './AiSettingsCard';
 import {
   DEFAULT_SELF_DELIVERY_FEE,
   parseSelfDeliveryFee,
@@ -358,6 +359,8 @@ export function Settings() {
           onChange={setSelfDeliveryFee}
           disabled={isLoading || isSaving}
         />
+
+        <AiSettingsCard />
       </div>
     </DashboardLayout>
   );

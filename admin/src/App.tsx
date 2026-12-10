@@ -15,6 +15,8 @@ import { RedirectTestOrdersToSalesOrders } from '@/pages/Sales/RedirectTestOrder
 import { RedirectTestOrderDetailsToSalesOrderDetails } from '@/pages/Sales/RedirectTestOrderDetailsToSalesOrderDetails';
 import { ArchivedOrders } from '@/pages/Sales/ArchivedOrders';
 import { SalesOrderModeProvider } from '@/contexts/SalesOrderModeContext';
+import { AiAssistantProvider } from '@/contexts/AiAssistantContext';
+import { AiLog } from '@/pages/AiLog';
 import {
   HashRouter as Router,
   Navigate,
@@ -56,6 +58,7 @@ export function App() {
   return (
     <Router>
       <SalesOrderModeProvider>
+      <AiAssistantProvider>
       <Routes>
         {user ? (
           <>
@@ -74,6 +77,8 @@ export function App() {
             <Route path="/featured-reviews" element={<FeaturedReviewsPage />} />
             <Route path="/feedbacks" element={<Feedbacks />} />
             <Route path="/emails" element={<Emails />} />
+            <Route path="/ai-log" element={<AiLog />} />
+            <Route path="/ai-log/:conversationId" element={<AiLog />} />
             <Route path="/partners" element={<Partners />} />
             <Route path="/interests/franchise" element={<FranchiseInterests type="franchise" />} />
             <Route path="/interests/consultation" element={<FranchiseInterests type="consultation" />} />
@@ -127,6 +132,7 @@ export function App() {
           </>
         )}
       </Routes>
+      </AiAssistantProvider>
       </SalesOrderModeProvider>
     </Router>
   );

@@ -1,3 +1,4 @@
+import { AiAssistantButton } from '@/components/ai-assistant/AiAssistantButton';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -92,6 +93,7 @@ export function UserNav() {
 
   return (
     <div className="flex items-center gap-4">
+      <AiAssistantButton />
       <Tooltip>
         <TooltipTrigger asChild>
           <Button

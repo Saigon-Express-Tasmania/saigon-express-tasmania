@@ -67,6 +67,7 @@ import {
   type MenuImageMoreEntry,
 } from '@/lib/menu-image-urls';
 import { slugFromName } from '@/lib/slug';
+import { cateringNeedsQuote, resolveCateringPriceLabel } from '@/lib/catering-pricing';
 import { nextProductId, PRODUCT_TABLE_PER_PAGE_OPTIONS } from '@/lib/products';
 import {
   flattenAdminCategoryFilterSections,
@@ -344,39 +345,6 @@ function serializeTierPrices(rows: CateringTierPrice[]): CateringTierPrice[] {
       serves: row.serves.trim(),
     }))
     .filter((row) => row.size && row.price && row.serves);
-}
-
-function formatCateringPriceLabel(unitPrice: number): string {
-  if (Number.isInteger(unitPrice)) {
-    return `$${unitPrice}`;
-  }
-  return new Intl.NumberFormat('en-AU', {
-    style: 'currency',
-    currency: 'AUD',
-  }).format(unitPrice);
-}
-
-function resolveCateringPriceLabel(
-  priceLabel: string,
-  unitPriceRaw: string,
-): string {
-  const trimmedPriceLabel = priceLabel.trim();
-  if (trimmedPriceLabel) return trimmedPriceLabel;
-
-  const trimmedUnitPrice = unitPriceRaw.trim();
-  if (!trimmedUnitPrice) return '';
-
-  const value = Number(trimmedUnitPrice);
-  if (!Number.isFinite(value)) return '';
-
-  return formatCateringPriceLabel(value);
-}
-
-function cateringNeedsQuote(unitPriceRaw: string | null | undefined): boolean {
-  const trimmed = unitPriceRaw?.trim() ?? '';
-  if (!trimmed) return true;
-  const value = Number(trimmed);
-  return !Number.isFinite(value);
 }
 
 function mapCateringPackDbRow(

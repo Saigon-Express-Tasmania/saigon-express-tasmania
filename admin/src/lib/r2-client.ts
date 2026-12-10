@@ -140,7 +140,7 @@ export async function downloadR2Object(path: string): Promise<Blob | null> {
 
     if (!response.Body) return null;
     const bytes = await response.Body.transformToByteArray();
-    return new Blob([bytes], {
+    return new Blob([new Uint8Array(bytes)], {
       type: response.ContentType || 'application/octet-stream',
     });
   } catch (error: unknown) {

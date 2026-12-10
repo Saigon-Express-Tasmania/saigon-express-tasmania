@@ -1,11 +1,14 @@
 interface RevalidateFrontendParams {
   frontendUrl: string;
   revalidateToken: string;
+  /** Cache tags to clear (see CACHE_TAGS in src/config/settings.ts). Omit to clear everything. */
+  tags?: string[];
 }
 
 export async function revalidateFrontendCache({
   frontendUrl,
   revalidateToken,
+  tags,
 }: RevalidateFrontendParams): Promise<void> {
 
   if (!frontendUrl) {
@@ -22,7 +25,7 @@ export async function revalidateFrontendCache({
       'Content-Type': 'application/json',
       'x-revalidate-token': revalidateToken,
     },
-    body: JSON.stringify({}),
+    body: JSON.stringify(tags && tags.length > 0 ? { tags } : {}),
   });
 
   const data = (await response.json()) as {

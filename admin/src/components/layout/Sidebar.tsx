@@ -34,6 +34,7 @@ import {
   PhoneCall,
   Settings,
   ShoppingCart,
+  Sparkles,
   Star,
   Tags,
   Truck,
@@ -282,6 +283,12 @@ const navItems: NavItem[] = [
     title: "Email templates",
     href: "/emails",
     icon: Mail,
+    group: "Master",
+  },
+  {
+    title: "AI log",
+    href: "/ai-log",
+    icon: Sparkles,
     group: "Master",
   },
 ];

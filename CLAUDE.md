@@ -35,6 +35,7 @@ npx playwright test e2e/broken-links.spec.ts -g "<title>"   # single test
 $env:PLAYWRIGHT_REUSE_SERVER = "1"; $env:PLAYWRIGHT_BASE_URL = "http://localhost:3000"; npx playwright test   # against an already-running server
 
 npm run test:catering                     # Vitest: every catering item/size/option/suburb against the server's checks (read-only, live data)
+npm run test:ai                           # Vitest: the admin AI assistant's price maths, checks and tool schemas (no network)
 npm run test:e2e:orders                   # Playwright: guest catering orders in Stripe test mode (see tests/README.md)
 ```
 
@@ -68,6 +69,8 @@ Deploy: `deploy.bat` builds both apps, then fast-forwards `main` into the `prod`
 ## Admin architecture (`admin/`)
 
 Pages in `admin/src/pages/`, routes in `admin/src/App.tsx`. Talks to Supabase directly with the signed-in admin's session (RLS via `public.is_admin()`), invokes Edge Functions (`admin-partner`, `send-email`, `email-template`), and uploads media straight to Cloudflare R2 from the browser (`admin/src/lib/r2-client.ts`, `VITE_R2_*` env). After content edits it triggers the public site's `/api/revalidate`.
+
+**AI assistant** (sparkles button in the header, right-hand panel): the browser runs the agent loop and the tools (`admin/src/contexts/AiAssistantContext.tsx`, `admin/src/lib/ai/`) with the admin's own session; each model step goes through the `admin-ai` Edge Function, which holds the keys, calls Claude (chat) or Gemini (product photos only) and streams NDJSON. Scopes live in `admin/src/lib/ai/scopes/` (one so far: `menu`, with its prompt in `knowledge.md` and the brand brief from `scripts/blog-brand-brief.md`). Write tools never write directly: they make proposals (before → after) that the admin applies, unless the chat's Auto-apply is on; applying and undoing re-check the record first. Prices are worked out in code (`scopes/menu/pricing.ts`), and catering rows are checked with `admin/src/lib/catering-pricing.ts`, a copy of `_shared/catering-catalog-price.ts`: keep them in step. Logs: `ai_conversations`, `ai_interactions` (every model or image call, written only by the function) and `ai_changes` (every proposed row and its status); the AI log page is `/ai-log`. **API keys live in `public.ai_settings` (service role only), saved from the Settings page through `admin-ai`; never put them in `public.settings`, which every website visitor can read.** The function falls back to the `ANTHROPIC_API_KEY` / `GEMINI_API_KEY` secrets.
 
 ## Edge Functions (`supabase/functions/`)
 
