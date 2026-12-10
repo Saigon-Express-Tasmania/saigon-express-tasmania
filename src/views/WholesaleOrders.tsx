@@ -42,6 +42,7 @@ import {
   type WholesaleOrderStatus,
   type WholesaleOrderStatusFilter,
 } from "@/lib/supabase/wholesale-orders";
+import { trackPendingPurchase } from "@/lib/analytics";
 import { resolvePortalType } from "@/lib/privileges";
 import { isWholesaleMemberConfirmed } from "@/lib/wholesale-registration-status";
 import {
@@ -644,6 +645,7 @@ export default function WholesaleOrders({
     if (!checkout) return;
 
     if (checkout === "success") {
+      trackPendingPurchase(searchParams.get("sessionId"));
       clearCart();
       toast.success("Payment successful! Your wholesale order has been placed.");
       void loadOrders();

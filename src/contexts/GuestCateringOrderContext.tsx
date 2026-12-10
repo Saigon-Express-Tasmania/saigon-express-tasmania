@@ -21,6 +21,7 @@ import {
 } from "@/lib/guest-catering-order-session";
 import { useCateringCart } from "@/contexts/CateringCartContext";
 import { isPublicCateringShopRoute } from "@/lib/catering-routes";
+import { trackPendingPurchase } from "@/lib/analytics";
 import { clearCateringOrderRateLimit } from "@/lib/catering-order-rate-limit";
 import { invokeEdgeFunction } from "@/lib/supabase/edge-functions";
 import {
@@ -110,6 +111,9 @@ function GuestCateringOrderCheckoutSync() {
     handledCheckoutRef.current = key;
 
     if (checkout === "success") {
+      // Card payment from the cart or the last-order panel; the Stripe
+      // session id counts each payment once.
+      if (sessionId) trackPendingPurchase(sessionId);
       clearCateringOrderRateLimit();
       clearGuestOrder();
       clearCart();

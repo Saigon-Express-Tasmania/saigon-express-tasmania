@@ -4,9 +4,20 @@ import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import CateringOrderReviewPanel from "@/components/CateringOrderReviewPanel";
 import CateringCartLineItem from "@/components/CateringCartLineItem";
-import { useCateringCart, cateringCartLineUnitPrice, cateringCartCheckoutLine } from "@/contexts/CateringCartContext";
+import {
+  useCateringCart,
+  cateringCartLineUnitPrice,
+  cateringCartCheckoutLine,
+  type CateringCartItem,
+} from "@/contexts/CateringCartContext";
 import { useGuestCateringOrder } from "@/contexts/GuestCateringOrderContext";
 import { useSupabase } from "@/hooks/useSupabase";
+import {
+  rememberPendingPurchase,
+  trackBeginCheckout,
+  trackLead,
+  type AnalyticsItem,
+} from "@/lib/analytics";
 import {
   buildCateringOrderReviewForGuest,
   buildCateringOrderReviewFromProfile,
@@ -50,6 +61,15 @@ import {
 import { toast } from "sonner";
 
 type CartSidebarView = "cart" | "review";
+
+function analyticsItems(cart: CateringCartItem[]): AnalyticsItem[] {
+  return cart.map((item) => ({
+    id: item.productId,
+    name: item.productName,
+    price: cateringCartLineUnitPrice(item),
+    quantity: item.qty,
+  }));
+}
 
 const CART_ANIMATION_DURATION = 0.24;
 
@@ -197,6 +217,8 @@ export default function CateringShoppingCart({
       toast.error("Your cart is empty.");
       return;
     }
+
+    trackBeginCheckout(analyticsItems(sortedCart), "catering");
 
     if (orderReview) {
       const draft = readCateringOrderReviewDraft();
@@ -348,6 +370,9 @@ export default function CateringShoppingCart({
 
       recordCateringOrderPlacement();
       setRateLimitRemainingMs(getCateringOrderRateLimitState().remainingMs);
+      // Nothing is paid yet: a quote request is a lead. Paying the quote later
+      // reports the purchase.
+      trackLead("catering");
 
       const trackingToken = result.data.trackingToken;
 
@@ -499,6 +524,13 @@ export default function CateringShoppingCart({
         throw new Error("No checkout URL returned");
       }
 
+      // Paid on Stripe: reported on return (GuestCateringOrderContext for
+      // guests, MemberCateringOrders for members).
+      rememberPendingPurchase({
+        items: analyticsItems(sortedCart),
+        channel: "catering",
+        value: reviewForPlacement.grand_total,
+      });
       clearCateringOrderReviewDraft();
       setCartOpen(false);
       toast.success("Redirecting to secure payment…");

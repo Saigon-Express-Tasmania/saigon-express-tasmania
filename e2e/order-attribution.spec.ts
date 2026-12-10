@@ -8,13 +8,16 @@
  *
  * Nothing is ordered: the test answers the order functions itself.
  */
+import { loadEnvConfig } from "@next/env";
 import {
   expect,
   test,
   type APIRequestContext,
   type Page,
 } from "@playwright/test";
-import { paidCateringItem } from "./helpers/catering";
+import { paidCateringItem, sendCateringOrder } from "./helpers/catering-order";
+
+loadEnvConfig(process.cwd(), true);
 
 const CAMPAIGN = "e2e-attribution-test";
 const TAGS = `utm_source=facebook&utm_medium=social&utm_campaign=${CAMPAIGN}`;
@@ -174,43 +177,6 @@ async function holdOrderRequests(page: Page): Promise<Array<Record<string, unkno
   return sent;
 }
 
-/** The orders test's guest, picking up so no suburb is needed. */
-async function sendCateringOrder(page: Page): Promise<void> {
-  const options = page.locator("#catering-item-customise-fields");
-  if ((await options.count()) > 0) {
-    await options.getByRole("button").first().click();
-  }
-  await page.getByRole("button", { name: /Add to order/ }).click();
-  await page.getByRole("button", { name: "Review order" }).click();
-
-  await page.getByLabel("Your name").fill("Attribution Test");
-  await page.getByLabel("Email").fill("attribution-test@example.com");
-  await page.getByLabel("Phone").fill("0400 000 000");
-  const now = new Date();
-  const eventDay = new Date(now.getFullYear(), now.getMonth() + 1, 15);
-  const iso = [
-    eventDay.getFullYear(),
-    String(eventDay.getMonth() + 1).padStart(2, "0"),
-    String(eventDay.getDate()).padStart(2, "0"),
-  ].join("-");
-  const field = (label: string) => page.locator("label").filter({ hasText: label });
-  await field("Event date").getByRole("button").click();
-  await page.getByRole("button", { name: /Go to the Next Month/ }).click();
-  await page.locator(`td[data-day="${iso}"]:not([data-outside]) button`).click();
-
-  await field("How do you want to receive your order?").getByRole("combobox").click();
-  await page.getByRole("option", { name: "Pick up at a store" }).click();
-  await field("Pickup store").getByRole("button").first().click();
-  await page.getByLabel("Legal name").fill("Attribution Test");
-  await page.getByLabel("Street address").fill("1 Test Street");
-  await page.getByLabel("City").fill("Hobart");
-  await page.getByLabel("Postal code").fill("7000");
-
-  const payButton = page.getByRole("button", { name: /Proceed to Checkout/ });
-  await expect(payButton).toBeEnabled();
-  await payButton.click();
-}
-
 async function storedAttribution(page: Page): Promise<string | null> {
   return page.evaluate((key) => window.sessionStorage.getItem(key), STORAGE_KEY);
 }
@@ -233,7 +199,7 @@ test.describe("tags from the landing page", () => {
 
     // A second tagged landing in the same visit does not replace the first.
     await page.goto(`/catering/${item!.id}?utm_source=instagram&utm_campaign=other`);
-    await sendCateringOrder(page);
+    await sendCateringOrder(page, item!);
 
     await expect.poll(() => sent.length, { timeout: 60_000 }).toBeGreaterThan(0);
     expect(sent[0].attribution).toEqual({
@@ -254,7 +220,7 @@ test.describe("tags from the landing page", () => {
     await page.goto(`/catering/${item!.id}?${TAGS}&fbclid=${CLICK_ID}`);
     await page.getByRole("button", { name: "Essential only" }).click();
     expect(await storedAttribution(page)).toBeNull();
-    await sendCateringOrder(page);
+    await sendCateringOrder(page, item!);
 
     await expect.poll(() => sent.length, { timeout: 60_000 }).toBeGreaterThan(0);
     expect(sent[0]).not.toHaveProperty("attribution");

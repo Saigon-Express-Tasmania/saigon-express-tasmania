@@ -19,8 +19,14 @@ import { ENV } from "@/config/env";
  * | open a dish / pack page  | `view_item`        | `ViewContent`      |
  * | add to a cart            | `add_to_cart`      | `AddToCart`        |
  * | open the checkout        | `begin_checkout`   | `InitiateCheckout` |
- * | order placed             | `purchase`         | `Purchase`         |
+ * | order paid by card       | `purchase`         | `Purchase`         |
  * | enquiry form sent        | `generate_lead`    | `Lead` / `Contact` |
+ * | catering quote requested | `generate_lead`    | `Lead`             |
+ *
+ * A catering order with an estimated price is sent as a quote request: no
+ * money changes hands, so it counts as a lead. It becomes a purchase when the
+ * customer pays the quote (member orders page, order tracking page or the
+ * guest's last-order panel).
  */
 
 declare global {
@@ -179,6 +185,24 @@ export function trackBeginCheckout(
       ...valueParams(value),
     });
   });
+}
+
+/** A line of an order saved in the database (`order_items`). */
+type SavedOrderLine = {
+  menu_item_id: number;
+  item_name: string;
+  unit_price: number;
+  qty: number;
+};
+
+/** The lines of a saved order, e.g. a catering quote being paid. */
+export function savedOrderItems(lines: SavedOrderLine[]): AnalyticsItem[] {
+  return lines.map((line) => ({
+    id: line.menu_item_id,
+    name: line.item_name,
+    price: line.unit_price,
+    quantity: line.qty,
+  }));
 }
 
 export type PurchaseDetails = {
