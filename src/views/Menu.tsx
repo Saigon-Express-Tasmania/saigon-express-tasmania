@@ -613,7 +613,7 @@ export default function Menu({
 
       {/* Sticky checkout bar */}
       {cartCount > 0 && (
-        <div className="fixed bottom-0 left-0 right-0 z-50 p-3 pb-5 pointer-events-none">
+        <div className="fixed bottom-[var(--cookie-banner-height,0px)] left-0 right-0 z-50 p-3 pb-5 pointer-events-none transition-[bottom]">
           <div className="max-w-2xl mx-auto pointer-events-auto">
             <button
               onClick={() => setPickLocationOpen(true)}

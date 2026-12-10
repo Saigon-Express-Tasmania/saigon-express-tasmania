@@ -11,6 +11,7 @@ import {
 import { useSiteSetting } from "@/contexts/SiteContentContext";
 import { buildFacebookMessengerUrl } from "@/lib/facebook-messenger";
 import { buildWhatsAppUrl } from "@/lib/australian-phone";
+import { COOKIE_BANNER_HEIGHT_VAR } from "@/lib/cookie-consent";
 import { isTawkWidgetSupported, loadTawkWidget } from "@/lib/tawk-to";
 
 const BUTTON_SIZE_PX = 52;
@@ -27,9 +28,11 @@ type FloatingButtonConfig = {
   icon: ReactNode;
 };
 
-function floatingButtonBottom(index: number, tawkEnabled: boolean): number {
+/** Sits above the cookie banner while it is shown, so its buttons stay clickable. */
+function floatingButtonBottom(index: number, tawkEnabled: boolean): string {
   const base = tawkEnabled ? BASE_BOTTOM_PX + TAWK_RESERVE_PX : BASE_BOTTOM_PX;
-  return base + index * (BUTTON_SIZE_PX + BUTTON_GAP_PX);
+  const offset = base + index * (BUTTON_SIZE_PX + BUTTON_GAP_PX);
+  return `calc(${offset}px + var(${COOKIE_BANNER_HEIGHT_VAR}, 0px))`;
 }
 
 export function FloatingWidgets() {
@@ -103,7 +106,7 @@ export function FloatingWidgets() {
           href={button.href}
           target="_blank"
           rel="noopener noreferrer"
-          className="fixed right-5 z-50 flex h-[52px] w-[52px] items-center justify-center rounded-full shadow-lg transition-transform hover:scale-110 active:scale-95"
+          className="fixed right-5 z-50 flex h-[52px] w-[52px] items-center justify-center rounded-full shadow-lg transition-[transform,bottom] hover:scale-110 active:scale-95"
           style={{
             bottom: floatingButtonBottom(index, tawkEnabled),
             background: button.background,
