@@ -25,7 +25,6 @@ export const FB_CONFIG_KEYS = [
   'facebook_brief',
   'playbook',
   'event_pages',
-  'trend_keywords',
   'research_model',
   'check_model',
   'seed_model',

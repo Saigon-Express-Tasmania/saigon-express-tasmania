@@ -416,6 +416,9 @@ verify_jwt = false
 [functions.admin-ai]
 verify_jwt = false
 
+[functions.admin-seo]
+verify_jwt = false
+
 [functions.facebook-page]
 verify_jwt = false
 

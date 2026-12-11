@@ -9,7 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { CHAT_MODELS } from '@/lib/ai/models';
 import { DEFAULT_MODELS, type FbConfig, type FbConfigKey, loadFbConfig, saveFbConfig } from '@/lib/ai/scopes/facebook/data';
 
-type TextKey = Extract<FbConfigKey, 'facebook_brief' | 'playbook' | 'event_pages' | 'trend_keywords'>;
+type TextKey = Extract<FbConfigKey, 'facebook_brief' | 'playbook' | 'event_pages'>;
 type ModelKey = keyof typeof DEFAULT_MODELS;
 
 const TEXTS: Array<{ key: TextKey; label: string; help: string; rows: number }> = [
@@ -30,12 +30,6 @@ const TEXTS: Array<{ key: TextKey; label: string; help: string; rows: number }> 
     label: 'Event pages',
     help: 'Up to 5 web pages listing Hobart events, one per line. The day’s web research reads them.',
     rows: 4,
-  },
-  {
-    key: 'trend_keywords',
-    label: 'Trend keywords',
-    help: 'Searches whose Google and Bing suggestions are collected as trends, one per line. The keyword tool refreshes them when it uploads.',
-    rows: 6,
   },
 ];
 
@@ -69,7 +63,7 @@ export function FacebookPostsCard() {
   useEffect(() => {
     loadFbConfig()
       .then((config) => {
-        const shown = { ...config, event_pages: asLines(config.event_pages), trend_keywords: asLines(config.trend_keywords) };
+        const shown = { ...config, event_pages: asLines(config.event_pages) };
         setSaved(shown);
         setDraft(shown);
       })

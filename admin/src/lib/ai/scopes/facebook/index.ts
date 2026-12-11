@@ -89,7 +89,7 @@ export const facebookScope: AiScope = {
     'A catering post for office Christmas parties, from real menu photos',
     'Why did our last posts get so few reactions?',
   ],
-  loadingLabel: 'Reading trends, the menu and old posts…',
+  preparing: 'Reading trends, the menu and old posts…',
   tools: buildFacebookTools(),
   isWriteTool: (name) => facebookToolSpec(name)?.write ?? true,
   async buildSystem() {

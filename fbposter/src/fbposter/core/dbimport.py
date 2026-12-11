@@ -38,7 +38,7 @@ from fbposter.core.trends import TrendFile, WebIdeas, research_row, snapshot_row
 Step = Callable[[str], None]
 # Rows sent together after their pictures are uploaded.
 SEED_BATCH = 25
-# The keys fbposter keeps in files. trend_keywords stays with the keyword tool.
+# The keys fbposter keeps in files.
 CONFIG_FILES = ("playbook", "facebook_brief", "event_pages")
 # Names deleted events get when the log gave them no attempt.
 DELETED_ATTEMPTS = uuid.UUID("6f0c3d2e-6a52-4c1b-9d43-0f6b0a7e9a11")

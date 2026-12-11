@@ -2,29 +2,34 @@
 
 The keyword list Saigon Express Tasmania targets in search, and the routine for keeping it up to date. It was built on 2026-12-04 from the live menu, catering range, wholesale catalogue and the 8 store locations.
 
-| File | What it is |
+| Where | What it is |
 | --- | --- |
-| [keywords.csv](keywords.csv) | **Source of truth.** One keyword per row: group, priority, target page, and Google Ads data once imported. Edit this file (Excel, Google Sheets or a text editor). |
-| [KEYWORDS.md](KEYWORDS.md) | Readable report generated from the CSV. Don't edit it by hand: run `build`. |
+| `seo_keywords` table in Supabase | **Source of truth.** One keyword per row: group, priority, target page, and Google Ads data once imported. Edit it on the admin's **SEO Keywords** page, or ask the AI assistant (Blog & SEO). It replaced `keywords.csv` on 2026-12-10 (`export --csv` still writes one). |
+| `seo_trend_runs`, `seo_trend_items` tables | What is being searched now, from `trends` or the admin's **Refresh trends** (SEO Keywords → Trends). Runs older than 120 days are dropped. |
+| [KEYWORDS.md](KEYWORDS.md) | Readable report generated from the table. Don't edit it by hand: run `build`. |
 | [negative-keywords.txt](negative-keywords.txt) | Negative keywords for Google Ads campaigns. |
-| [`scripts/seo-keywords.mjs`](../../scripts/seo-keywords.mjs) | Tool to export, get Google Ads data, collect trends, discover new keywords, audit page copy and rebuild the report. |
+| [`scripts/seo-keywords.mjs`](../../scripts/seo-keywords.mjs) | Tool to export, get Google Ads data, collect trends, discover new keywords, audit page copy and rebuild the report. It needs `SUPABASE_SERVICE_ROLE_KEY` in `.env.local`. |
+| Admin → Settings → **Blog & SEO** | The photo library, YouTube, Pinterest and Google keys, and the options (trend sources and searches, Google Ads account and location, web searches per step). The command-line tools use them too, and fall back to `.env.local`. |
 
 ## How the list is organised
 
-**Columns in `keywords.csv`**
+**Columns of the keyword list**
 
 | Column | Meaning |
 | --- | --- |
-| `keyword` | Lowercase search phrase. Dishes appear both unaccented (`banh mi`) and accented (`bánh mì`). Australians mostly search unaccented, so use that form in titles and the accented form in body copy. |
+| `keyword` | Lowercase search phrase. Keywords count as the same when only their accents differ, so one row covers `banh mi` and `bánh mì` (Google Ads counts them together too). Australians mostly search unaccented, so use that form in titles and the accented form in body copy. |
 | `language` | `en` or `vi`. Vietnamese keywords target the `/vi` pages. |
-| `group` | `brand`, `cuisine`, `dish`, `location`, `catering`, `wholesale`, `franchise`, `modifier`, `question`, `blog` (topics for the blog post generator: recipes, guides, seasonal), `vietnamese`, or `unsorted` (new ideas waiting for review). |
+| `keyword_group` (`group` in exports) | `brand`, `cuisine`, `dish`, `location`, `catering`, `wholesale`, `franchise`, `modifier`, `question`, `blog` (topics for the blog post generator: recipes, guides, seasonal), `vietnamese`, or `unsorted` (new ideas waiting for review). |
 | `category` | Sub-group: menu group, store, wholesale category, season… |
 | `priority` | `P1` = high intent and volume, target now. `P2` = solid long tail. `P3` = niche or blog content. Before any Google Ads data is imported, these are estimates. |
 | `target_page` | The one page that should rank for the keyword. `/menu/[item]` and `/catering/[item]` mean the matching item page; `/stores/<slug>` is a store's own page; `/menu?category=<alias>` is a menu category; `/vi/...` means the Vietnamese page. |
-| `notes` | Season, meaning of a Vietnamese keyword, where a keyword came from. For `/news` rows the blog post generator reads two markers: `season Nov-Dec` (only written in those months, and ahead of other topics then) and `research` (search the web for current dates, events and places before writing). Rows in category `Recipes` are used by `--type recipe`. |
-| `avg_monthly_searches`, `competition`, `cpc_low_aud`, `cpc_high_aud`, `volume_updated` | Filled in by `volumes` from Google Ads, or by `import` from a Keyword Planner export. Volume is a number (`1300`) or a range (`1000-10000`) when the Ads account shows ranges only. |
+| `notes` | Season, meaning of a Vietnamese keyword, where a keyword came from. For `/news` rows two markers matter: `season Nov-Dec` (only written in those months, and ahead of other topics then) and `research` (search the web for current dates, events and places before writing). Rows in category `Recipes` are used by `--type recipe`. |
+| `season_start`, `season_end`, `needs_research` | The two markers above as columns (months 1-12; a range may wrap past December). Set from the notes when a keyword is saved; the admin's dialog can also pick the season months. |
+| `status` | `active`, `paused` (kept, not offered for posts) or `retired`. |
+| `source` | Where the row came from: `csv` (the original list), `manual`, `discover`, `planner`, `ads`, `trend` or `assistant`. |
+| `avg_monthly_searches`, `competition`, `cpc_low_aud`, `cpc_high_aud`, `monthly_searches`, `volume_updated` | Filled in by `volumes` from Google Ads, or by `import` from a Keyword Planner export. When the Ads account shows ranges only (`1000-10000`), the lower bound is stored. |
 
-**One keyword, one page.** Two pages chasing the same keyword compete with each other. To move a keyword, change its `target_page` instead of adding a second row.
+**One keyword, one page.** Two pages chasing the same keyword compete with each other. To move a keyword, change its `target_page` instead of adding a second row. The same goes for blog posts: each has one `primary_keyword`, and the generator and the assistant refuse a keyword another post already has.
 
 **Stores** (for location keywords). Each store has its own page, and its suburb's keywords point there:
 
@@ -45,7 +50,7 @@ The slugs, public names and nearby suburbs are set in [`src/lib/store-pages.ts`]
 
 ## Updating the keywords
 
-Run the tool from the repo root. `npm run seo:keywords -- <command>` and `node scripts/seo-keywords.mjs <command>` both work. Run it with no command for the full help.
+Run the tool from the repo root. `npm run seo:keywords -- <command>` and `node scripts/seo-keywords.mjs <command>` both work. Run it with no command for the full help. It reads and writes the `seo_keywords` table with `SUPABASE_SERVICE_ROLE_KEY` (in `.env.local`; never commit it), and needs Node 22.18 or later (it loads the TypeScript modules it shares with the admin).
 
 ```powershell
 node scripts/seo-keywords.mjs stats
@@ -59,7 +64,7 @@ Once [Google Ads is connected](#connect-google-ads-and-search-console), one comm
 node scripts/seo-keywords.mjs volumes --reprioritise
 ```
 
-It counts searches in Tasmania. `--location Australia` counts the whole country. `--reprioritise` and `--add-new` work as described in step 3 below; here `--add-new` adds Google's ideas for our website and our P1 keywords. Then commit the CSV and the report.
+It counts searches in Tasmania. `--location Australia` counts the whole country. `--reprioritise` and `--add-new` work as described in step 3 below; here `--add-new` adds Google's ideas for our website and our P1 keywords. Then commit the report. The AI assistant can also look up volumes for a few keywords (`research_keywords`).
 
 Without the connection, do it by hand:
 
@@ -77,9 +82,9 @@ Without the connection, do it by hand:
    ```
 
    - `--reprioritise` re-ranks non-brand keywords by volume: 100+ searches/month → P1, 20+ → P2, otherwise P3. Change the cut-offs with `--p1 200 --p2 30`.
-   - `--add-new` also adds Keyword Planner's own ideas as `unsorted` rows. Use it after **Discover new keywords** in Keyword Planner. Then give each new row a `group` and `target_page`, or delete it.
+   - `--add-new` also adds Keyword Planner's own ideas as `unsorted` rows. Use it after **Discover new keywords** in Keyword Planner. Then give each new row a group and target page on the SEO Keywords page, or delete it.
 
-4. The report `KEYWORDS.md` rebuilds automatically. Commit the CSV and the report.
+4. The report `KEYWORDS.md` rebuilds automatically. Commit the report.
 
 ### Any time: what is being searched now
 
@@ -87,9 +92,9 @@ Without the connection, do it by hand:
 node scripts/seo-keywords.mjs trends
 ```
 
-This collects searches and topics that are popular or rising, and saves them in `refs/seo-trends/` (`latest.json`, plus one file per day). [fbposter](../../fbposter/README.md) uses that file to make Facebook posts, and runs this command itself when the file is more than a day old. A source that has no key or does not answer is reported, and the rest go on.
+This collects searches and topics that are popular or rising, and saves them in `refs/seo-trends/` (`latest.json`, plus one file per day) and, with the service-role key, as a run in the database. [fbposter](../../fbposter/README.md) uses that file to make Facebook posts, and runs this command itself when the file is more than a day old; the blog generator and the assistant read the latest run as signals. The admin's **Refresh trends** button does the same from the browser (Edge Function `admin-seo`). A source that has no key or does not answer is reported, and the rest go on. Which sources run, and the searches and Wikipedia pages they look at, are set in Settings → Blog & SEO.
 
-| Source | What it gives | Needs (in `.env.local`) |
+| Source | What it gives | Needs (Settings → Blog & SEO, or `.env.local`) |
 | --- | --- | --- |
 | `google_ads` | Searches related to our website and P1 keywords, and how fast they grow | [Google Ads](#connect-google-ads-and-search-console) |
 | `search_console` | Searches that already show our website, and which are rising | [Search Console](#connect-google-ads-and-search-console) |
@@ -111,7 +116,7 @@ You do this once. It needs an administrator of the Google Ads account, and an ow
 4. **Add its email address** (it ends in `.iam.gserviceaccount.com`) in two places:
    - Google Ads, **Admin > Access and security > Users > +**. Choose **Read only**. If `volumes` then reports a permission problem, change it to **Standard**.
    - [Search Console](https://search.google.com/search-console), **Settings > Users and permissions > Add user**. **Restricted** is enough.
-5. **Add this to `.env.local`** in the repo root:
+5. **Save it in the admin**: Settings → Blog & SEO, paste the JSON key into *Google service account*, and set *Google Ads customer id* (and the manager's id if the service account was added to a manager account). The admin's Refresh trends and the command-line tools both use it. Or, for the command line only, **add this to `.env.local`** in the repo root:
 
    ```
    GOOGLE_SERVICE_ACCOUNT_FILE=C:/keys/saigon-express.json
@@ -134,7 +139,7 @@ node scripts/seo-keywords.mjs discover          # list live products and store s
 node scripts/seo-keywords.mjs discover --add    # append them as P3 rows to review
 ```
 
-This reads the live `products` table (available, published à la carte and catering items) and `store_locations` from Supabase. It uses the publishable key in `.env.local`, so it only reads. Candidates are product names, so review them: shorten long names (`stir fried veggies tofu soft egg noodles` → `vegetarian egg noodles`) and delete the ones nobody searches (`gravy large`).
+This reads the live `products` table (available, published à la carte and catering items) and `store_locations` from Supabase. The AI assistant's `discover_keywords` does the same and proposes the rows for your OK. Candidates are product names, so review them: shorten long names (`stir fried veggies tofu soft egg noodles` → `vegetarian egg noodles`) and delete the ones nobody searches (`gravy large`).
 
 ### After editing page copy: audit titles and descriptions
 
@@ -165,6 +170,15 @@ The audit only reads. Titles and descriptions are written by hand: work in the t
 Item pages take their names and descriptions from Supabase, so the audit does not cover them: check those in Google Search Console.
 
 **Catering category descriptions need rewriting in the admin.** Several catering categories in Supabase still carry placeholder text copied from another caterer (it mentions Sydney and links to another business). The site ignores a category description unless it mentions Hobart, Tasmania or Saigon, and uses the template instead, so nothing wrong is published today. Write a real description for each category and it will be used as the meta description.
+
+## Blog posts
+
+Two ways to write a post, both from the unused `/news` keywords in the list (in season first, then priority, then search volume), with the same writing rules ([`scripts/blog-writing-rules.md`](../../scripts/blog-writing-rules.md)) and the same checks ([`scripts/lib/blog/checks.ts`](../../scripts/lib/blog/checks.ts)):
+
+- **The admin AI assistant**, scope *Blog & SEO*: "Write the next blog post from our keyword list". It researches with web search, looks at the photo candidates, and proposes a **draft** you preview and apply; publishing is a separate proposal that is never applied automatically. It also refreshes trends, audits posts (`check_blog_posts`) and proposes keyword changes.
+- **The command line**: `npm run blog:generate` (see [`scripts/generate-blog-post.mjs`](../../scripts/generate-blog-post.mjs); `npm run blog:generate -- topics` lists what's left). A post that still fails the checks after one revision is saved as a draft with the reasons printed.
+
+The checks want: at least 700 words (aim for 900-1,400); the primary keyword in the title, the first 100 words and a `##` heading; links only to pages the sitemap or the database knows, and to sources that were really searched; `## FAQs` with 3-4 questions for a question keyword; the Serves/Prep/Cook line, `## Ingredients` and `## Method` for a recipe (Google's recipe results are built from them); a source link for news.
 
 ## Where keywords should appear
 
@@ -213,7 +227,7 @@ Keyword groups map onto ad campaigns directly: one campaign per `group`, ad grou
 - [ ] Set the advertising IDs in Netlify (see **Social and advertising tags**), after the privacy policy that mentions advertising cookies is live.
 - [ ] Rewrite the catering category descriptions in the admin (see the audit section).
 - [ ] Have each store check its page: opening hours, phone, the intro paragraph and the Halal note on Sandy Bay.
-- [ ] Publish one `/news` article a month from the `question` and `blog` groups. Start with Christmas catering ideas and Lunar New Year / Tết food. `npm run blog:generate` writes and publishes one with Claude, using the unused `/news` keywords from this list (see [`scripts/generate-blog-post.mjs`](../../scripts/generate-blog-post.mjs); `npm run blog:generate -- topics` lists what's left).
+- [ ] Publish one `/news` article a month from the `question` and `blog` groups. Start with Christmas catering ideas and Lunar New Year / Tết food. See **Blog posts** below.
 - [ ] Check the store delivery links. Some point to other domains (`saigonexpressrestaurant.com.au`, `saigonnorthhobart.com.au`), which splits ranking strength away from `saigonexpress.com.au`.
 - [ ] Review the `discover` candidates (about 156 on 2026-12-04, including gravy beef pho, beef balls pho and braised beef bún, which the list doesn't cover yet).
 

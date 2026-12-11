@@ -48,11 +48,15 @@ export type TokenUsage = {
   output_tokens?: number | null;
   cache_creation_input_tokens?: number | null;
   cache_read_input_tokens?: number | null;
+  server_tool_use?: { web_search_requests?: number | null; web_fetch_requests?: number | null } | null;
 };
 
+/** USD per web search (web_search tool). Fetching a page costs only its tokens. */
+export const WEB_SEARCH_USD = 0.01;
+
 /**
- * Estimated cost of one chat step. Priced at the requested model: a step a refusal fallback
- * finished on another model is an estimate.
+ * Estimated cost of one chat step, web searches included. Priced at the requested model: a step a
+ * refusal fallback finished on another model is an estimate.
  */
 export function chatCostUsd(model: ChatModel, usage: TokenUsage): number {
   const price = CHAT_PRICES[model];
@@ -62,19 +66,13 @@ export function chatCostUsd(model: ChatModel, usage: TokenUsage): number {
   const cacheRead = usage.cache_read_input_tokens ?? 0;
   const total = input * price.input + cacheWrite * price.input * 1.25 + cacheRead * price.cacheRead +
     output * price.output;
-  return Math.round((total / 1_000_000) * 10_000) / 10_000;
+  const searches = usage.server_tool_use?.web_search_requests ?? 0;
+  return Math.round((total / 1_000_000 + searches * WEB_SEARCH_USD) * 10_000) / 10_000;
 }
 
-/** USD per web search (Anthropic's server-side web_search tool). */
-export const WEB_SEARCH_USD = 0.01;
-
-/** Estimated cost of a one-off task: its tokens plus any web searches. */
-export function taskCostUsd(
-  model: ChatModel,
-  usage: TokenUsage & { server_tool_use?: { web_search_requests?: number | null } | null },
-): number {
-  const searches = usage.server_tool_use?.web_search_requests ?? 0;
-  return Math.round((chatCostUsd(model, usage) + searches * WEB_SEARCH_USD) * 10_000) / 10_000;
+/** Estimated cost of a one-off task: its tokens plus any web searches (chatCostUsd counts both). */
+export function taskCostUsd(model: ChatModel, usage: TokenUsage): number {
+  return chatCostUsd(model, usage);
 }
 
 export function imageCostUsd(model: ImageModel): number {

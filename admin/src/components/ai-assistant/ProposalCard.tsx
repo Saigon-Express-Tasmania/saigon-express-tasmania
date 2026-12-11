@@ -6,6 +6,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { productPreviewUrl } from '@/lib/ai/product-images';
 import type { ChangeRow, ChangeSet } from '@/lib/ai/types';
 import { cn } from '@/lib/utils';
+import { BlogPostRow } from './BlogPostRow';
 import { STATE_LABELS, fieldLabel, formatValue, isLongText, rowChanges, setState, type SetState } from './format';
 
 const HIDDEN_INSERT_KEYS = new Set([
@@ -19,7 +20,14 @@ const HIDDEN_INSERT_KEYS = new Set([
   'slug',
   'is_available',
   'is_published',
+  'normalized',
+  'language',
+  'status',
+  'source',
 ]);
+
+/** Never listed field by field: stored data, or summed up elsewhere. */
+const HIDDEN_KEYS = new Set(['content', 'reference', '_photos', 'related_post_ids', 'normalized']);
 
 const STATE_STYLES: Record<SetState, string> = {
   proposed: 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200',
@@ -46,7 +54,9 @@ function RowStatus({ row }: { row: ChangeRow }) {
 }
 
 function RowChanges({ row }: { row: ChangeRow }) {
-  const changes = rowChanges(row).filter((change) => row.kind !== 'insert' || !HIDDEN_INSERT_KEYS.has(change.key));
+  const changes = rowChanges(row).filter(
+    (change) => !HIDDEN_KEYS.has(change.key) && (row.kind !== 'insert' || !HIDDEN_INSERT_KEYS.has(change.key)),
+  );
   return (
     <div className="space-y-1">
       {changes.map((change) =>
@@ -234,6 +244,7 @@ export function ProposalCard({ set, busy = false, onApply, onReject, onUndo }: P
           <p className="text-sm font-medium leading-snug">{set.summary}</p>
           <p className="text-xs text-muted-foreground">
             {set.rows.length} {set.rows.length === 1 ? 'change' : 'changes'}
+            {set.manualOnly && state === 'proposed' ? ' · needs your OK (never auto-applied)' : ''}
           </p>
         </div>
         <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-xs font-medium', STATE_STYLES[state])}>
@@ -257,7 +268,7 @@ export function ProposalCard({ set, busy = false, onApply, onReject, onUndo }: P
             <div className="min-w-0 flex-1 space-y-1">
               <p className="text-sm font-medium">
                 {row.label}
-                {row.kind === 'insert' && (
+                {(row.kind === 'insert' || (row.kind === 'post' && !row.before)) && (
                   <Badge variant="secondary" className="ml-1.5 align-middle">
                     new
                   </Badge>
@@ -267,6 +278,8 @@ export function ProposalCard({ set, busy = false, onApply, onReject, onUndo }: P
                 <ImageRow row={row} />
               ) : row.table === 'fb_posts' ? (
                 <FacebookPostRow row={row} />
+              ) : row.kind === 'post' ? (
+                <BlogPostRow row={row} />
               ) : (
                 <RowChanges row={row} />
               )}

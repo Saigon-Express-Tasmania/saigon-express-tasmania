@@ -4,7 +4,10 @@
  * The browser runs the agent loop and the tools (with the admin's own session); this only holds
  * the API key, calls Claude, streams the reply back as NDJSON and logs the step. Events:
  *   {type: "text" | "thinking", delta}       while the reply streams
- *   {type: "tool_start", id, name}           when a tool call begins
+ *   {type: "tool_start", id, name}           when a tool call (run by the browser) begins
+ *   {type: "server_tool", id, name, input}   when a server tool call (web search or fetch, which
+ *                                            Anthropic runs) has its input
+ *   {type: "server_tool_done", id, error?, count?}  when its result arrives
  *   {type: "ping"}                           every 15 s, so idle connections stay open
  *   {type: "final", message, costUsd, interactionId}
  *   {type: "error", message, retryable}
@@ -24,10 +27,32 @@ export type ChatStepRequest = {
   model: ChatModel;
   effort: Effort;
   system: Anthropic.Beta.BetaTextBlockParam[];
-  tools: Anthropic.Beta.BetaTool[];
+  tools: Anthropic.Beta.BetaToolUnion[];
   messages: Anthropic.Beta.BetaMessageParam[];
   newMessageCount: number;
+  /** The code execution container of an earlier step (the web tools' result filtering runs in one). */
+  container?: string;
 };
+
+/** The few input fields worth showing for a server tool call. */
+function serverToolInput(input: unknown): Record<string, string> {
+  const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+  const out: Record<string, string> = {};
+  for (const field of ["query", "url"]) {
+    if (typeof raw[field] === "string") out[field] = (raw[field] as string).slice(0, 300);
+  }
+  return out;
+}
+
+/** The result block of a server tool call: its call's id, and an error code or a result count. */
+function serverToolResult(block: Record<string, unknown>): { id: string; error?: string; count?: number } | null {
+  if (typeof block.tool_use_id !== "string" || !String(block.type).endsWith("_tool_result")) return null;
+  const content = block.content as unknown;
+  if (Array.isArray(content)) return { id: block.tool_use_id, count: content.length };
+  const record = content && typeof content === "object" ? (content as Record<string, unknown>) : {};
+  if (typeof record.error_code === "string") return { id: block.tool_use_id, error: record.error_code };
+  return { id: block.tool_use_id };
+}
 
 export function describeError(err: unknown): { message: string; retryable: boolean } {
   if (err instanceof Anthropic.APIUserAbortError) {
@@ -72,7 +97,7 @@ export async function streamChatStep(options: {
 }): Promise<Response> {
   const { service, userId, apiKey, request, signal } = options;
 
-  const isNewConversation = request.messages.length <= request.newMessageCount;
+  const isNewConversation = request.newMessageCount > 0 && request.messages.length <= request.newMessageCount;
   await ensureConversation(service, {
     id: request.conversationId,
     userId,
@@ -86,10 +111,10 @@ export async function streamChatStep(options: {
   let stream: ReturnType<typeof client.beta.messages.stream> | null = null;
 
   const loggedInput = {
-    messages: request.messages.slice(-Math.max(1, request.newMessageCount)),
+    messages: request.newMessageCount > 0 ? request.messages.slice(-request.newMessageCount) : [],
     // The system prompt and tool list are stored once, with the conversation's first step.
     ...(isNewConversation
-      ? { system: request.system, tools: request.tools.map((tool) => tool.name) }
+      ? { system: request.system, tools: request.tools.map((tool) => ("name" in tool ? tool.name : tool.type)) }
       : {}),
   };
 
@@ -105,14 +130,41 @@ export async function streamChatStep(options: {
         output_config: { effort: request.effort },
         cache_control: { type: "ephemeral" },
       } as Parameters<typeof client.beta.messages.stream>[0]);
+      if (request.container) params.container = request.container;
 
       stream = client.beta.messages.stream(params, { signal });
+      // Server tool calls stream their input; it is sent once the block is complete.
+      const serverCalls = new Map<number, { id: string; name: string; json: string }>();
       for await (const event of stream) {
-        if (event.type === "content_block_start" && event.content_block.type === "tool_use") {
-          send({ type: "tool_start", id: event.content_block.id, name: event.content_block.name });
+        if (event.type === "content_block_start") {
+          const block = event.content_block;
+          if (block.type === "tool_use") {
+            send({ type: "tool_start", id: block.id, name: block.name });
+          } else if (block.type === "server_tool_use") {
+            serverCalls.set(event.index, { id: block.id, name: block.name, json: "" });
+          } else {
+            const result = serverToolResult(block as unknown as Record<string, unknown>);
+            if (result) send({ type: "server_tool_done", ...result });
+          }
         } else if (event.type === "content_block_delta") {
           if (event.delta.type === "text_delta") send({ type: "text", delta: event.delta.text });
           else if (event.delta.type === "thinking_delta") send({ type: "thinking", delta: event.delta.thinking });
+          else if (event.delta.type === "input_json_delta") {
+            const call = serverCalls.get(event.index);
+            if (call) call.json += event.delta.partial_json;
+          }
+        } else if (event.type === "content_block_stop") {
+          const call = serverCalls.get(event.index);
+          if (call) {
+            serverCalls.delete(event.index);
+            let input: unknown = {};
+            try {
+              input = call.json ? JSON.parse(call.json) : {};
+            } catch {
+              // Shown without its input.
+            }
+            send({ type: "server_tool", id: call.id, name: call.name, input: serverToolInput(input) });
+          }
         }
       }
       const message = await stream.finalMessage();

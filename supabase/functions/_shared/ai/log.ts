@@ -10,7 +10,7 @@ export type InteractionRow = {
   user_id: string;
   kind: "chat" | "image" | "config" | "task";
   scope?: string | null;
-  provider: "anthropic" | "gemini";
+  provider: "anthropic" | "gemini" | "pexels" | "unsplash" | "pixabay" | "youtube" | "pinterest" | "google" | "seo";
   model?: string;
   effort?: string | null;
   input?: unknown;

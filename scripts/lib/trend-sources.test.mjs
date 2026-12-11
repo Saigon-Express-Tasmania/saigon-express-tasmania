@@ -1,11 +1,13 @@
 /**
- * The free trend sources with made-up answers: node --test scripts/lib/trend-sources.test.mjs
+ * The free trend sources (supabase/functions/_shared/seo/trend-sources.ts) with made-up answers:
+ * node --test scripts/lib/trend-sources.test.mjs
  * Nothing here reaches Google, Bing or Wikimedia.
  */
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
-import { collectTrends } from "./trend-sources.mjs";
+import { DEFAULT_SEO_CONFIG } from "../../supabase/functions/_shared/seo/config.ts";
+import { autocomplete, collectTrends } from "../../supabase/functions/_shared/seo/trend-sources.ts";
 
 const realFetch = globalThis.fetch;
 const realSetTimeout = globalThis.setTimeout;
@@ -128,4 +130,38 @@ test("Wikipedia: our pages by growth, then Australia's most read without the sit
     [["Taste of Summer", 3000, "among the most read pages in Australia"]],
   );
   assert.equal(calls.filter((url) => url.includes("/top-per-country/")).length, 2);
+});
+
+test("the pages and searches come from the settings", async () => {
+  answer = (url) => {
+    if (url.includes("/per-article/")) return Response.json({ items: Array(28).fill({ views: 5 }) });
+    if (url.includes("/top-per-country/")) return new Response("", { status: 404 });
+    const typed = decodeURIComponent(new URL(url).searchParams.get("q") ?? "");
+    return Response.json([typed, [`${typed} hobart`]]);
+  };
+  const setup = {
+    config: { ...DEFAULT_SEO_CONFIG, wikipediaPages: ["Banh_cuon"], trendSearches: ["night market"] },
+    keys: {},
+  };
+  const trends = await collectTrends({ names: ["wikipedia", "google_suggest"], setup, seeds: [] });
+  assert.deepEqual(
+    trends.items.map((item) => item.term),
+    ["Banh cuon", "night market hobart"],
+  );
+  assert.equal(calls.filter((url) => url.includes("/per-article/")).length, 1);
+});
+
+test("without names, only the sources switched on in the settings run", async () => {
+  answer = () => new Response(FEED);
+  const setup = { config: { ...DEFAULT_SEO_CONFIG, trendSources: ["google_trends"] }, keys: {} };
+  const trends = await collectTrends({ setup, seeds: [] });
+  assert.deepEqual(Object.keys(trends.sources), ["google_trends"]);
+});
+
+test("autocomplete merges Google and Bing, without the seed itself", async () => {
+  answer = (url) =>
+    url.includes("bing.com")
+      ? Response.json(["pho", ["pho", "Pho Hobart", "pho broth"]])
+      : Response.json(["pho", ["pho near me", "pho hobart"]]);
+  assert.deepEqual((await autocomplete("pho")).sort(), ["pho broth", "pho hobart", "pho near me"]);
 });

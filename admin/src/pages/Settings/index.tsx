@@ -34,6 +34,7 @@ import { toast } from 'sonner';
 import { fetchSettings, saveSettings } from '@/lib/settings';
 import { SelfDeliveryFeeCard } from './SelfDeliveryFeeCard';
 import { AiSettingsCard } from './AiSettingsCard';
+import { BlogSeoSettingsCard } from './BlogSeoSettingsCard';
 import { FacebookPageCard } from './FacebookPageCard';
 import { FacebookPostsCard } from './FacebookPostsCard';
 import {
@@ -363,6 +364,8 @@ export function Settings() {
         />
 
         <AiSettingsCard />
+
+        <BlogSeoSettingsCard />
 
         <FacebookPageCard />
 

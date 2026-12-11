@@ -1,6 +1,6 @@
 /**
  * The read-only calls the AI assistant's Facebook scope may make: the website's page list and
- * the free trend sources. Nothing here can publish or delete. Publishing lives in page-api.ts,
+ * the trend sources. Nothing here can publish or delete. Publishing lives in page-api.ts,
  * which the scope must never import (a test checks this).
  */
 import { callFunction } from './call';
@@ -21,7 +21,7 @@ export type CollectResult = {
   count: number;
 };
 
-/** Runs the free trend sources and saves a snapshot. Costs nothing. */
+/** Runs the trend sources set up in Settings → Blog & SEO and saves a snapshot. Costs nothing. */
 export function collectTrends(signal?: AbortSignal): Promise<CollectResult> {
   return callFunction<CollectResult>('marketing-trends', { action: 'collect' }, signal);
 }

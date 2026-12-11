@@ -1,18 +1,20 @@
 /**
  * marketing-trends: collects what people are searching for now, for the Facebook posts scope.
  *
- * Runs the free trend sources (_shared/trends/free-sources.ts, a port of the free part of
- * scripts/lib/trend-sources.mjs) and saves one public.fb_trend_snapshots row with origin 'edge'.
- * The suggestion seeds come from fb_config.trend_keywords, which the keyword tool refreshes.
- * The local keyword tool (npm run seo:keywords -- trends) uploads fuller runs, with Google Ads and
- * Search Console, as origin 'keyword-tool'.
+ * Runs the trend sources of _shared/seo/trend-sources.ts with the same setup as admin-seo (the
+ * sources, keys and options saved in Settings → Blog & SEO, the P1 keywords of seo_keywords as
+ * seeds) and saves one public.fb_trend_snapshots row with origin 'edge', where the Facebook posts
+ * assistant and fbposter read it. The keyword tool (npm run seo:keywords -- trends) saves its runs
+ * there too, as origin 'keyword-tool'.
  *
  * POST { action: "collect" } → { id, generated_at, sources, count }
  */
 import { requireAdmin } from "../_shared/auth.ts";
 import { handleCors, jsonResponse } from "../_shared/cors.ts";
+import { loadAiSettings, seoSetup } from "../_shared/ai/settings.ts";
+import { trendSeeds } from "../_shared/seo/keywords.ts";
+import { collectTrends } from "../_shared/seo/trend-sources.ts";
 import { createServiceClient } from "../_shared/supabase.ts";
-import { collectFreeTrends, parseSeeds } from "../_shared/trends/free-sources.ts";
 
 Deno.serve(async (req) => {
   const cors = handleCors(req);
@@ -32,14 +34,15 @@ Deno.serve(async (req) => {
     if (body?.action !== "collect") return jsonResponse({ error: "Unknown action" }, 400);
 
     const service = createServiceClient();
-    const { data: config, error: configError } = await service
-      .from("fb_config")
-      .select("value")
-      .eq("key", "trend_keywords")
-      .maybeSingle();
-    if (configError) throw new Error(`Failed to read the trend keywords: ${configError.message}`);
+    const setup = seoSetup(await loadAiSettings(service));
+    const { data: rows, error: keywordError } = await service
+      .from("seo_keywords")
+      .select("keyword, language, priority, keyword_group, category, status")
+      .order("id");
+    // Without our keywords the suggestion sources have no seeds; the others still run.
+    if (keywordError) console.warn(`[marketing-trends] Keywords not read: ${keywordError.message}`);
 
-    const snapshot = await collectFreeTrends({ seeds: parseSeeds(config?.value as string | undefined) });
+    const snapshot = await collectTrends({ setup, seeds: trendSeeds(rows ?? []) });
     if (!snapshot.items.length) {
       const reasons = Object.entries(snapshot.sources).map(([name, result]) => `${name}: ${result.message}`).join("; ");
       return jsonResponse({ error: `No source returned anything, so nothing was saved. ${reasons}`, sources: snapshot.sources }, 502);

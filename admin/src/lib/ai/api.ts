@@ -4,11 +4,12 @@
  */
 import { ENV } from '@/constants/env';
 import supabase from '@/lib/supabase/client';
+import type { SeoConfig, SeoKeyName } from '../../../../supabase/functions/_shared/seo/config.ts';
 import type { AiAssistantMessage, AiMessage, AiSystemBlock, AiTool } from './types';
 
 const FUNCTION_URL = `${ENV.supabaseUrl.replace(/\/$/, '')}/functions/v1/admin-ai`;
 
-async function authHeaders(): Promise<Record<string, string>> {
+export async function authHeaders(): Promise<Record<string, string>> {
   const {
     data: { session },
   } = await supabase.auth.getSession();
@@ -51,10 +52,19 @@ export type ProviderStatus = {
   updatedAt: string | null;
 };
 
+export type SeoKeyStatus = ProviderStatus & { label: string };
+
 export type AiConfig = {
   anthropic: ProviderStatus;
   gemini: ProviderStatus;
   imageModel: string;
+  /** Blog & SEO: photo libraries, trend sources and Google (keys are never sent back). */
+  seo: {
+    keys: Record<SeoKeyName, SeoKeyStatus>;
+    config: SeoConfig;
+    /** false until the options were saved once (the defaults are shown until then). */
+    configSaved: boolean;
+  };
 };
 
 export function getAiConfig(): Promise<AiConfig> {
@@ -66,6 +76,8 @@ export function saveAiConfig(changes: {
   anthropicKey?: string | null;
   geminiKey?: string | null;
   imageModel?: string;
+  seoKeys?: Partial<Record<SeoKeyName, string | null>>;
+  seoConfig?: SeoConfig;
 }): Promise<AiConfig> {
   return postJson<AiConfig>({ action: 'save-config', ...changes });
 }
@@ -84,12 +96,18 @@ export type ChatStepParams = {
   tools: AiTool[];
   messages: AiMessage[];
   newMessageCount: number;
+  /** Resend a turn that stopped with pause_turn (the last message is then the assistant's). */
+  continuation?: boolean;
+  /** The code execution container of an earlier step (the web tools filter results in one). */
+  container?: string;
 };
 
 export type ChatStepEvent =
   | { type: 'text'; delta: string }
   | { type: 'thinking'; delta: string }
   | { type: 'tool_start'; id: string; name: string }
+  | { type: 'server_tool'; id: string; name: string; input: { query?: string; url?: string } }
+  | { type: 'server_tool_done'; id: string; error?: string; count?: number }
   | { type: 'ping' };
 
 export type ChatStepResult =

@@ -29,6 +29,8 @@ export type BlogPost = {
   view_count: number;
   is_published: boolean;
   show_wholesale_cta: boolean;
+  /** The one search the post aims at (the AI assistant and the generator never reuse one). */
+  primary_keyword: string | null;
   reference: BlogPostReference;
   created_at: string;
   updated_at: string;
@@ -47,6 +49,7 @@ export type BlogPostInput = {
   view_count: number;
   is_published: boolean;
   show_wholesale_cta: boolean;
+  primary_keyword: string;
   reference: BlogPostReference;
   related_post_ids: number[];
 };
@@ -68,6 +71,7 @@ export const emptyBlogPostInput = (): BlogPostInput => ({
   view_count: 0,
   is_published: false,
   show_wholesale_cta: true,
+  primary_keyword: '',
   reference: emptyBlogPostReference(),
   related_post_ids: [],
 });

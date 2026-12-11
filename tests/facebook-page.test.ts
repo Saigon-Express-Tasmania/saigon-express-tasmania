@@ -1,9 +1,8 @@
 /**
- * The Edge Functions' Facebook and trend code (supabase/functions/_shared/facebook, _shared/trends)
- * with made-up answers: no request reaches Meta, Google, Bing or Wikimedia. Covers the exact Graph
- * requests per post type and schedule, the checks, the digest shared with fbposter, the duplicate
- * guard, "unknown" when a write's connection drops, token redaction, the sitemap, and the free
- * trend sources against the keyword tool's own test cases (scripts/lib/trend-sources.test.mjs).
+ * The Edge Functions' Facebook code (supabase/functions/_shared/facebook) with made-up answers: no
+ * request reaches Meta. Covers the exact Graph requests per post type and schedule, the checks, the
+ * digest shared with fbposter, the duplicate guard, "unknown" when a write's connection drops, token
+ * redaction and the sitemap. The trend sources are tested in scripts/lib/trend-sources.test.mjs.
  *
  * Run with `npm run test:ai`.
  */
@@ -21,7 +20,6 @@ import {
   validatePost,
 } from '../supabase/functions/_shared/facebook/publish.ts';
 import { isSitemapIndex, sitemapLocations, sitemapPaths, siteOrigin } from '../supabase/functions/_shared/facebook/site.ts';
-import { FREE_SOURCES, parseSeeds, DEFAULT_SEEDS } from '../supabase/functions/_shared/trends/free-sources.ts';
 
 const NOW = new Date('2026-12-07T00:00:00Z');
 const image = (n: number) => ({ url: `https://cdn.saigonexpress.com.au/facebook/posts/${n}.jpg`, sha256: `${n}`.repeat(64).slice(0, 64) });
@@ -258,103 +256,3 @@ describe('the sitemap', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// The free trend sources (the keyword tool's own cases)
-// ---------------------------------------------------------------------------
-
-const FEED = `<?xml version="1.0"?><rss><channel>
-<item>
-  <title>weather tomorrow</title>
-  <ht:approx_traffic>2,000+</ht:approx_traffic>
-  <pubDate>Mon, 7 Dec 2026 10:00:00 -0800</pubDate>
-  <ht:news_item><ht:news_item_title>Storm warning for Hawaii</ht:news_item_title><ht:news_item_url>https://example.com/hawaii</ht:news_item_url></ht:news_item>
-  <ht:news_item><ht:news_item_title><![CDATA[Hobart set for 30&#176; scorcher]]></ht:news_item_title><ht:news_item_url>https://example.com/hobart</ht:news_item_url></ht:news_item>
-  <ht:news_item><ht:news_item_title>Storm warning for Hawaii</ht:news_item_title><ht:news_item_url>https://example.com/again</ht:news_item_url></ht:news_item>
-  <ht:news_item><ht:news_item_title>Rain &amp; wind in Sydney</ht:news_item_title><ht:news_item_url>https://example.com/sydney</ht:news_item_url></ht:news_item>
-  <ht:news_item><ht:news_item_title>A fourth story</ht:news_item_title><ht:news_item_url>https://example.com/four</ht:news_item_url></ht:news_item>
-</item>
-<item><title>no stories</title><ht:approx_traffic>500+</ht:approx_traffic></item>
-</channel></rss>`;
-
-function sources(answer: (url: string, calls: string[]) => Response) {
-  const calls: string[] = [];
-  const fetcher = (async (input: URL | RequestInfo) => {
-    const url = String(input);
-    calls.push(url);
-    return answer(url, calls);
-  }) as typeof fetch;
-  return { options: { seeds: ['pho'], fetcher, pause: async () => {}, now: () => NOW }, calls };
-}
-
-describe('the free trend sources', () => {
-  it('Google Trends keeps up to three different stories for each search', async () => {
-    const { options, calls } = sources(() => new Response(FEED));
-    const items = await FREE_SOURCES.google_trends(options);
-    expect(calls).toEqual(['https://trends.google.com/trending/rss?geo=AU', 'https://trends.google.com/trending/rss?geo=AU-TAS']);
-    const [weather, quiet] = items;
-    expect(weather).toMatchObject({ term: 'weather tomorrow', volume: 2000, url: 'https://example.com/hawaii', date: '2026-12-07' });
-    expect(weather.note).toBe('Storm warning for Hawaii / Hobart set for 30° scorcher / Rain & wind in Sydney');
-    expect(quiet.note).toBe('');
-    expect(items.map((item) => item.region)).toEqual(['AU', 'AU', 'AU-TAS', 'AU-TAS']);
-  });
-
-  it('an empty feed is a failure, not an empty list', async () => {
-    const { options } = sources(() => new Response('<rss><channel></channel></rss>'));
-    await expect(FREE_SOURCES.google_trends(options)).rejects.toThrow(/empty/);
-  });
-
-  it('suggestions share a whole word with what was typed, and none repeats', async () => {
-    const phrases: Record<string, string[]> = {
-      pho: ['pho', 'pho near me', 'phone repair', 'viral food festival', 'pho hobart'],
-      'viral food': ['viral food festival', 'viral food', 'viral food tiktok'],
-    };
-    const { options, calls } = sources((url) => {
-      const query = new URL(url).searchParams;
-      const typed = query.get('q') ?? query.get('query') ?? '';
-      return Response.json([typed, phrases[typed] ?? []]);
-    });
-    const google = await FREE_SOURCES.google_suggest(options);
-    expect(google.map((item) => [item.term, item.note])).toEqual([
-      ['viral food festival', 'suggested for "viral food"'],
-      ['viral food tiktok', 'suggested for "viral food"'],
-      ['pho near me', 'suggested for "pho"'],
-      ['pho hobart', 'suggested for "pho"'],
-    ]);
-    const bing = await FREE_SOURCES.bing_suggest(options);
-    expect(calls.some((url) => url.startsWith('https://api.bing.com/osjson.aspx?mkt=en-AU&query=pho'))).toBe(true);
-    expect(bing).toHaveLength(4);
-  });
-
-  it("Wikipedia: our pages by growth, then Australia's most read without the site's own pages", async () => {
-    const { options, calls } = sources((url, earlier) => {
-      if (url.includes('/per-article/')) {
-        const views = url.includes('/Laksa/') ? [...Array(21).fill(10), ...Array(7).fill(20)] : Array(28).fill(10);
-        return Response.json({ items: views.map((count: number) => ({ views: count })) });
-      }
-      if (url.includes('/top-per-country/')) {
-        if (!earlier.some((other) => other !== url && other.includes('/top-per-country/'))) return new Response('', { status: 404 });
-        const articles = [
-          { article: 'Main_Page', project: 'en.wikipedia', views_ceil: 900000 },
-          { article: 'Special:Search', project: 'en.wikipedia', views_ceil: 500000 },
-          { article: 'Taste_of_Summer', project: 'en.wikipedia', views_ceil: 3000 },
-          { article: 'Pho', project: 'de.wikipedia', views_ceil: 2000 },
-        ];
-        return Response.json({ items: [{ articles }] });
-      }
-      throw new Error(`unexpected request: ${url}`);
-    });
-    const items = await FREE_SOURCES.wikipedia(options);
-    const [first] = items;
-    expect([first.term, first.growth, first.volume, first.region]).toEqual(['Laksa', 100, 140, 'world']);
-    expect(items.filter((item) => item.region === 'AU').map((item) => [item.term, item.volume, item.note])).toEqual([
-      ['Taste of Summer', 3000, 'among the most read pages in Australia'],
-    ]);
-    expect(calls.filter((url) => url.includes('/top-per-country/'))).toHaveLength(2);
-  });
-
-  it('reads the trend keywords as a JSON list or lines', () => {
-    expect(parseSeeds('["Pho", "banh mi", "Phở"]')).toEqual(['pho', 'banh mi']);
-    expect(parseSeeds('pho\n\nBanh Mi\npho')).toEqual(['pho', 'banh mi']);
-    expect(parseSeeds('')).toEqual(DEFAULT_SEEDS);
-  });
-});

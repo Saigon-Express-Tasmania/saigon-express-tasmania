@@ -95,8 +95,8 @@ function TrendsCard() {
         <div>
           <CardTitle className="text-base">Search trends</CardTitle>
           <CardDescription>
-            Free: Google Trends, Google and Bing suggestions, Wikipedia. The assistant collects new ones when they are more than a day
-            old; the keyword tool on the office computer uploads fuller runs.
+            Free: the sources switched on in Settings → Blog & SEO (Google Trends, Google and Bing suggestions, Wikipedia, and more
+            with their keys), seeded with our P1 keywords. The assistant collects new ones when they are more than a day old.
           </CardDescription>
         </div>
         <Button size="sm" variant="outline" disabled={collecting} onClick={() => void collect()}>

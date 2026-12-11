@@ -1,5 +1,9 @@
 /**
- * Claude API calls for the blog post generator: research (web search), plan, write.
+ * Claude API calls for the blog post generator: research (web search), plan, write, and one revision
+ * when the code checks (scripts/lib/blog/checks.ts) find problems.
+ *
+ * The writing rules are shared with the admin AI assistant's Blog scope (scripts/blog-writing-rules.md),
+ * and so are the date and season (supabase/functions/_shared/seo/season.ts, always Hobart time).
  *
  * Model: claude-opus-5-5 by default (override with --model). Adaptive thinking is always on for
  * this model; depth is set per call with output_config.effort. Requests opt into the server-side
@@ -11,8 +15,11 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod/v4";
 
+import { hobartDateLabel, seasonNote } from "../../supabase/functions/_shared/seo/season.ts";
+import { BLOG_CATEGORIES } from "./blog/checks.ts";
+
 export const DEFAULT_MODEL = "claude-opus-5-5";
-export const CATEGORIES = ["FOOD GUIDE", "RECIPES", "FOOD NEWS", "CATERING TIPS"];
+export const CATEGORIES = [...BLOG_CATEGORIES];
 
 const FALLBACK_BETA = "server-side-fallback-2026-07-01";
 // Models that accept fallbacks: "default".
@@ -47,9 +54,6 @@ const PlanSchema = z.object({
       }),
     )
     .describe("2-3 briefs. The first is the cover photo."),
-  catalogue_photos: z
-    .array(z.string())
-    .describe("0-5 ids from <our_product_photos> whose photo shows what the article is about; [] if none fit or there is no list."),
   internal_links: z.array(z.string()).describe("2-4 paths from the internal pages list that the article will link."),
   news_story_url: z.string().describe("For a news post, the URL of the main story from the research notes; otherwise empty."),
 });
@@ -75,51 +79,32 @@ const ArticleSchema = z.object({
 // Prompts
 // ---------------------------------------------------------------------------
 
-function systemPrompt(brandBrief) {
-  return `You write articles for the blog (the "News" section) of Saigon Express Tasmania, a group of Vietnamese restaurants in Hobart, Tasmania, Australia. Each article should help the site rank in Google for food searches and be genuinely useful and enjoyable to read. A person reviews the published result, but write as if no one will edit it.
+/** The shared writing rules without their leading HTML comment. */
+export function stripRulesComment(rules) {
+  return String(rules ?? "").replace(/^\s*<!--[\s\S]*?-->\s*/, "").trim();
+}
+
+function systemPrompt(brandBrief, writingRules) {
+  return `You write articles for the blog (the "News" section) of Saigon Express Tasmania, a group of Vietnamese restaurants in Hobart, Tasmania, Australia. Each article should help the site rank in Google for food searches and be genuinely useful and enjoyable to read. Code checks the article after you write it, and a person reviews drafts, but write as if no one will edit it.
 
 <brand_brief>
 ${brandBrief.trim()}
 </brand_brief>
 
-<writing_rules>
-- Australian English spelling and vocabulary (flavour, colour, capsicum, coriander, spring onion, takeaway, barbecue).
-- Readers are curious home cooks, Hobart locals and visitors to Tasmania. Tone: warm, knowledgeable and plain-spoken, like a friendly cook explaining their food. Avoid filler and hype ("delve", "elevate", "culinary journey", "tantalising", "mouth-watering", "nestled", "hidden gem", "look no further", "in today's world", "whether you're a ... or a ...").
-- Length: 900 to 1,400 words of body text.
-- Structure: a 2-3 sentence intro, then sections with ## headings and ### subheadings where useful. Short paragraphs of 2-4 sentences. Lists where they help scanning. No H1 and no title at the top: the page already shows the title.
-- SEO: use the primary keyword naturally in the title, in the first 100 words, and in at least one ## heading. Work the secondary keywords in where they fit. Never stuff keywords or repeat a phrase unnaturally.
-- Vietnamese dish names: unaccented in the title (banh mi, pho, bun cha), because that is what Australians search. Accented in the body (bánh mì, phở, bún chả).
-- Facts: never invent statistics, quotes, prices, opening hours, awards, dates, names or business details. For a news article, use only facts from the research notes, and link the source the first time you use it, e.g. [ABC News](https://...). Leave out anything uncertain.
-- Time: the post stays online for months, so give dates as dates ("Friday 11 December 2026"). Never "today", "tonight", "this weekend", "next week" or "this year" without the year.
-- Saigon Express: mention it only where it helps the reader (where to try a dish, catering for a gathering), using only facts from the brand brief. Never claim a specific menu item, price or service that the brand brief or the internal pages list doesn't show. End with one short, low-key call to action that links an internal page.
-- Internal links: 2-4 markdown links to paths from the internal pages list, e.g. [our pho](/menu/beef-pho). Descriptive anchor text, never "click here". Only paths from the list.
-- External links: only URLs that appear in the research notes. If there are no research notes, no external links.
-- Recipes: after the intro, one line with Serves, Prep time and Cook time. "## Ingredients" as bullet lists (metric: g, ml, tbsp, tsp; ingredients from Australian supermarkets or Asian grocers, with a swap for anything hard to find). "## Method" as a numbered list. Then tips: make ahead, storage, variations, food safety where relevant.
-- Question keywords ("what is pho", "how much catering for 50 people"): answer the question directly in the first paragraph, then expand. Finish with "## FAQs": 3-4 ### questions, each answered in 1-3 sentences.
-- Health and diet: no medical or weight-loss claims. Remind readers to check allergens where it matters.
-</writing_rules>
+${stripRulesComment(writingRules)}
 
-<markdown_format>
-- Plain markdown only: ## and ### headings, paragraphs, **bold**, *italic*, "- " bullet lists, "1. " numbered lists, [links](url). No HTML, no tables, no markdown images, no horizontal rules, no H1.
-- Photos: write {{photo:N}} alone on its own line where inline photo N appears, between sections (never inside a list or a sentence). N is the slot number you give the photo in inline_photos. The cover photo is not placed in the body.
-</markdown_format>
-
-<output_fields>
-- title: at most 55 characters where possible (the site appends " | Saigon Express Tasmania"), primary keyword near the start, specific and honest, no clickbait.
-- excerpt: 140-155 characters, one or two sentences, includes the primary keyword. It is the meta description and the summary on the news cards.
-- category: one of the allowed values.
-- tags: 5-10 short, capitalised keywords, no "#".
-- featured_photo: the key of the best cover photo among the candidates. Pick a photo only if its description plausibly matches the article: the wrong dish is worse than no photo, so return "" if nothing fits. The cover is shown cropped to 16:9, so prefer a landscape photo for it.
-- inline_photos: 0-2 photos (never the cover photo again), each with its slot number, its candidate key, and alt text of at most 120 characters describing what the photo shows.
-- Our own photos (keys starting with "catalogue:") show a real Saigon Express menu item, catering pack or wholesale product, and the caption under them names and links it. Prefer one over a stock photo when it shows the dish or product that the article or that section is about, and mention that item nearby, linking its page if it is in the internal pages list. Say only what its line shows (its name, and that it is on our menu, catering menu or wholesale range): nothing about where we source it or how we make it. Never present one as the reader's home cooking, another business's food or a photo of an event. A square one suits an inline slot better than the cover.
-- related_slugs: 0-3 slugs of existing posts that are genuinely related; [] if none.
-</output_fields>`;
+<output_field_names>
+In your structured answer: featured_photo is the cover photo's key ("" for none), inline_photos the inline photos (slot, photo key, alt), related_slugs the related posts' slugs, content_markdown the body.
+</output_field_names>`;
 }
 
 function listExisting(posts) {
   if (!posts.length) return "(none yet)";
   return posts
-    .map((p) => `- ${p.title} (/news/${p.slug}, ${p.category}${p.is_published ? "" : ", draft"})`)
+    .map((p) => {
+      const keyword = p.primary_keyword || p.reference?.generated?.keyword;
+      return `- ${p.title} (/news/${p.slug}, ${p.category}${keyword ? `, keyword: ${keyword}` : ""}${p.is_published ? "" : ", draft"})`;
+    })
     .join("\n");
 }
 
@@ -136,27 +121,7 @@ If candidate keywords are listed, choose ONE of them as the primary keyword (cop
 Pick ONE story from the research notes: recent, accurate and interesting to food lovers in Tasmania. Plan an article that reports it faithfully and adds useful context (what it means for diners and home cooks, how it connects to Vietnamese or Asian food where that is natural). Don't pick a story an existing post already covers. Primary keyword: a phrase people would search about this story. Category: FOOD NEWS.`,
 };
 
-function seasonNote(date) {
-  const month = date.getMonth() + 1;
-  const season =
-    month === 12 || month <= 2 ? "summer" : month <= 5 ? "autumn" : month <= 8 ? "winter" : "spring";
-  const events = [];
-  if (month >= 11 || month === 1) events.push("Christmas and end-of-year parties and catering (25 December)");
-  if (month === 12 || month === 1) events.push("summer food festivals on the Hobart waterfront (check names and dates with research)");
-  if (month === 12 || month <= 2) events.push("Lunar New Year / Tết on 6 February 2027");
-  if (month >= 6 && month <= 8) events.push("cold weather: soups and noodle bowls are in demand");
-  return `It is ${season} in Tasmania (southern hemisphere).${events.length ? ` Coming up: ${events.join("; ")}.` : ""}`;
-}
-
-function dateLabel(date) {
-  return date.toLocaleDateString("en-AU", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "Australia/Hobart",
-  });
-}
+const dateLabel = (date) => hobartDateLabel(date);
 
 // ---------------------------------------------------------------------------
 // Client and helpers
@@ -203,14 +168,14 @@ function textOf(message) {
 }
 
 /**
- * @param {{model?: string, brandBrief: string}} options
+ * @param {{model?: string, brandBrief: string, writingRules?: string, apiKey?: string}} options
  */
-export function createBlogWriter({ model = DEFAULT_MODEL, brandBrief }) {
-  if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) {
-    throw new Error("Missing ANTHROPIC_API_KEY (add it to .env.local).");
+export function createBlogWriter({ model = DEFAULT_MODEL, brandBrief, writingRules = "", apiKey }) {
+  if (!apiKey && !process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) {
+    throw new Error("No Anthropic API key: save one in the admin (Settings → AI assistant) or add ANTHROPIC_API_KEY to .env.local.");
   }
-  const client = new Anthropic({ maxRetries: 3 });
-  const system = [{ type: "text", text: systemPrompt(brandBrief), cache_control: { type: "ephemeral" } }];
+  const client = new Anthropic({ ...(apiKey ? { apiKey } : {}), maxRetries: 3 });
+  const system = [{ type: "text", text: systemPrompt(brandBrief, writingRules), cache_control: { type: "ephemeral" } }];
 
   function base() {
     const params = { model, system };
@@ -255,7 +220,7 @@ Write research notes in plain text. For each story or source: headline or title,
     ];
     const tools = [
       {
-        type: "web_search_20260209",
+        type: "web_search_20260318",
         name: "web_search",
         max_uses: 10,
         user_location: { type: "approximate", city: "Hobart", region: "Tasmania", country: "AU", timezone: "Australia/Hobart" },
@@ -306,30 +271,23 @@ Write research notes in plain text. For each story or source: headline or title,
     return { notes, sources: [...sources.values()] };
   }
 
-  async function plan({ type, now, keyword, topic, candidates, relatedKeywords, researchNotes, existingPosts, links, catalogueLines = [], usage }) {
+  async function plan({ type, now, keyword, topic, candidateLines = [], relatedKeywords, trendLines = [], researchNotes, existingPosts, links, usage }) {
     const parts = [
       `Today is ${dateLabel(now)} in Hobart. ${seasonNote(now)}`,
       TYPE_GUIDE[type],
       keyword ? `Use this primary keyword: "${keyword}".` : "",
       topic ? `The article should be about: ${topic}` : "",
-      candidates?.length
-        ? `<candidate_keywords>\n${candidates
-            .map((c) => `- ${c.keyword} | ${c.priority} | ${c.category}${c.inSeason ? " | IN SEASON NOW" : ""}${c.notes ? ` | ${c.notes}` : ""}`)
-            .join("\n")}\n</candidate_keywords>`
+      candidateLines.length
+        ? `<candidate_keywords>\nkeyword | priority | category | season | monthly searches | notes\n${candidateLines.map((l) => `- ${l}`).join("\n")}\n</candidate_keywords>`
         : "",
       relatedKeywords?.length ? `<related_keywords>\n${relatedKeywords.join("\n")}\n</related_keywords>` : "",
+      trendLines.length
+        ? `<search_trends>\nWhat people search now (Google, Bing, YouTube and others). Signals, not facts: use one only if it fits our food and readers, and skip unrelated topics (sport, celebrities, politics).\n${trendLines.map((l) => `- ${l}`).join("\n")}\n</search_trends>`
+        : "",
       researchNotes ? `<research_notes>\n${researchNotes}\n</research_notes>` : "",
       `<existing_posts>\n${listExisting(existingPosts)}\n</existing_posts>`,
       `<internal_pages>\n${listLinks(links)}\n</internal_pages>`,
-      catalogueLines.length
-        ? `<our_product_photos>\nPhotos of our own products (id | what it is | category). Some names are shorthand, e.g. BBH = bún bò Huế.\n${catalogueLines.join("\n")}\n</our_product_photos>`
-        : "",
-      [
-        "Plan the article. Photo briefs: the first is the cover photo; stock libraries work best with simple queries such as \"pho noodle soup\" or \"rice paper rolls\".",
-        catalogueLines.length
-          ? "In catalogue_photos, pick our own product photos that show the dish the article is about or a close variant, a catering pack for a catering topic, or something we sell that the article uses. The writer sees them next to the stock results."
-          : "",
-      ].filter(Boolean).join(" "),
+      "Plan the article. Photo briefs: the first is the cover photo; stock libraries work best with simple queries such as \"pho noodle soup\" or \"rice paper rolls\". Photos of our own products that match the briefs and the keyword are found for the writer too.",
     ];
     const message = await client.beta.messages.parse({
       ...base(),
@@ -343,37 +301,74 @@ Write research notes in plain text. For each story or source: headline or title,
     return message.parsed_output;
   }
 
+  /**
+   * Writes the article. Each photo candidate is shown with its thumbnail (photoGroups[].candidates[].image),
+   * so the writer sees what a photo shows instead of trusting the library's description.
+   * Returns the article and the conversation, for revise().
+   */
   async function write({ type, now, planResult, researchNotes, photoGroups, existingPosts, links, usage }) {
-    const photoText = photoGroups
-      .map((g, i) => {
-        const list = g.candidates.length ? g.candidates.map((c) => `- ${c.line}`).join("\n") : "- (no results)";
-        if (g.heading) return `${g.heading}\n${list}`;
-        const label = i === 0 ? "cover photo" : "inline photo";
-        return `Brief ${i + 1} (${label}): "${g.brief.query}", should show: ${g.brief.shows}\n${list}`;
-      })
-      .join("\n\n");
+    const blocks = [];
+    const text = (value) => value && blocks.push({ type: "text", text: value });
+    text(
+      [
+        `Today is ${dateLabel(now)} in Hobart. ${seasonNote(now)}`,
+        TYPE_GUIDE[type],
+        `<plan>\n${JSON.stringify(planResult, null, 2)}\n</plan>`,
+        researchNotes ? `<research_notes>\n${researchNotes}\n</research_notes>` : "",
+        "<photo_candidates>\nChoose photos only from these keys, for any slot. Each line is followed by the photo itself where it could be fetched: go by what you see, not only the description. \"catalogue:\" keys are our own product photos.",
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
+    );
+    photoGroups.forEach((g, i) => {
+      const label = g.heading ?? `Brief ${i + 1} (${i === 0 ? "cover photo" : "inline photo"}): "${g.brief.query}", should show: ${g.brief.shows}`;
+      text(`\n${label}${g.candidates.length ? "" : "\n- (no results)"}`);
+      for (const c of g.candidates) {
+        text(`- ${c.line}`);
+        if (c.image) blocks.push(c.image);
+      }
+    });
+    text(
+      [
+        "</photo_candidates>",
+        `<existing_posts>\n${listExisting(existingPosts)}\n</existing_posts>`,
+        `<internal_pages>\n${listLinks(links)}\n</internal_pages>`,
+        "Write the article now, following the plan, the writing rules and the markdown format.",
+      ].join("\n\n"),
+    );
+    // Cached, so that a revision reads all of this from the cache.
+    blocks[blocks.length - 1].cache_control = { type: "ephemeral" };
 
-    const parts = [
-      `Today is ${dateLabel(now)} in Hobart. ${seasonNote(now)}`,
-      TYPE_GUIDE[type],
-      `<plan>\n${JSON.stringify(planResult, null, 2)}\n</plan>`,
-      researchNotes ? `<research_notes>\n${researchNotes}\n</research_notes>` : "",
-      `<photo_candidates>\nChoose photos only from these keys, for any slot. Stock library descriptions can be vague; "catalogue:" keys are our own product photos.\n\n${photoText}\n</photo_candidates>`,
-      `<existing_posts>\n${listExisting(existingPosts)}\n</existing_posts>`,
-      `<internal_pages>\n${listLinks(links)}\n</internal_pages>`,
-      "Write the article now, following the plan, the writing rules and the markdown format.",
+    const messages = [{ role: "user", content: blocks }];
+    const article = await writeCall(messages, usage, "write");
+    return { article, messages };
+  }
+
+  /** One more go with the problems the checks found. */
+  async function revise({ messages, article, problems, usage }) {
+    const next = [
+      ...messages,
+      { role: "assistant", content: JSON.stringify(article) },
+      {
+        role: "user",
+        content: `Checks on your article found these problems:\n${problems.map((p) => `- ${p}`).join("\n")}\n\nReturn the whole article again with every problem fixed. Keep what was fine, and keep following the writing rules.`,
+      },
     ];
+    return writeCall(next, usage, "revise");
+  }
+
+  async function writeCall(messages, usage, step) {
     const message = await client.beta.messages.parse({
       ...base(),
       max_tokens: 20000,
       output_config: { effort: "high", format: betaZodOutputFormat(ArticleSchema) },
-      messages: [{ role: "user", content: parts.filter(Boolean).join("\n\n") }],
+      messages,
     });
     addUsage(usage, message);
-    assertFinished(message, "write");
-    if (!message.parsed_output) throw new Error("write: the response did not match the article schema.");
+    assertFinished(message, step);
+    if (!message.parsed_output) throw new Error(`${step}: the response did not match the article schema.`);
     return message.parsed_output;
   }
 
-  return { model, ping, research, plan, write };
+  return { model, ping, research, plan, write, revise };
 }

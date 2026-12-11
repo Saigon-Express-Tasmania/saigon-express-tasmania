@@ -39,7 +39,7 @@ HOBART = {
 
 
 class Trend(BaseModel):
-    """One line of the keyword tool's file (scripts/lib/trend-sources.mjs)."""
+    """One item of the keyword tool's file (supabase/functions/_shared/seo/trend-sources.ts)."""
 
     term: str
     source: str

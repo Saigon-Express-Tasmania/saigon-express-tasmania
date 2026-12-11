@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { getAiConfig, saveAiConfig, type AiConfig, type ProviderStatus } from '@/lib/ai/api';
 import { IMAGE_MODELS } from '@/lib/ai/models';
+import { keyStatusText as statusText } from './aiKeyStatus';
 
 type Provider = 'anthropic' | 'gemini';
 
@@ -25,15 +26,6 @@ const PROVIDERS: Record<Provider, { label: string; placeholder: string; use: str
     field: 'geminiKey',
   },
 };
-
-function statusText(status: ProviderStatus | undefined): string {
-  if (!status?.set) return 'Not set';
-  if (status.source === 'env') return `Set on the server (environment) ${status.hint ?? ''}`.trim();
-  const saved = status.updatedAt
-    ? ` · saved ${new Date(status.updatedAt).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' })}`
-    : '';
-  return `Set ${status.hint ?? ''}${saved}`;
-}
 
 function KeyField({
   provider,
