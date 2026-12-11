@@ -26,7 +26,7 @@ export function AiAssistantButton() {
         <div className="space-y-1">
           <p className="font-medium">AI assistant</p>
           <p className="leading-snug text-background/80">
-            Ask for descriptions, photos and price changes. Changes wait for your review.
+            Ask for descriptions, photos, price changes and Facebook posts. Changes wait for your review.
           </p>
         </div>
       </TooltipContent>

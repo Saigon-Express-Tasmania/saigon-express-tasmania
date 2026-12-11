@@ -28,6 +28,10 @@ const FIELD_LABELS: Record<string, string> = {
   category_ids: 'Categories',
   primary_category_id: 'Primary category',
   title: 'Title',
+  link: 'Link',
+  reject_reason: 'Reason',
+  rejected_at: 'Rejected at',
+  status: 'Status',
 };
 
 export function fieldLabel(key: string): string {

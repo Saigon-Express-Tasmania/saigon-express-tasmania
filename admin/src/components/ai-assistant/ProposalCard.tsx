@@ -109,6 +109,94 @@ function ImageRow({ row }: { row: ChangeRow }) {
   );
 }
 
+const FB_HIDDEN_KEYS = new Set(['generated', 'images', 'caption', 'name', 'origin', 'conversation_id', 'schedule_at', 'post_type', 'status']);
+
+/** A Facebook post: its images at their real shape, the text, and how it came about. */
+function FacebookPostRow({ row }: { row: ChangeRow }) {
+  const after = row.after;
+  const images = Array.isArray(after.images)
+    ? (after.images as Array<{ url: string; width?: number; height?: number; made_by_ai?: boolean }>)
+    : null;
+  const generated = (after.generated ?? null) as Record<string, unknown> | null;
+  const caption = typeof after.caption === 'string' ? after.caption : null;
+  const oldCaption = row.kind === 'update' && typeof row.before?.caption === 'string' ? row.before.caption : null;
+  const others = rowChanges(row).filter((change) => !FB_HIDDEN_KEYS.has(change.key) || (change.key === 'status' && row.kind === 'update'));
+  const suggested = typeof generated?.suggested_time === 'string' ? new Date(generated.suggested_time) : null;
+  return (
+    <div className="space-y-2">
+      {images && images.length > 0 && (
+        <div className={cn('grid gap-1.5', images.length > 1 ? 'grid-cols-2' : 'grid-cols-1')}>
+          {images.map((image) => (
+            <a key={image.url} href={image.url} target="_blank" rel="noreferrer" className="block">
+              <img
+                src={image.url}
+                alt={image.made_by_ai ? 'Drawn by AI' : 'Menu photo'}
+                className="w-full rounded-md border object-cover"
+                style={{ aspectRatio: image.width && image.height ? `${image.width} / ${image.height}` : '1 / 1' }}
+              />
+            </a>
+          ))}
+        </div>
+      )}
+      {caption != null && (
+        <div>
+          {oldCaption != null && oldCaption !== caption && (
+            <p className="whitespace-pre-wrap text-muted-foreground line-through decoration-muted-foreground/50">{oldCaption}</p>
+          )}
+          <p className="whitespace-pre-wrap">{caption}</p>
+        </div>
+      )}
+      {row.kind === 'insert' && generated && (
+        <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-muted-foreground">
+          {typeof generated.goal === 'string' && (
+            <>
+              <dt>Goal</dt>
+              <dd className="text-foreground">{generated.goal}</dd>
+            </>
+          )}
+          {typeof generated.link === 'string' && generated.link && (
+            <>
+              <dt>Link</dt>
+              <dd className="break-all text-foreground">{generated.link}</dd>
+            </>
+          )}
+          {suggested && (
+            <>
+              <dt>Best time</dt>
+              <dd className="text-foreground">
+                {suggested.toLocaleString('en-AU', { timeZone: 'Australia/Hobart', dateStyle: 'medium', timeStyle: 'short' })}
+              </dd>
+            </>
+          )}
+          {typeof generated.why === 'string' && generated.why && (
+            <>
+              <dt>Why</dt>
+              <dd className="text-foreground">{generated.why}</dd>
+            </>
+          )}
+        </dl>
+      )}
+      {others.map((change) => (
+        <div key={change.key} className="flex flex-wrap items-baseline gap-x-1">
+          <span className="text-muted-foreground">{fieldLabel(change.key)}:</span>
+          {row.kind !== 'insert' && (
+            <>
+              <span className="text-muted-foreground line-through decoration-muted-foreground/50">
+                {formatValue(change.key, change.before)}
+              </span>
+              <span aria-hidden>→</span>
+            </>
+          )}
+          <span className="font-medium break-all">{formatValue(change.key, change.after)}</span>
+        </div>
+      ))}
+      <p className="text-muted-foreground">
+        {row.kind === 'insert' ? 'Saved as a draft on the Facebook posts page. A person publishes it there.' : null}
+      </p>
+    </div>
+  );
+}
+
 export type ProposalCardProps = {
   set: ChangeSet;
   busy?: boolean;
@@ -125,6 +213,7 @@ export function ProposalCard({ set, busy = false, onApply, onReject, onUndo }: P
   const selected = proposedKeys.filter((key) => !unselected.has(key));
   const hasApplied = set.rows.some((row) => row.status === 'applied');
   const isImage = set.rows.length === 1 && set.rows[0].kind === 'image';
+  const isPost = set.rows.length === 1 && set.rows[0].table === 'fb_posts';
   const canSelect = proposedKeys.length > 1 && !!onApply;
 
   const toggle = (key: string, on: boolean) =>
@@ -152,7 +241,7 @@ export function ProposalCard({ set, busy = false, onApply, onReject, onUndo }: P
         </span>
       </div>
 
-      <div className={cn('divide-y px-3', !isImage && 'max-h-96 overflow-y-auto')}>
+      <div className={cn('divide-y px-3', !isImage && !isPost && 'max-h-96 overflow-y-auto')}>
         {set.rows.map((row) => (
           <div key={row.key} className="flex gap-2 py-2 text-xs">
             {row.status === 'proposed' && canSelect ? (
@@ -174,7 +263,13 @@ export function ProposalCard({ set, busy = false, onApply, onReject, onUndo }: P
                   </Badge>
                 )}
               </p>
-              {row.kind === 'image' ? <ImageRow row={row} /> : <RowChanges row={row} />}
+              {row.kind === 'image' ? (
+                <ImageRow row={row} />
+              ) : row.table === 'fb_posts' ? (
+                <FacebookPostRow row={row} />
+              ) : (
+                <RowChanges row={row} />
+              )}
               {row.warnings.map((warning) => (
                 <p key={warning} className="flex gap-1 text-amber-700 dark:text-amber-300">
                   <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" />
@@ -203,7 +298,9 @@ export function ProposalCard({ set, busy = false, onApply, onReject, onUndo }: P
             >
               {isImage
                 ? 'Use this photo'
-                : selected.length === proposedKeys.length
+                : isPost && set.rows[0].kind === 'insert'
+                  ? 'Save draft'
+                  : selected.length === proposedKeys.length
                   ? `Apply ${proposedKeys.length === 1 ? '' : `all ${proposedKeys.length}`}`.trim()
                   : `Apply ${selected.length} of ${proposedKeys.length}`}
             </Button>

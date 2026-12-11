@@ -257,7 +257,7 @@ class Claude:
                 sources.setdefault(source.url, source)
             if message.stop_reason != "pause_turn":
                 _check_finished(message)
-                return _text(message), list(sources.values())
+                return _final_text(message), list(sources.values())
             # A long search pauses: sending the answer back makes the server carry on.
             messages.append({"role": "assistant", "content": message.content})
         raise ClaudeError("Claude's web search did not finish. Try again later.")
@@ -302,6 +302,21 @@ def _new_http_client() -> Any:
 
 def _text(message: Any) -> str:
     return "".join(block.text for block in message.content if block.type == "text").strip()
+
+
+def _final_text(message: Any) -> str:
+    """The answer after the last search or fetch, without what Claude said while searching."""
+    blocks = list(message.content)
+    last_tool = max(
+        (
+            number
+            for number, block in enumerate(blocks)
+            if block.type not in ("text", "thinking", "redacted_thinking")
+        ),
+        default=-1,
+    )
+    text = "".join(block.text for block in blocks[last_tool + 1 :] if block.type == "text")
+    return text.strip() or _text(message)
 
 
 def _sources(message: Any) -> list[Source]:

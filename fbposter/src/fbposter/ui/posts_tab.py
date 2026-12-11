@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -148,8 +150,13 @@ class PostsTab(QWidget):
             return
 
         def work(_: object) -> list[str]:
-            with session.open_client(page) as client:
-                return delete_post(post.id, client, session.history)
+            remote = session.connect_shared()
+            with (
+                remote if remote is not None else contextlib.nullcontext(),
+                session.open_client(page) as client,
+            ):
+                db = remote.db if remote is not None else None
+                return delete_post(post.id, client, session.history, db)
 
         def done(warnings: list[str]) -> None:
             session.writing = False

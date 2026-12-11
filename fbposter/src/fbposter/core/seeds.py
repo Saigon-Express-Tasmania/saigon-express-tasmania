@@ -3,10 +3,14 @@
 Claude describes each picture once. The descriptions are kept in seeds/descriptions.jsonl, which is
 in git, and nothing but `seeds redo` ever makes one again: not a renamed file, not a re-compressed
 copy from Facebook, and not a change to the prompt or the model below.
+
+In database mode each description also goes to the shared fb_seed_pictures table, with a copy of
+the picture on R2, and the descriptions the admin made there are used too.
 """
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
@@ -15,15 +19,24 @@ from concurrent.futures import CancelledError, Future, ThreadPoolExecutor, as_co
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from PIL.Image import Image
 from pydantic import BaseModel, Field, ValidationError
 
+from fbposter.core import r2
 from fbposter.core.archive import load_posts
 from fbposter.core.claude import Claude, Cost, image_part, price, text_part
 from fbposter.core.config import Paths, Settings
-from fbposter.core.errors import AnswerError, ClaudeError, DeclinedError, SeedError
+from fbposter.core.db import Remote, connect, stored_text
+from fbposter.core.errors import (
+    AnswerError,
+    ClaudeError,
+    DatabaseError,
+    DeclinedError,
+    SeedError,
+    StorageError,
+)
 from fbposter.core.history import append_line, only_one
 from fbposter.core.images import (
     IMAGE_SUFFIXES,
@@ -90,6 +103,8 @@ class Record(BaseModel):
     description: Description | None = None
     # Why there is no description.
     skipped: str | None = None
+    # Where the database keeps a copy of the picture. Never written to descriptions.jsonl.
+    image_url: str | None = Field(default=None, exclude=True)
 
 
 @dataclass(frozen=True)
@@ -115,13 +130,17 @@ class Picture:
 
 @dataclass
 class Seed:
-    """A described picture that is on this computer, with how its posts did."""
+    """A described picture, with how its posts did. When `url` is set, the picture is only in
+    the database, and `path` is where it is saved once it is needed."""
 
     id: str
     path: Path
     description: Description
     reactions: int = 0
     last_posted: datetime | None = None
+    url: str = ""
+    # The CDN's address: `url` is only downloaded from there or from our own website.
+    public_url: str = ""
 
 
 @dataclass
@@ -131,6 +150,10 @@ class Library:
     described: int = 0
     skipped: int = 0
     has_playbook: bool = False
+    # Described pictures that only the database has, such as ones the admin added.
+    remote_only: list[Record] = field(default_factory=list)
+    cache: Path | None = None
+    public_url: str = ""
 
     @property
     def new(self) -> list[Picture]:
@@ -142,22 +165,30 @@ class Library:
         for post in self.posts:
             for photo_id in post.photos:
                 posts.setdefault(photo_id, []).append(post)
+
+        def seed(record: Record, path: Path, files: list[SeedFile], url: str = "") -> Seed:
+            assert record.description is not None
+            ids = {*record.photo_ids, *(item.photo_id for item in files)}
+            used_in = {post.id: post for item in ids if item for post in posts.get(item, [])}
+            times = [post.created_time for post in used_in.values() if post.created_time]
+            return Seed(
+                id=record.id,
+                path=path,
+                description=record.description,
+                reactions=max((post.reactions for post in used_in.values()), default=0),
+                last_posted=max(times, default=None),
+                url=url,
+                public_url=self.public_url,
+            )
+
         found = []
         for picture in self.pictures:
             if picture.record is None or picture.record.description is None:
                 continue
-            ids = {*picture.record.photo_ids, *(item.photo_id for item in picture.files)}
-            used_in = {post.id: post for item in ids if item for post in posts.get(item, [])}
-            times = [post.created_time for post in used_in.values() if post.created_time]
-            found.append(
-                Seed(
-                    id=picture.record.id,
-                    path=picture.best.path,
-                    description=picture.record.description,
-                    reactions=max((post.reactions for post in used_in.values()), default=0),
-                    last_posted=max(times, default=None),
-                )
-            )
+            found.append(seed(picture.record, picture.best.path, picture.files))
+        for record in self.remote_only:
+            if record.description is not None and record.image_url and self.cache is not None:
+                found.append(seed(record, self.cache / f"{record.id}.jpg", [], record.image_url))
         return found
 
 
@@ -186,7 +217,17 @@ class UpdatePlan:
 # Reading what is there
 
 
-def load_records(paths: Paths) -> dict[str, Record]:
+def load_records(paths: Paths, remote: Remote | None = None) -> dict[str, Record]:
+    """Every description by ID: descriptions.jsonl, then in database mode fb_seed_pictures, which
+    wins for the same ID."""
+    records = file_records(paths)
+    if remote is not None:
+        records |= {record.id: record for record in database_records(remote)}
+    return records
+
+
+def file_records(paths: Paths) -> dict[str, Record]:
+    """seeds/descriptions.jsonl. A later line with the same ID wins."""
     try:
         lines = paths.descriptions.read_text(encoding="utf-8").splitlines()
     except FileNotFoundError:
@@ -209,11 +250,52 @@ def load_records(paths: Paths) -> dict[str, Record]:
     return records
 
 
-def scan(paths: Paths, settings: Settings, *, on_step: Step = lambda step: None) -> Library:
+SEED_COLUMNS = (
+    "id,name,sha256,photo_ids,look,source,image_url,image_path,width,height,described_at,model,"
+    "description,skipped,created_at"
+)
+
+
+def database_records(remote: Remote) -> list[Record]:
+    """The described pictures in fb_seed_pictures. Ones still waiting to be described are left
+    out, so a copy on this computer can be described."""
+    records = []
+    for row in remote.db.rows("fb_seed_pictures", columns=SEED_COLUMNS, order="id"):
+        if row.get("description") is None and not row.get("skipped"):
+            continue
+        try:
+            look = row.get("look")
+            records.append(
+                Record(
+                    id=row["id"],
+                    name=row.get("name") or "",
+                    sha256=row["sha256"],
+                    photo_ids=tuple(row.get("photo_ids") or ()),
+                    look=Look(**look) if isinstance(look, dict) else None,
+                    at=row.get("described_at") or row.get("created_at") or datetime.now(UTC),
+                    model=row.get("model"),
+                    description=row.get("description"),
+                    skipped=row.get("skipped"),
+                    image_url=row.get("image_url"),
+                )
+            )
+        except (KeyError, TypeError, ValidationError):
+            # One the admin saved in a shape this app does not know. The rest are fine.
+            continue
+    return records
+
+
+def scan(
+    paths: Paths,
+    settings: Settings,
+    *,
+    on_step: Step = lambda step: None,
+    remote: Remote | None = None,
+) -> Library:
     """Match every image file with its description. Never contacts Claude."""
-    records = load_records(paths)
+    records = load_records(paths, remote)
     matcher = _Matcher(records.values())
-    made_here = _generated_looks(paths)
+    made_here = _generated_looks(paths, remote)
     by_record: dict[str, Picture] = {}
     new: list[Picture] = []
     for item in _read_files(paths, settings, on_step):
@@ -232,13 +314,42 @@ def scan(paths: Paths, settings: Settings, *, on_step: Step = lambda step: None)
         records[picture.record.id] = picture.record
         _save(paths, picture.record)
     described = sum(record.description is not None for record in records.values())
+    remote_only = [
+        record
+        for record in records.values()
+        if record.id not in by_record and record.image_url and record.description is not None
+    ]
     return Library(
         pictures=[*by_record.values(), *new],
-        posts=load_posts(paths),
+        posts=load_posts(paths, remote),
         described=described,
         skipped=len(records) - described,
-        has_playbook=paths.playbook.is_file(),
+        has_playbook=stored_text(remote, "playbook", paths.playbook) is not None,
+        remote_only=remote_only,
+        cache=paths.seed_cache,
+        public_url=remote.public_url if remote is not None else "",
     )
+
+
+def seed_picture(paths: Paths, seed: Seed) -> Path | None:
+    """The file of a seed picture. One that only the database has is downloaded the first time.
+    None when it cannot be had."""
+    if seed.path.is_file():
+        return seed.path
+    if not seed.url:
+        return None
+    content = r2.download(seed.url, seed.public_url)
+    if content is None:
+        return None
+    try:
+        open_image(content)
+    except UnreadableImage:
+        return None
+    seed.path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = seed.path.with_suffix(".tmp")
+    temporary.write_bytes(content)
+    os.replace(temporary, seed.path)
+    return seed.path
 
 
 class _Matcher:
@@ -357,6 +468,8 @@ class UpdateResult:
     described: int
     playbook: bool
     usd: float
+    # What was done here, but could not be shared through the database.
+    problems: tuple[str, ...] = ()
 
     def describe(self) -> str:
         parts = []
@@ -364,7 +477,8 @@ class UpdateResult:
             parts.append(f"{self.described} image{'s' if self.described != 1 else ''} described")
         if self.playbook:
             parts.append("style guide written")
-        return f"Done: {', '.join(parts) or 'nothing was new'}. Cost: US${self.usd:.2f}."
+        text = f"Done: {', '.join(parts) or 'nothing was new'}. Cost: US${self.usd:.2f}."
+        return " ".join([text, *self.problems])
 
 
 def run_update(
@@ -372,13 +486,32 @@ def run_update(
 ) -> UpdateResult:
     """Carry out a plan that the user agreed to."""
     cost = Cost(paths.costs)
-    with Claude(settings.require_claude(), model=settings.claude_model, cost=cost) as claude:
+    remote = connect(paths, settings)
+    problems: list[str] = []
+    with (
+        remote if remote is not None else contextlib.nullcontext(),
+        Claude(settings.require_claude(), model=settings.claude_model, cost=cost) as claude,
+    ):
+        settings = remote.models(settings) if remote is not None else settings
         described = 0
         if plan.images:
-            described = describe_new(paths, settings, claude, limit=plan.images, on_step=on_step)
+            described = describe_new(
+                paths,
+                settings,
+                claude,
+                limit=plan.images,
+                on_step=on_step,
+                remote=remote,
+                problems=problems,
+            )
         if plan.playbook_posts:
-            write_playbook(paths, claude, on_step=on_step)
-    return UpdateResult(described=described, playbook=bool(plan.playbook_posts), usd=cost.usd)
+            write_playbook(paths, claude, on_step=on_step, remote=remote)
+    return UpdateResult(
+        described=described,
+        playbook=bool(plan.playbook_posts),
+        usd=cost.usd,
+        problems=tuple(dict.fromkeys(problems)),
+    )
 
 
 def describe_new(
@@ -388,13 +521,26 @@ def describe_new(
     *,
     limit: int,
     on_step: Step = lambda step: None,
+    remote: Remote | None = None,
+    problems: list[str] | None = None,
 ) -> int:
-    """Describe up to `limit` new pictures and save each answer as it arrives. Returns how many."""
+    """Describe up to `limit` new pictures and save each answer as it arrives. Returns how many.
+
+    In database mode each one is shared as well; what could not be is added to `problems`."""
     with only_one(paths.ai_lock, BUSY):
         # Looked up again inside the lock, in case another run has just finished.
-        library = scan(paths, settings, on_step=on_step)
+        library = scan(paths, settings, on_step=on_step, remote=remote)
         hints = {photo: post.message for post in library.posts for photo in post.photos}
-        return _describe_all(paths, settings, claude, library.new[:limit], hints, on_step)
+        return _describe_all(
+            paths,
+            settings,
+            claude,
+            library.new[:limit],
+            hints,
+            on_step,
+            remote=remote,
+            problems=problems if problems is not None else [],
+        )
 
 
 def _describe_all(
@@ -404,10 +550,15 @@ def _describe_all(
     pictures: list[Picture],
     hints: dict[str, str],
     on_step: Step,
+    *,
+    remote: Remote | None = None,
+    problems: list[str] | None = None,
 ) -> int:
     done = 0
     failure: ClaudeError | None = None
     waiting: set[Future[Record]] = set()
+    of_record: dict[Future[Record], Picture] = {}
+    unshared: list[str] = []
 
     def finish(future: Future[Record], report: Step = on_step) -> None:
         nonlocal done, failure
@@ -424,23 +575,38 @@ def _describe_all(
             return
         _save(paths, record)
         done += 1
+        if remote is not None:
+            try:
+                share_record(remote, paths, record, of_record[future])
+            except (DatabaseError, StorageError) as error:
+                # It is paid for and saved in descriptions.jsonl; `db import` shares it later.
+                unshared.append(error.message)
         report(f"Describing images: {done} of {len(pictures)}")
 
-    with ThreadPoolExecutor(WORKERS) as pool:
-        for picture in pictures:
-            hint = next((hints[f.photo_id] for f in picture.files if f.photo_id in hints), "")
-            waiting.add(pool.submit(_describe, claude, settings.seed_model, picture, hint))
-        try:
-            for future in as_completed(list(waiting)):
-                finish(future)
-        except BaseException:
-            # Stopped by the user: keep the answers that are already paid for.
-            for future in waiting:
-                future.cancel()
-            pool.shutdown()
-            for future in list(waiting):
-                finish(future, lambda step: None)
-            raise
+    try:
+        with ThreadPoolExecutor(WORKERS) as pool:
+            for picture in pictures:
+                hint = next((hints[f.photo_id] for f in picture.files if f.photo_id in hints), "")
+                future = pool.submit(_describe, claude, settings.seed_model, picture, hint)
+                of_record[future] = picture
+                waiting.add(future)
+            try:
+                for future in as_completed(list(waiting)):
+                    finish(future)
+            except BaseException:
+                # Stopped by the user: keep the answers that are already paid for.
+                for future in waiting:
+                    future.cancel()
+                pool.shutdown()
+                for future in list(waiting):
+                    finish(future, lambda step: None)
+                raise
+    finally:
+        if unshared and problems is not None:
+            problems.append(
+                f"{len(unshared)} described picture(s) are only on this computer: {unshared[-1]} "
+                "Run `uv run fbposter db import --apply` to share them."
+            )
     if failure is not None:
         failure.message += (
             f" {done} image{'s were' if done != 1 else ' was'} described and saved, "
@@ -504,8 +670,8 @@ def _record(
     )
 
 
-def _generated_looks(paths: Paths) -> list[tuple[str, Look]]:
-    """Hash and look of every picture fbposter generated.
+def _generated_looks(paths: Paths, remote: Remote | None = None) -> list[tuple[str, Look]]:
+    """Hash and look of every picture fbposter, or the admin's assistant, generated.
 
     They come back from the Page as old posts, but do not show what our food really looks like.
     """
@@ -519,6 +685,13 @@ def _generated_looks(paths: Paths) -> list[tuple[str, Look]]:
             looks += [(image["sha256"], Look(**image["look"])) for image in images]
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             continue
+    if remote is not None:
+        for row in remote.db.rows("fb_posts", columns="id,images", order="id"):
+            for image in row.get("images") or []:
+                try:
+                    looks.append((image["sha256"], Look(**image["look"])))
+                except (KeyError, TypeError):
+                    continue
     return looks
 
 
@@ -537,6 +710,63 @@ def _save(paths: Paths, record: Record) -> None:
         raise SeedError(f"Could not write {paths.descriptions}: {error.strerror}") from None
 
 
+def seed_jpeg(image: Image) -> tuple[bytes, int, int]:
+    """The copy that goes to R2: at most 1280 pixels, JPEG quality 85."""
+    small = shrink(image, r2.SEED_PIXELS)
+    return to_jpeg(small, quality=r2.SEED_QUALITY), small.width, small.height
+
+
+def record_row(record: Record, *, source: str) -> dict[str, Any]:
+    """A description as a row of fb_seed_pictures, without the picture."""
+    look = record.look
+    return {
+        "id": record.id,
+        "name": record.name,
+        "sha256": record.sha256,
+        "photo_ids": list(record.photo_ids),
+        "look": {"thumbnail": look.thumbnail, "width": look.width, "height": look.height}
+        if look
+        else None,
+        "source": source,
+        "described_at": record.at.isoformat(),
+        "model": record.model,
+        "description": record.description.model_dump(mode="json") if record.description else None,
+        "skipped": record.skipped,
+    }
+
+
+def picture_row(remote: Remote, record: Record, file: Path | None, *, source: str) -> dict:
+    """The row, and the picture on R2 unless it shows people: those never go to an image
+    model, so they need no copy there."""
+    row = record_row(record, source=source)
+    row |= {"image_url": None, "image_path": None, "width": None, "height": None}
+    if record.look:
+        row |= {"width": record.look.width, "height": record.look.height}
+    people = record.description is not None and record.description.has_people
+    if file is None or people:
+        return row
+    try:
+        content, width, height = seed_jpeg(open_image(file))
+    except UnreadableImage:
+        return row
+    key = r2.seed_key(record.id)
+    url = remote.storage.upload(key, content, "image/jpeg")
+    return row | {"image_url": url, "image_path": key, "width": width, "height": height}
+
+
+def source_of(paths: Paths, file: Path) -> str:
+    return "archive" if file.parent.resolve() == paths.archive_images.resolve() else "poster"
+
+
+def share_record(remote: Remote, paths: Paths, record: Record, picture: Picture | None) -> None:
+    """Put a description, and the picture, in the shared database."""
+    file = picture.best.path if picture is not None and picture.files else None
+    source = source_of(paths, file) if file is not None else "poster"
+    remote.db.upsert(
+        "fb_seed_pictures", picture_row(remote, record, file, source=source), on_conflict="id"
+    )
+
+
 def find_picture(library: Library, name: str) -> Picture:
     """By ID, file name or Facebook photo ID."""
     for picture in library.pictures:
@@ -549,10 +779,12 @@ def find_picture(library: Library, name: str) -> Picture:
     raise SeedError(f"No image called {name} in the seed folder or the saved posts.")
 
 
-def describe_again(paths: Paths, settings: Settings, claude: Claude, name: str) -> Record:
+def describe_again(
+    paths: Paths, settings: Settings, claude: Claude, name: str, *, remote: Remote | None = None
+) -> Record:
     """The only way to describe a picture a second time."""
     with only_one(paths.ai_lock, BUSY):
-        library = scan(paths, settings)
+        library = scan(paths, settings, remote=remote)
         picture = find_picture(library, name)
         hints = {photo: post.message for post in library.posts for photo in post.photos}
         hint = next((hints[f.photo_id] for f in picture.files if f.photo_id in hints), "")
@@ -561,6 +793,8 @@ def describe_again(paths: Paths, settings: Settings, claude: Claude, name: str) 
             # Replaces the earlier line, even if a larger copy of the file has turned up since.
             record = record.model_copy(update={"id": picture.record.id})
         _save(paths, record)
+        if remote is not None:
+            share_record(remote, paths, record, picture)
         return record
 
 
@@ -591,10 +825,16 @@ class Playbook(BaseModel):
     best_posts: list[str] = Field(description="Post IDs, best first.")
 
 
-def write_playbook(paths: Paths, claude: Claude, *, on_step: Step = lambda step: None) -> None:
-    """Condense the saved posts into seeds/playbook.md."""
+def write_playbook(
+    paths: Paths,
+    claude: Claude,
+    *,
+    on_step: Step = lambda step: None,
+    remote: Remote | None = None,
+) -> None:
+    """Condense the saved posts into seeds/playbook.md, and in database mode fb_config too."""
     with only_one(paths.ai_lock, BUSY):
-        posts = {post.id: post for post in _playbook_posts(load_posts(paths))}
+        posts = {post.id: post for post in _playbook_posts(load_posts(paths, remote))}
         if not posts:
             raise SeedError("There are no saved posts with text yet. Fetch the old posts first.")
         on_step(f"Writing the style guide from {len(posts)} old posts")
@@ -612,12 +852,14 @@ def write_playbook(paths: Paths, claude: Claude, *, on_step: Step = lambda step:
             for post in best[:BEST_POSTS]
         )
         today = f"{datetime.now():%Y-%m-%d}"
-        _write(
-            paths.playbook,
+        text = (
             f"<!-- Made from {len(posts)} old posts by `fbposter seeds update` on {today}. You can "
             "edit it: it is only replaced when you run `seeds update --playbook`. -->\n\n"
-            f"{answer.guide.strip()}\n\n## Good posts, word for word\n\n{examples}\n",
+            f"{answer.guide.strip()}\n\n## Good posts, word for word\n\n{examples}\n"
         )
+        _write(paths.playbook, text)
+        if remote is not None:
+            remote.set_config("playbook", text)
 
 
 def _playbook_posts(posts: list[OldPost]) -> list[OldPost]:

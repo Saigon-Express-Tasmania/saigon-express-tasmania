@@ -114,7 +114,9 @@ export function changeRowFromLog(log: ChangeLogRow): ChangeRow {
         ? 'insert'
         : 'update';
   const tags =
-    log.table_name === 'product_customization_options' || log.table_name === 'product_customizations'
+    log.table_name === 'fb_posts'
+      ? []
+      : log.table_name === 'product_customization_options' || log.table_name === 'product_customizations'
       ? ['product-customizations']
       : log.table_name === 'categories' || log.table_name === 'product_categories'
         ? ['categories', ...ALL_PRODUCT_TAGS]

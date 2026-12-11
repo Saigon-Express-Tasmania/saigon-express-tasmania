@@ -15,7 +15,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 from urllib.parse import quote, urlsplit
 
 import httpx
@@ -24,8 +24,11 @@ from PIL import Image
 from pydantic import BaseModel, SecretStr, ValidationError
 
 from fbposter.core.config import Paths, Settings
-from fbposter.core.errors import ShopError
+from fbposter.core.errors import DatabaseError, ShopError
 from fbposter.core.images import UnreadableImage, open_image, shrink, to_jpeg
+
+if TYPE_CHECKING:
+    from fbposter.core.db import Remote
 
 MAX_AGE = timedelta(days=1)
 DEFAULT_SITE = "https://saigonexpress.com.au"
@@ -243,10 +246,12 @@ def shop_data(
     now: datetime | None = None,
     again: bool = False,
     on_step: Callable[[str], None] = lambda step: None,
+    remote: Remote | None = None,
 ) -> tuple[ShopData | None, list[str]]:
     """What the website sells, read at most once a day, and what went wrong reading it.
 
     A failure is not fatal: the last copy is used, or none, and the posts are planned without it.
+    In database mode the sales totals come from the database's fb_product_sales().
     """
     now = now or datetime.now(UTC)
     saved = load_shop(paths)
@@ -262,7 +267,7 @@ def shop_data(
             "SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY under File > Settings > Website."
         ]
     try:
-        fresh = read_shop(link, now=now, on_step=on_step)
+        fresh = read_shop(link, now=now, on_step=on_step, remote=remote)
     except ShopError as error:
         if saved:
             return saved, [f"{error} Using what was read on {saved.fetched_at.date()}."]
@@ -283,6 +288,7 @@ def read_shop(
     *,
     now: datetime | None = None,
     on_step: Callable[[str], None] = lambda step: None,
+    remote: Remote | None = None,
 ) -> ShopData:
     """Everything, straight from the website. Raises ShopError when the menu cannot be read."""
     now = now or datetime.now(UTC)
@@ -303,7 +309,13 @@ def read_shop(
     _match_store_pages(stores, pages)
 
     orders_counted = None
-    if link.service_key is None:
+    if remote is not None:
+        on_step("Counting what sold in the last 90 days")
+        try:
+            orders_counted = _add_shared_sales(remote, dishes)
+        except DatabaseError as error:
+            problems.append(f"Sales totals were not read. {error.message}")
+    elif link.service_key is None:
         problems.append(
             "Sales totals were not read: SUPABASE_SERVICE_ROLE_KEY is not set. Posts are "
             "planned without knowing what sells."
@@ -587,6 +599,29 @@ def _add_sales(database: _Database, dishes: list[Dish], now: datetime) -> int:
         dish.sold_90 = round(sold_90.get(dish.id, 0))
         dish.requested_90 = round(requested.get(dish.id, 0))
     return len(orders)
+
+
+def _add_shared_sales(remote: Remote, dishes: list[Dish]) -> int:
+    """The same totals as _add_sales, worked out by the database's fb_product_sales(), which
+    reads no order rows out: only quantities per product."""
+    body = remote.db.rpc("fb_product_sales", {"p_days": SALES_DAYS, "p_recent_days": RECENT_DAYS})
+    if not isinstance(body, dict) or not isinstance(body.get("products"), list):
+        raise DatabaseError("fb_product_sales sent something unexpected.")
+    totals: dict[int, tuple[int, int, int]] = {}
+    for item in body["products"]:
+        if not isinstance(item, dict):
+            continue
+        product = _number(item.get("product_id"))
+        if product is None:
+            continue
+        totals[product] = (
+            _number(item.get("sold_30")) or 0,
+            _number(item.get("sold_90")) or 0,
+            _number(item.get("requested_90")) or 0,
+        )
+    for dish in dishes:
+        dish.sold_30, dish.sold_90, dish.requested_90 = totals.get(dish.id, (0, 0, 0))
+    return _number(body.get("orders_counted")) or 0
 
 
 def _count_order(

@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import httpx
 from PySide6.QtCore import QSize, Qt, QUrl
@@ -33,9 +37,18 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from fbposter.core import posts as fb_posts
+from fbposter.core.db import Remote
 from fbposter.core.drafts import DraftEntry, list_drafts, load_draft, set_schedule
-from fbposter.core.errors import DuplicateError, FbPosterError
-from fbposter.core.generate import GeneratedPost, GenerateResult, load_info, reject_draft
+from fbposter.core.errors import ConfigError, DraftError, DuplicateError, FbPosterError
+from fbposter.core.generate import (
+    GeneratedPost,
+    GenerateResult,
+    info_of,
+    load_info,
+    rechecked_warnings,
+    reject_draft,
+)
 from fbposter.core.models import (
     Draft,
     DraftStatus,
@@ -45,7 +58,14 @@ from fbposter.core.models import (
     PostResult,
     describe_schedule,
 )
-from fbposter.core.publisher import build_plan, confirmation_text, dry_run, publish_live
+from fbposter.core.publisher import (
+    build_plan,
+    confirmation_text,
+    dry_run,
+    publish_db_post,
+    publish_live,
+)
+from fbposter.core.shop import load_shop
 from fbposter.ui.session import Session
 from fbposter.ui.workers import Step
 
@@ -172,12 +192,20 @@ class DraftsTab(QWidget):
     # Draft list
 
     def reload(self, select: Path | None = None) -> None:
-        """Read drafts/ again in the background. Keeps the selection unless `select` is given."""
-        paths, history = self._session.paths, self._session.history
-        self._session.runner.start(
-            lambda _: list_drafts(paths, history),
-            done=lambda entries: self._fill(entries, select),
-            error=self._list_failed,
+        """Read the drafts again in the background: drafts/, and in database mode the shared
+        database. Keeps the selection unless `select` is given."""
+        session = self._session
+        paths, history = session.paths, session.history
+
+        def work(_: Step) -> list[DraftEntry]:
+            remote = session.connect_shared()
+            if remote is None:
+                return list_drafts(paths, history)
+            with remote:
+                return fb_posts.list_shared(paths, history, remote.db)
+
+        session.runner.start(
+            work, done=lambda entries: self._fill(entries, select), error=self._list_failed
         )
 
     def show_generated(self, result: GenerateResult | None) -> None:
@@ -194,12 +222,13 @@ class DraftsTab(QWidget):
             broken = entry.draft is None and not entry.archived
             status = f"{entry.status} (has errors)" if broken else str(entry.status)
             item = QTreeWidgetItem([entry.path.name, status])
-            item.setToolTip(0, entry.path.name)
+            shared = " (in the shared database)" if entry.post else ""
+            item.setToolTip(0, f"{entry.path.name}{shared}")
             item.setData(0, Qt.ItemDataRole.UserRole, entry)
             if broken:
                 item.setForeground(1, QColor(RED))
             self.tree.addTopLevelItem(item)
-            if entry.path == wanted:
+            if _same(entry, wanted):
                 current = item
         self.tree.setCurrentItem(current)
         self.tree.blockSignals(False)
@@ -225,14 +254,18 @@ class DraftsTab(QWidget):
         if entry is None:
             self.details.setText("Select a draft to preview it.")
         elif draft is None:
-            self.details.setText(f"{entry.path.name}\nThis file cannot be published yet.")
+            self.details.setText(f"{entry.path.name}\nThis draft cannot be published yet.")
         else:
             when = describe_schedule(draft.schedule) if draft.schedule else "now"
-            label = "Publish" if entry.status is DraftStatus.DRAFT else "Schedule"
+            label = "Publish" if _publishable(entry) else "Schedule"
             timing = f"{label}: {when}" if draft.schedule or label == "Publish" else "Not scheduled"
-            self.details.setText(f"{entry.path.name}\nType: {draft.type}    {timing}")
+            status = f"    Status: {entry.status}" if entry.post and not _publishable(entry) else ""
+            self.details.setText(f"{entry.path.name}\nType: {draft.type}    {timing}{status}")
 
-        self._info = load_info(self._session.paths, entry.path) if entry else None
+        if entry is not None and entry.post is not None:
+            self._info = info_of(entry.post)
+        else:
+            self._info = load_info(self._session.paths, entry.path) if entry else None
         self.about.setVisible(self._info is not None)
         self.about.setText(_about(self._info) if self._info else "")
 
@@ -300,15 +333,27 @@ class DraftsTab(QWidget):
             entry is not None
             and entry.draft is not None
             and not entry.archived
-            and entry.status is DraftStatus.DRAFT
+            and _publishable(entry)
         )
         self.publish_button.setEnabled(idle and ready and (page is not None or not live))
         self.publish_button.setText("Publish live" if live else "Publish (dry run)")
         self.refresh_button.setEnabled(idle)
         self.generate_button.setEnabled(not self._session.ai_busy)
         waiting = entry is not None and not entry.archived
-        self.file_button.setVisible(waiting)
-        rejectable = waiting and self._info is not None and entry.status is DraftStatus.DRAFT
+        shared = entry is not None and entry.post is not None
+        self.file_button.setVisible(waiting and (not shared or _publishable(entry)))
+        self.file_button.setText("Edit text..." if shared else "Open file")
+        self.file_button.setToolTip(
+            "Change the text in the shared database"
+            if shared
+            else "Edit the text, then press Refresh"
+        )
+        self.reject_button.setToolTip(
+            "Mark it rejected in the shared database and do not suggest it again"
+            if shared
+            else "Move it to data/rejected and do not suggest it again"
+        )
+        rejectable = waiting and self._info is not None and _publishable(entry)
         self.reject_button.setVisible(rejectable)
         self.reason.setVisible(rejectable)
         self.schedule_button.setVisible(
@@ -341,8 +386,34 @@ class DraftsTab(QWidget):
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
 
     def _open_file(self) -> None:
-        if self._selected is not None:
-            _open(self._selected.path)
+        entry = self._selected
+        if entry is None:
+            return
+        if entry.post is None:
+            _open(entry.path)
+            return
+        post = entry.post
+        text = self._session.edit_text(self, f"Edit {post.name}", post.caption)
+        if text is None or text.strip() == post.caption.strip():
+            return
+        info, paths = self._info, self._session.paths
+
+        def change(remote: Remote) -> object:
+            current = fb_posts.get(remote.db, post.id)
+            if current is None:
+                raise DraftError(f"{post.name} is no longer in the database.")
+            warnings: list[str] = []
+            if info is not None:
+                warnings = rechecked_warnings(
+                    info,
+                    current.caption,
+                    text.strip(),
+                    load_shop(paths),
+                    link_card=current.post_type == "link",
+                )
+            return fb_posts.set_caption(remote.db, current, text.strip(), warnings)
+
+        self._change_shared(change, "Not changed", "The text was changed.", entry.path)
 
     def _open_image(self, item: QListWidgetItem) -> None:
         image: ImageRef = item.data(Qt.ItemDataRole.UserRole)
@@ -353,6 +424,17 @@ class DraftsTab(QWidget):
 
     def _on_reject(self) -> None:
         if self._selected is None:
+            return
+        post = self._selected.post
+        if post is not None:
+            reason = self.reason.text()
+            self.reason.clear()
+
+            def reject(remote: Remote) -> object:
+                return fb_posts.reject(remote.db, post, reason, now=datetime.now(UTC))
+
+            self._show(None)
+            self._change_shared(reject, "Not rejected", "Rejected. It is not suggested again.")
             return
         try:
             moved = reject_draft(self._session.paths, self._selected.path, self.reason.text())
@@ -368,14 +450,54 @@ class DraftsTab(QWidget):
         entry, info = self._selected, self._info
         if entry is None or info is None or info.suggested_time is None:
             return
+        when = describe_schedule(info.suggested_time)
+        if entry.post is not None:
+            post, suggested = entry.post, info.suggested_time
+
+            def schedule(remote: Remote) -> object:
+                return fb_posts.set_schedule(remote.db, post, suggested, now=datetime.now(UTC))
+
+            self._change_shared(
+                schedule,
+                "Not scheduled",
+                f"It will be scheduled for {when} when you publish it.",
+                entry.path,
+            )
+            return
         try:
             set_schedule(entry.path, info.suggested_time)
         except FbPosterError as error:
             self._show_output("Not scheduled", error.message, RED)
             return
-        when = describe_schedule(info.suggested_time)
         self._show_output(f"It will be scheduled for {when} when you publish it.", "")
         self.reload(entry.path)
+
+    def _change_shared(
+        self,
+        work: Callable[[Remote], object],
+        failed_title: str,
+        done_text: str,
+        select: Path | None = None,
+    ) -> None:
+        """Change a post in the shared database in the background, then list the drafts again."""
+        session = self._session
+
+        def run(_: Step) -> object:
+            with _shared(session) as remote:
+                return work(remote)
+
+        def done(_: object) -> None:
+            session.writing = False
+            self._show_output(done_text, "")
+            self.reload(select)
+
+        def failed(error: FbPosterError) -> None:
+            session.writing = False
+            self._show_output(failed_title, error.message, RED)
+            self.reload(select)
+
+        session.writing = True
+        session.runner.start(run, done=done, error=failed)
 
     def _open_link(self) -> None:
         draft = self._selected.draft if self._selected else None
@@ -387,7 +509,10 @@ class DraftsTab(QWidget):
         if entry is None or entry.draft is None:
             return
         if not self.live.isChecked():
-            self._dry_run(entry.path, page)
+            if entry.post is not None:
+                self._dry_run_shared(entry.post, page)
+            else:
+                self._dry_run(entry.path, page)
         elif page is not None:
             text = (
                 f"This posts to Facebook for real.\n\n{confirmation_text(entry.draft, page.name)}"
@@ -396,7 +521,7 @@ class DraftsTab(QWidget):
                 warnings = "\n".join(f"• {item}" for item in self._info.warnings)
                 text += f"\n\nCheck these first:\n{warnings}"
             if self._session.confirm(self, "Publish this draft?", text, "Publish"):
-                self._publish(entry.draft, page, allow_duplicate=False)
+                self._publish(entry.draft, page, allow_duplicate=False, post=entry.post)
 
     def _dry_run(self, path: Path, page: PageInfo | None) -> None:
         try:
@@ -412,10 +537,52 @@ class DraftsTab(QWidget):
             json.dumps(result.requests, indent=2, ensure_ascii=False),
         )
 
-    def _publish(self, draft: Draft, page: PageInfo, *, allow_duplicate: bool) -> None:
+    def _dry_run_shared(self, post: fb_posts.DbPost, page: PageInfo | None) -> None:
+        session = self._session
+
+        def work(_: Step) -> PostResult:
+            # Read it again, in case it was changed in the admin after the list was loaded.
+            with _shared(session) as remote:
+                current = fb_posts.get(remote.db, post.id)
+            if current is None:
+                raise DraftError(f"{post.name} is no longer in the database.")
+            draft = fb_posts.ready_draft(current, now=datetime.now(UTC))
+            return dry_run(build_plan(draft, page.id if page else None))
+
+        def done(result: PostResult) -> None:
+            self._show_output(
+                "Dry run. Nothing was sent. This is what a live publish would send:",
+                json.dumps(result.requests, indent=2, ensure_ascii=False),
+            )
+
+        def failed(error: FbPosterError) -> None:
+            self._show_output("Not ready to publish", error.message, RED)
+            self.reload()
+
+        session.runner.start(work, done=done, error=failed)
+
+    def _publish(
+        self,
+        draft: Draft,
+        page: PageInfo,
+        *,
+        allow_duplicate: bool,
+        post: fb_posts.DbPost | None = None,
+    ) -> None:
         session = self._session
 
         def work(step: Step) -> PostResult:
+            if post is not None:
+                with _shared(session) as remote, session.open_client(page) as client:
+                    return publish_db_post(
+                        build_plan(draft, page.id),
+                        post,
+                        client,
+                        session.paths,
+                        remote.db,
+                        allow_duplicate=allow_duplicate,
+                        on_step=step,
+                    )
             with session.open_client(page) as client:
                 return publish_live(
                     build_plan(draft, page.id),
@@ -431,7 +598,7 @@ class DraftsTab(QWidget):
             if isinstance(error, DuplicateError) and not allow_duplicate:
                 text = f"{error.message}\n\nPublishing again may create a second post."
                 if session.confirm(self, "Possible duplicate", text, "Publish anyway"):
-                    self._publish(draft, page, allow_duplicate=True)
+                    self._publish(draft, page, allow_duplicate=True, post=post)
                     return
             self._show_output("Not published", error.message, RED)
             if error.kind == "outcome_unknown":
@@ -460,6 +627,31 @@ class DraftsTab(QWidget):
         title = "Scheduled" if result.outcome is Outcome.SCHEDULED else "Published"
         self._show_output(f"{title}: {result.draft}", "\n".join(lines))
         self._session.posts_changed.emit()
+
+
+def _publishable(entry: DraftEntry) -> bool:
+    """A draft, or a post in the database whose last try failed for sure."""
+    if entry.status is DraftStatus.DRAFT:
+        return True
+    return entry.post is not None and entry.status is DraftStatus.FAILED
+
+
+def _same(entry: DraftEntry, wanted: Path | None) -> bool:
+    if wanted is None:
+        return False
+    if entry.post is not None:
+        return wanted.name in (entry.post.name, f"{entry.post.name}.md")
+    return entry.path == wanted
+
+
+@contextmanager
+def _shared(session: Any) -> Iterator[Remote]:
+    """The shared database, on a worker thread."""
+    remote = session.connect_shared()
+    if remote is None:
+        raise ConfigError("The shared database is not set up any more. Press Refresh.")
+    with remote:
+        yield remote
 
 
 def _open(path: Path) -> None:
@@ -515,6 +707,8 @@ def _read_only_box() -> QPlainTextEdit:
 def _raw_text(entry: DraftEntry | None) -> str:
     if entry is None:
         return ""
+    if entry.post is not None:
+        return entry.post.caption
     try:
         return entry.path.read_text(encoding="utf-8-sig", errors="replace")
     except OSError:

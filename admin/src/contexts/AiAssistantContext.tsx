@@ -3,7 +3,7 @@
  * changes. Each model step goes through the admin-ai Edge Function; tools run here, in the
  * browser, with the admin's own Supabase session.
  */
-import { createContext, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { useStorage } from '@/hooks/useStorage';
 import { streamChatStep, type ChatStepResult } from '@/lib/ai/api';
@@ -144,6 +144,11 @@ export function AiAssistantProvider({ children }: { children: ReactNode }) {
   const [autoApply, setAutoApplyState] = useState(false);
   const [conversationId, setConversationId] = useState(newConversationId);
   const [items, setItems] = useState<ChatItem[]>([]);
+  // Read by tools while a reply runs.
+  const itemsRef = useRef<ChatItem[]>([]);
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
   const [proposals, setProposals] = useState<Record<string, ChangeSet>>({});
   const [proposalBusy, setProposalBusy] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
@@ -279,6 +284,7 @@ export function AiAssistantProvider({ children }: { children: ReactNode }) {
         autoApply: autoApplySnapshot,
         interactionId: options.interactionId,
         signal: options.signal,
+        adminMessages: itemsRef.current.flatMap((item) => (item.kind === 'user' ? [item.text] : [])),
         uploadMedia,
         reportCost: addCost,
         propose: async ({ tool, summary, rows }) => {
@@ -542,7 +548,7 @@ export function AiAssistantProvider({ children }: { children: ReactNode }) {
       loopRef.current = (async () => {
         try {
           if (!systemRef.current) {
-            setStatus('Reading the catalogue…');
+            setStatus(scope.loadingLabel ?? 'Reading the catalogue…');
             systemRef.current = await scope.buildSystem();
           }
           if (!titleRef.current) titleRef.current = trimmed.slice(0, 80);

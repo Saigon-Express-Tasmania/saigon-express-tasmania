@@ -770,3 +770,68 @@ def test_stop_and_no_closing_meanwhile(studio: Studio, ui: Window) -> None:
     assert "Stopped" in ui.window.ai_bar.status.text()
     assert studio.gemini.call_count == 0
     assert ui.window.settings_action.isEnabled()
+
+
+@respx.mock
+def test_drafts_in_the_shared_database(
+    configured: Paths, ui: Window, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from fakedb import FakeRest
+    from fbposter.core.generate import GeneratedPost
+
+    mock_page()
+    rest = FakeRest(respx)
+    when = (datetime.now(ZONE) + timedelta(days=2)).replace(second=0, microsecond=0)
+    info = GeneratedPost(
+        name="auto-2026-12-07-hello",
+        created_at=datetime.now(UTC),
+        topic="Hello",
+        trend="t",
+        caption="Hello",
+        suggested_time=when,
+        warnings=["Check the photo"],
+    )
+    rest.add(
+        "fb_posts",
+        name=info.name,
+        post_type="text",
+        caption="Hello",
+        origin="fbposter",
+        generated=info.model_dump(mode="json"),
+    )
+    rest.add("fb_posts", name="sent-by-the-admin", post_type="text", status="published")
+    monkeypatch.setattr(ui.session, "connect_shared", rest.remote)
+    ui.session.edit_text = lambda parent, title, text: f"{text} again"
+    (configured.drafts / "mine.md").write_text("---\ntype: text\n---\nBy hand\n", "utf-8")
+    ui.start()
+    assert ui.statuses() == {
+        info.name: "draft",
+        "mine.md": "draft",
+        "sent-by-the-admin": "published",
+    }
+
+    ui.select(info.name)
+    assert "Check the photo" in ui.drafts.issues.text()
+    assert ui.drafts.file_button.text() == "Edit text..."
+    ui.drafts.file_button.click()
+    ui.wait()
+    assert rest.tables["fb_posts"][0]["caption"] == "Hello again"
+    assert ui.drafts.message.toPlainText() == "Hello again"
+
+    ui.drafts.publish_button.click()
+    ui.wait()
+    assert '"message": "Hello again"' in ui.drafts.output.toPlainText()
+
+    ui.drafts.schedule_button.click()
+    ui.wait()
+    saved = datetime.fromisoformat(rest.tables["fb_posts"][0]["schedule_at"])
+    assert saved == when
+    assert ui.drafts.schedule_button.isHidden()
+
+    ui.drafts.reason.setText("Not this week")
+    QTest.keyClick(ui.drafts.reason, Qt.Key.Key_Return)
+    ui.wait()
+    row = rest.tables["fb_posts"][0]
+    assert (row["status"], row["reject_reason"]) == ("rejected", "Not this week")
+    assert info.name not in ui.statuses()
+    assert not (configured.rejected / f"{info.name}.md").exists()

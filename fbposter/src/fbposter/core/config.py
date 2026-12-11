@@ -155,6 +155,25 @@ class Paths:
         """The website's own settings. Only its public database address and key are read."""
         return self.site / ".env.local"
 
+    @property
+    def admin_env(self) -> tuple[Path, ...]:
+        """The admin's settings, in the order Vite reads them: a later file wins.
+
+        Only its R2 storage settings are read, when fbposter's .env has none."""
+        admin = self.site / "admin"
+        return (admin / ".env", admin / ".env.local")
+
+    @property
+    def seed_cache(self) -> Path:
+        """Seed pictures that are only in the database, downloaded the first time one is drawn
+        from."""
+        return self.data / "seed-cache"
+
+    @property
+    def trend_files(self) -> Path:
+        """The keyword tool's dated copies of its results."""
+        return self.trends.parent
+
 
 def project_paths() -> Paths:
     """The fbposter folder, whatever the current directory is.
@@ -206,8 +225,21 @@ class Settings(BaseSettings):
     # the public values in the website's .env.local are used.
     supabase_url: str | None = None
     supabase_publishable_key: str | None = None
-    # Only for sales totals. It can read and change everything in the database.
+    # Sales totals, and the database mode below. It can read and change everything in the
+    # database.
     supabase_service_role_key: SecretStr | None = None
+
+    # Cloudflare R2, where the CDN's files are. When these are empty, the admin's VITE_R2_ values
+    # (../admin/.env, ../admin/.env.local) are used.
+    r2_account_id: str | None = None
+    r2_access_key_id: SecretStr | None = None
+    r2_secret_access_key: SecretStr | None = None
+    r2_bucket: str | None = None
+    r2_public_url: str | None = None
+    # "off" keeps everything in local files even when the database and R2 are set up.
+    fbposter_database: str | None = None
+    # The model that checks images. Empty: CLAUDE_MODEL. The database's fb_config can set it too.
+    check_model: str | None = None
 
     @field_validator("fb_app_id", "fb_page_id")
     @classmethod
@@ -222,6 +254,8 @@ class Settings(BaseSettings):
         "anthropic_api_key",
         "gemini_api_key",
         "supabase_service_role_key",
+        "r2_access_key_id",
+        "r2_secret_access_key",
     )
     @classmethod
     def _token_is_one_word(cls, value: SecretStr | None) -> SecretStr | None:
@@ -235,6 +269,36 @@ class Settings(BaseSettings):
     def _key_is_one_word(cls, value: str | None) -> str | None:
         if value is not None and not re.fullmatch(r"[!-~]+", value):
             raise ValueError("contains spaces or unexpected characters; paste it again")
+        return value
+
+    @field_validator("r2_account_id", "r2_bucket")
+    @classmethod
+    def _plain_name(cls, value: str | None) -> str | None:
+        # Both become part of a web address.
+        if value is not None and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]*", value):
+            raise ValueError("must be letters, digits, dots and dashes only")
+        return value
+
+    @field_validator("r2_public_url")
+    @classmethod
+    def _public_address(cls, value: str | None) -> str | None:
+        address = r"https://[A-Za-z0-9.-]+(:[0-9]+)?(/\S*)?"
+        if value is not None and not re.fullmatch(address, value):
+            raise ValueError("must look like https://cdn.example.com")
+        return value.rstrip("/") if value else value
+
+    @field_validator("fbposter_database")
+    @classmethod
+    def _on_or_off(cls, value: str | None) -> str | None:
+        if value is not None and value.strip().lower() not in ("on", "off"):
+            raise ValueError("must be on or off")
+        return value.strip().lower() if value else value
+
+    @field_validator("check_model")
+    @classmethod
+    def _optional_model_name(cls, value: str | None) -> str | None:
+        if value is not None and not re.fullmatch(r"[a-z0-9][a-z0-9.-]*", value):
+            raise ValueError("must be a model name such as claude-opus-5-5")
         return value
 
     @field_validator("supabase_url")

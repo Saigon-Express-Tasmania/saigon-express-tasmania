@@ -1,4 +1,8 @@
-"""A local copy of the Page's old posts: their texts, reactions and photos. Only reads."""
+"""A local copy of the Page's old posts: their texts, reactions and photos. Only reads the Page.
+
+In database mode the posts are also kept in the shared fb_archive_posts table, which the admin
+fills too, and read from there.
+"""
 
 from __future__ import annotations
 
@@ -8,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
 import httpx
@@ -17,6 +22,11 @@ from fbposter.core.config import Paths
 from fbposter.core.errors import SeedError
 from fbposter.core.graph import GraphClient
 from fbposter.core.models import OldPost
+
+if TYPE_CHECKING:
+    from fbposter.core.db import Remote
+
+ARCHIVE_COLUMNS = "id,message,created_time,permalink,reactions,comments,shares,photos,fetched_at"
 
 DEFAULT_MONTHS = 24
 MAX_PHOTO_BYTES = 25 * 1024 * 1024
@@ -30,8 +40,21 @@ class FetchResult:
     failed_photos: int
 
 
-def load_posts(paths: Paths) -> list[OldPost]:
-    """The saved posts, newest first."""
+def load_posts(paths: Paths, remote: Remote | None = None) -> list[OldPost]:
+    """The saved posts, newest first: from the database in database mode when it has any."""
+    if remote is not None:
+        rows = remote.db.select(
+            "fb_archive_posts", columns=ARCHIVE_COLUMNS, order="created_time.desc.nullslast,id"
+        )
+        posts = []
+        for row in rows:
+            link = row.get("permalink") or f"https://www.facebook.com/{row.get('id')}"
+            try:
+                posts.append(OldPost.model_validate({**row, "permalink": link}))
+            except ValidationError:
+                continue
+        if posts:
+            return posts
     try:
         lines = paths.archive_posts.read_text(encoding="utf-8").splitlines()
         return [OldPost.model_validate_json(line) for line in lines if line.strip()]
@@ -55,6 +78,7 @@ def fetch_old_posts(
     months: int | None = DEFAULT_MONTHS,
     now: datetime | None = None,
     on_step: Callable[[str], None] = lambda step: None,
+    remote: Remote | None = None,
 ) -> FetchResult:
     """Save the posts of the last `months` months (None: all of them) and the photos we miss."""
     oldest = None
@@ -63,16 +87,24 @@ def fetch_old_posts(
     saved = {post.id: post for post in load_posts(paths)}
     known = len(saved)
     addresses: dict[str, str] = {}
+    fresh: list[OldPost] = []
     on_step("Reading old posts")
     for number, (post, photos) in enumerate(client.old_posts(page_id), start=1):
         if oldest and post.created_time and post.created_time < oldest:
             break
         # Posts we have are read again too, because their reactions change.
         saved[post.id] = post
+        fresh.append(post)
         addresses |= photos
         if number % 50 == 0:
             on_step(f"Reading old posts: {number} so far")
     _save_posts(paths, list(saved.values()))
+    if remote is not None:
+        remote.db.upsert(
+            "fb_archive_posts",
+            [archive_row(post, now or datetime.now(UTC)) for post in fresh],
+            on_conflict="id",
+        )
 
     missing = {
         photo_id: url
@@ -95,6 +127,21 @@ def fetch_old_posts(
         new_photos=downloaded,
         failed_photos=len(missing) - downloaded,
     )
+
+
+def archive_row(post: OldPost, fetched_at: datetime) -> dict[str, Any]:
+    """A post as a row of fb_archive_posts."""
+    return {
+        "id": post.id,
+        "message": post.message,
+        "created_time": post.created_time.isoformat() if post.created_time else None,
+        "permalink": post.permalink,
+        "reactions": post.reactions,
+        "comments": post.comments,
+        "shares": post.shares,
+        "photos": list(post.photos),
+        "fetched_at": fetched_at.isoformat(),
+    }
 
 
 def _save_posts(paths: Paths, posts: list[OldPost]) -> None:

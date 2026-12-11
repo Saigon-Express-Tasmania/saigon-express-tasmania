@@ -8,7 +8,7 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2.107.0";
 export type InteractionRow = {
   conversation_id?: string | null;
   user_id: string;
-  kind: "chat" | "image" | "config";
+  kind: "chat" | "image" | "config" | "task";
   scope?: string | null;
   provider: "anthropic" | "gemini";
   model?: string;

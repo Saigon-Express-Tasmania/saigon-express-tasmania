@@ -6,7 +6,9 @@ import getpass
 import json
 import os
 import sys
-from datetime import datetime
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Annotated, Any
 
@@ -16,10 +18,12 @@ from rich.console import Console
 from rich.table import Table
 from rich.text import Text
 
-from fbposter.core import auth, generate, seeds
+from fbposter.core import auth, dbimport, generate, seeds
+from fbposter.core import posts as fb_posts
 from fbposter.core.archive import DEFAULT_MONTHS, fetch_old_posts
 from fbposter.core.claude import Claude, spending
 from fbposter.core.config import (
+    Paths,
     Settings,
     load_settings,
     project_paths,
@@ -27,6 +31,7 @@ from fbposter.core.config import (
     save_env,
     settings_or_defaults,
 )
+from fbposter.core.db import Remote, connect, mode
 from fbposter.core.drafts import load_draft, resolve_draft
 from fbposter.core.errors import (
     EXIT_OK,
@@ -40,12 +45,13 @@ from fbposter.core.errors import (
 )
 from fbposter.core.graph import GraphClient, require_post_id
 from fbposter.core.history import History
-from fbposter.core.models import PostResult, TokenInfo, describe_schedule
+from fbposter.core.models import PostResult, PublishPlan, TokenInfo, describe_schedule
 from fbposter.core.publisher import (
     build_plan,
     confirmation_text,
     delete_post,
     dry_run,
+    publish_db_post,
     publish_live,
 )
 from fbposter.core.sources import what_is_known
@@ -63,6 +69,11 @@ seeds_app = typer.Typer(
     help="Old posts and pictures that new posts are based on.", no_args_is_help=True
 )
 app.add_typer(seeds_app, name="seeds")
+db_app = typer.Typer(
+    help="The database the drafts and seeds are shared through with the admin.",
+    no_args_is_help=True,
+)
+app.add_typer(db_app, name="db")
 
 
 class ImageShape(StrEnum):
@@ -91,25 +102,41 @@ VerboseOption = Annotated[
     bool, typer.Option("--verbose", "-v", help="Show Meta's own error, with tokens removed.")
 ]
 YesOption = Annotated[bool, typer.Option("--yes", help="Do not ask before using Claude.")]
-DraftArgument = Annotated[str, typer.Argument(help="A file in drafts/, with or without .md")]
+DraftArgument = Annotated[
+    str,
+    typer.Argument(
+        help="A draft in the shared database by its name, or a file in drafts/ (with or without "
+        ".md)"
+    ),
+]
 
 
 @app.command()
 def check(as_json: JsonOption = False, verbose: VerboseOption = False) -> None:
     """Verify the settings and token, and show which Page they belong to."""
-    settings = load_settings(project_paths())
+    paths = project_paths()
+    settings = load_settings(paths)
     result = auth.check_page(settings)
+    database = mode(paths, settings)
     if as_json:
-        _print_json({"ok": True, **result.model_dump(mode="json"), "dry_run": settings.dry_run})
+        _print_json(
+            {
+                "ok": True,
+                **result.model_dump(mode="json"),
+                "dry_run": settings.dry_run,
+                "database": {"on": database.on, "reason": database.reason},
+            }
+        )
         return
-    mode = "dry run unless you pass --live" if settings.dry_run else "LIVE (DRY_RUN=false)"
+    publishing = "dry run unless you pass --live" if settings.dry_run else "LIVE (DRY_RUN=false)"
     _print_fields(
         {
             "Page": result.page.name,
             "Page ID": result.page.id,
             "Token": result.token.summary(),
             "API version": result.api_version,
-            "Publish mode": mode,
+            "Publish mode": publishing,
+            "Database": database.line(),
         }
     )
 
@@ -119,7 +146,12 @@ def preview(draft: DraftArgument) -> None:
     """Show exactly what would be sent. Never contacts Facebook."""
     paths = project_paths()
     settings = load_settings(paths)
-    loaded = load_draft(resolve_draft(draft, paths), paths)
+    with _shared(paths, settings) as remote:
+        shared = fb_posts.lookup(remote.db, draft) if remote else None
+        if shared is not None:
+            loaded = fb_posts.ready_draft(shared, now=datetime.now(UTC))
+        else:
+            loaded = load_draft(resolve_draft(draft, paths), paths)
     _print_result(dry_run(build_plan(loaded, settings.fb_page_id)))
 
 
@@ -140,39 +172,76 @@ def publish(
     """Publish or schedule a draft. A dry run unless --live is given or DRY_RUN=false."""
     paths = project_paths()
     settings = load_settings(paths)
-    plan = build_plan(load_draft(resolve_draft(draft, paths), paths), settings.fb_page_id)
-    if not live and settings.dry_run:
-        result = dry_run(plan)
-    else:
-        page_id, token = settings.require_page()
-        if as_json and not yes:
-            raise ConfirmationError(
-                "A live publish with --json also needs --yes. Nothing was sent."
+    with _shared(paths, settings) as remote:
+        shared = fb_posts.lookup(remote.db, draft) if remote else None
+        if shared is not None:
+            loaded = fb_posts.ready_draft(shared, now=datetime.now(UTC))
+        else:
+            loaded = load_draft(resolve_draft(draft, paths), paths)
+        plan = build_plan(loaded, settings.fb_page_id)
+        if not live and settings.dry_run:
+            result = dry_run(plan)
+        else:
+            if as_json and not yes:
+                raise ConfirmationError(
+                    "A live publish with --json also needs --yes. Nothing was sent."
+                )
+            result = _publish_live(
+                paths,
+                settings,
+                plan,
+                remote if shared is not None else None,
+                shared,
+                yes=yes,
+                allow_duplicate=allow_duplicate,
             )
-        with GraphClient(token, settings.graph_api_version) as client:
-            if not yes:
-                _require_terminal("Add --yes to publish without a question.")
-                page = client.check(page_id).page
-                typer.echo(
-                    f"About to publish for real:\n\n{confirmation_text(plan.draft, page.name)}\n"
-                )
-                _confirm("Publish this?", "Cancelled. Nothing was sent.")
-            try:
-                result = publish_live(
-                    plan,
-                    client,
-                    paths,
-                    History(paths.history),
-                    allow_duplicate=allow_duplicate,
-                    on_step=_print_step,
-                )
-            except DuplicateError as error:
-                error.message += "\nTo publish it anyway, add --allow-duplicate."
-                raise
     if as_json:
         _print_json({"ok": True, **result.model_dump(mode="json")})
     else:
         _print_result(result, hint=True)
+
+
+def _publish_live(
+    paths: Paths,
+    settings: Settings,
+    plan: PublishPlan,
+    remote: Remote | None,
+    shared: fb_posts.DbPost | None,
+    *,
+    yes: bool,
+    allow_duplicate: bool,
+) -> PostResult:
+    page_id, token = settings.require_page()
+    with GraphClient(token, settings.graph_api_version) as client:
+        if not yes:
+            _require_terminal("Add --yes to publish without a question.")
+            page = client.check(page_id).page
+            typer.echo(
+                f"About to publish for real:\n\n{confirmation_text(plan.draft, page.name)}\n"
+            )
+            _confirm("Publish this?", "Cancelled. Nothing was sent.")
+        try:
+            if remote is not None and shared is not None:
+                return publish_db_post(
+                    plan,
+                    shared,
+                    client,
+                    paths,
+                    remote.db,
+                    allow_duplicate=allow_duplicate,
+                    on_step=_print_step,
+                )
+            return publish_live(
+                plan,
+                client,
+                paths,
+                History(paths.history),
+                allow_duplicate=allow_duplicate,
+                on_step=_print_step,
+            )
+        except DuplicateError as error:
+            error.message += "\nTo publish it anyway, add --allow-duplicate."
+            raise
 
 
 @app.command("list")
@@ -220,8 +289,12 @@ def delete(
     _require_terminal("Deleting a post always needs a person to confirm it.")
     typer.echo(f"This deletes post {post_id} from Facebook. It cannot be undone.")
     _confirm("Delete it?", "Cancelled. Nothing was deleted.")
-    with GraphClient(token, settings.graph_api_version) as client:
-        warnings = delete_post(post_id, client, History(paths.history))
+    with (
+        _shared(paths, settings) as remote,
+        GraphClient(token, settings.graph_api_version) as client,
+    ):
+        db = remote.db if remote else None
+        warnings = delete_post(post_id, client, History(paths.history), db)
     typer.echo(f"Deleted {post_id}.")
     _print_warnings(warnings)
 
@@ -345,7 +418,9 @@ def sources_command(
 ) -> None:
     """Show what the generator knows: trends, web research, the website and the seeds. Free."""
     paths = project_paths()
-    knowledge = what_is_known(paths, load_settings(paths), again=again, on_step=_print_step)
+    settings = load_settings(paths)
+    with _shared(paths, settings) as remote:
+        knowledge = what_is_known(paths, settings, again=again, on_step=_print_step, remote=remote)
     if as_json:
         shop = knowledge.shop
         _print_json(
@@ -365,6 +440,7 @@ def sources_command(
                 "pages": len(shop.pages) if shop else 0,
                 "described": knowledge.described,
                 "playbook": knowledge.has_playbook,
+                "database": knowledge.database,
                 "warnings": knowledge.shop_warnings,
             }
         )
@@ -430,8 +506,13 @@ def seeds_update(
     if fetch:
         page_id, token = settings.require_page()
         months = None if everything else DEFAULT_MONTHS
-        with GraphClient(token, settings.graph_api_version) as client:
-            fetched = fetch_old_posts(client, page_id, paths, months=months, on_step=_print_step)
+        with (
+            _shared(paths, settings) as remote,
+            GraphClient(token, settings.graph_api_version) as client,
+        ):
+            fetched = fetch_old_posts(
+                client, page_id, paths, months=months, on_step=_print_step, remote=remote
+            )
         typer.echo(
             f"{fetched.posts} old posts saved ({fetched.new_posts} new), "
             f"{fetched.new_photos} new photos.",
@@ -439,7 +520,8 @@ def seeds_update(
         )
         if fetched.failed_photos:
             _print_warnings([f"{fetched.failed_photos} photos could not be saved. Run this again."])
-    library = seeds.scan(paths, settings, on_step=_print_step)
+    with _shared(paths, settings) as remote:
+        library = seeds.scan(paths, settings, on_step=_print_step, remote=remote)
     plan = seeds.plan_update(library, settings, limit=limit, playbook=playbook)
     if plan.empty:
         result = seeds.UpdateResult(described=0, playbook=False, usd=0.0)
@@ -451,7 +533,14 @@ def seeds_update(
             _confirm("Go ahead?", "Cancelled. Nothing was sent to Claude.")
         result = seeds.run_update(paths, settings, plan, on_step=_print_step)
     if as_json:
-        _print_json({"ok": True, "described": result.described, "usd": result.usd})
+        _print_json(
+            {
+                "ok": True,
+                "described": result.described,
+                "usd": result.usd,
+                "warnings": list(result.problems),
+            }
+        )
         return
     typer.echo(result.describe())
     if result.described or result.playbook:
@@ -462,7 +551,9 @@ def seeds_update(
 def seeds_status(as_json: JsonOption = False) -> None:
     """Show what is saved and described. Contacts neither Facebook nor Claude."""
     paths = project_paths()
-    library = seeds.scan(paths, load_settings(paths))
+    settings = load_settings(paths)
+    with _shared(paths, settings) as remote:
+        library = seeds.scan(paths, settings, remote=remote)
     numbers = {
         "posts": len(library.posts),
         "files": sum(len(picture.files) for picture in library.pictures),
@@ -482,7 +573,7 @@ def seeds_status(as_json: JsonOption = False) -> None:
             "Described": str(numbers["described"]),
             "Skipped": f"{numbers['skipped']} (unreadable, declined or made by fbposter)",
             "Not described yet": str(numbers["new"]),
-            "Style guide": str(paths.playbook) if library.has_playbook else "not written yet",
+            "Style guide": "written" if library.has_playbook else "not written yet",
         }
     )
 
@@ -496,17 +587,100 @@ def seeds_redo(
     paths = project_paths()
     settings = load_settings(paths)
     key = settings.require_claude()
-    picture = seeds.find_picture(seeds.scan(paths, settings), image)
-    if picture.record is not None and picture.record.description is not None:
-        typer.echo(f"Now: {picture.record.description.model_dump_json(indent=2)}")
-    if not yes:
-        _require_terminal("Add --yes to go ahead without a question.")
-        _confirm("Describe it again with Claude?", "Cancelled. Nothing was changed.")
-    with Claude(key) as claude:
-        record = seeds.describe_again(paths, settings, claude, image)
+    with _shared(paths, settings) as remote:
+        settings = remote.models(settings) if remote else settings
+        picture = seeds.find_picture(seeds.scan(paths, settings, remote=remote), image)
+        if picture.record is not None and picture.record.description is not None:
+            typer.echo(f"Now: {picture.record.description.model_dump_json(indent=2)}")
+        if not yes:
+            _require_terminal("Add --yes to go ahead without a question.")
+            _confirm("Describe it again with Claude?", "Cancelled. Nothing was changed.")
+        with Claude(key) as claude:
+            record = seeds.describe_again(paths, settings, claude, image, remote=remote)
     if record.description is None:
         raise ClaudeError(f"There is no description: {record.skipped}.")
     typer.echo(f"New: {record.description.model_dump_json(indent=2)}")
+
+
+@db_app.command("import")
+def db_import(
+    apply: Annotated[
+        bool, typer.Option("--apply", help="Upload for real. Without it, only says what it would.")
+    ] = False,
+    as_json: JsonOption = False,
+) -> None:
+    """Copy the descriptions, drafts, publish log, old posts, trends and research kept in files
+    into the shared database. Free. Adds only what is missing, so it can run again."""
+    paths = project_paths()
+    settings = load_settings(paths)
+    database = mode(paths, settings)
+    if apply and not database.on:
+        raise ConfigError(f"The database is off ({database.reason}). Nothing was uploaded.")
+    plan = dbimport.plan_import(paths, settings, on_step=_print_step)
+    counts = plan.counts()
+    if not apply:
+        if as_json:
+            _print_json({"ok": True, "applied": False, "would_send": counts, **_problems(plan)})
+            return
+        typer.echo("Nothing was uploaded. With --apply this would send, if not there yet:\n")
+        _print_fields({dbimport.LABELS[key]: str(number) for key, number in counts.items()})
+        _print_warnings(plan.problems)
+        return
+    remote = connect(paths, settings)
+    if remote is None:
+        raise ConfigError("The database could not be opened. Nothing was uploaded.")
+    with remote:
+        result = dbimport.apply_import(plan, remote, paths, on_step=_print_step)
+    if as_json:
+        _print_json(
+            {
+                "ok": True,
+                "applied": True,
+                "added": result.added,
+                "kept": result.kept,
+                "uploaded": result.uploaded,
+                "warnings": result.problems,
+            }
+        )
+        return
+    typer.echo(f"Imported. {result.uploaded} pictures uploaded.\n")
+    _print_fields(
+        {
+            dbimport.LABELS[key]: f"{number} added, {result.kept.get(key, 0)} already there"
+            for key, number in result.added.items()
+        }
+    )
+    _print_warnings(result.problems)
+
+
+def _problems(plan: dbimport.ImportPlan) -> dict[str, list[str]]:
+    return {"warnings": plan.problems}
+
+
+@db_app.command("status")
+def db_status(as_json: JsonOption = False) -> None:
+    """Show whether the database is used, and how many rows each table has. Changes nothing."""
+    paths = project_paths()
+    settings = load_settings(paths)
+    database = mode(paths, settings)
+    counts: dict[str, Any] = {}
+    remote = connect(paths, settings)
+    if remote is not None:
+        with remote:
+            counts = dbimport.status(remote)
+    if as_json:
+        _print_json(
+            {"ok": True, "database": {"on": database.on, "reason": database.reason}, **counts}
+        )
+        return
+    fields = {"Database": database.line()}
+    for key, value in counts.items():
+        if isinstance(value, dict):
+            text = ", ".join(f"{number} {name}" for name, number in value.items()) or "none"
+            fields[key] = text
+        else:
+            fields[key] = str(value)
+    _print_fields(fields)
 
 
 @auth_app.command("setup")
@@ -579,6 +753,17 @@ def _prompt_secret(label: str, name: str, default: SecretStr | None = None) -> S
         return default
     require_clean({name: value})
     return SecretStr(value)
+
+
+@contextmanager
+def _shared(paths: Paths, settings: Settings) -> Iterator[Remote | None]:
+    """The shared database in database mode, else None. Closed afterwards."""
+    remote = connect(paths, settings)
+    if remote is None:
+        yield None
+        return
+    with remote:
+        yield remote
 
 
 def _require_terminal(hint: str) -> None:

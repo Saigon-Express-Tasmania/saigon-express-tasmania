@@ -65,6 +65,18 @@ export function chatCostUsd(model: ChatModel, usage: TokenUsage): number {
   return Math.round((total / 1_000_000) * 10_000) / 10_000;
 }
 
+/** USD per web search (Anthropic's server-side web_search tool). */
+export const WEB_SEARCH_USD = 0.01;
+
+/** Estimated cost of a one-off task: its tokens plus any web searches. */
+export function taskCostUsd(
+  model: ChatModel,
+  usage: TokenUsage & { server_tool_use?: { web_search_requests?: number | null } | null },
+): number {
+  const searches = usage.server_tool_use?.web_search_requests ?? 0;
+  return Math.round((chatCostUsd(model, usage) + searches * WEB_SEARCH_USD) * 10_000) / 10_000;
+}
+
 export function imageCostUsd(model: ImageModel): number {
   return IMAGE_PRICES[model];
 }

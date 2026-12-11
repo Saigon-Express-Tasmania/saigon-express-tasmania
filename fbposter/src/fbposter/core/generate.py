@@ -1,8 +1,8 @@
 """Make new posts: Claude plans and writes, the images are drawn by Gemini or made from our menu
 photos, Claude checks them, and a draft is saved.
 
-It only writes draft files. Publishing is in publisher.py, behind a question to the user, and this
-module must never import it.
+It only writes drafts: files, or rows of the shared database in database mode. Publishing is in
+publisher.py, behind a question to the user, and this module must never import it.
 """
 
 from __future__ import annotations
@@ -24,21 +24,25 @@ from zoneinfo import ZoneInfo
 from PIL import Image
 from pydantic import BaseModel, Field, ValidationError
 
-from fbposter.core import layout
+from fbposter.core import layout, r2
+from fbposter.core import posts as fb_posts
 from fbposter.core.claude import Claude, Cost, image_part, text_part
 from fbposter.core.config import Paths, Settings
+from fbposter.core.db import Remote, connect, stored_text
 from fbposter.core.errors import (
     ClaudeError,
     ConfigError,
+    DatabaseError,
     DraftError,
     ImageError,
     ImageRefusedError,
+    StorageError,
 )
 from fbposter.core.history import only_one
 from fbposter.core.imagegen import Corner, Gemini, Shape, add_logo, final_jpeg
-from fbposter.core.images import Look, look_at, open_image, shrink, to_jpeg
+from fbposter.core.images import Look, UnreadableImage, look_at, open_image, shrink, to_jpeg
 from fbposter.core.models import OldPost
-from fbposter.core.seeds import BUSY, Seed, scan
+from fbposter.core.seeds import BUSY, Seed, scan, seed_picture
 from fbposter.core.shop import Dish, Promotion, ShopData, Store, dish_photo, shop_data
 from fbposter.core.trends import Trend, WebIdeas, long_date, search_trends, trim_trends, web_ideas
 
@@ -250,6 +254,8 @@ class Planned:
     store: Store | None = None
     promotions: list[Promotion] = field(default_factory=list)
     seeds: dict[str, Seed] = field(default_factory=dict)
+    # The model that checks the images. None: the one that plans.
+    check_model: str | None = None
 
 
 SYSTEM = """You plan and write Facebook posts for Saigon Express, a group of Vietnamese \
@@ -307,10 +313,14 @@ def run(
     options = (options or GenerateOptions()).checked()
     cost = Cost(paths.costs)
     with (
+        _remote(paths, settings) as remote,
         Claude(settings.require_claude(), model=settings.claude_model, cost=cost) as claude,
         _gemini(settings, options, cost) as gemini,
     ):
-        return generate_posts(paths, settings, claude, gemini, options, on_step=on_step)
+        settings = remote.models(settings) if remote else settings
+        return generate_posts(
+            paths, settings, claude, gemini, options, on_step=on_step, remote=remote
+        )
 
 
 def run_plan(
@@ -325,11 +335,20 @@ def run_plan(
     options = options.checked()
     cost = Cost(paths.costs)
     with (
+        _remote(paths, settings) as remote,
         Claude(settings.require_claude(), model=settings.claude_model, cost=cost) as claude,
         _gemini(settings, options, cost) as gemini,
     ):
+        settings = remote.models(settings) if remote else settings
         return plan_posts(
-            paths, settings, claude, options, gemini=gemini, extra=extra, on_step=on_step
+            paths,
+            settings,
+            claude,
+            options,
+            gemini=gemini,
+            extra=extra,
+            on_step=on_step,
+            remote=remote,
         )
 
 
@@ -344,10 +363,17 @@ def run_make(
     """Make the chosen ideas (their numbers in `planned.ideas`) into drafts."""
     cost = Cost(paths.costs)
     with (
+        _remote(paths, settings) as remote,
         Claude(settings.require_claude(), model=settings.claude_model, cost=cost) as claude,
         _gemini(settings, planned.options, cost) as gemini,
     ):
-        return make_posts(paths, claude, gemini, planned, chosen, on_step=on_step)
+        return make_posts(paths, claude, gemini, planned, chosen, on_step=on_step, remote=remote)
+
+
+def _remote(paths: Paths, settings: Settings) -> contextlib.AbstractContextManager[Remote | None]:
+    """The shared database in database mode, else nothing: then everything stays in files."""
+    remote = connect(paths, settings)
+    return remote if remote is not None else contextlib.nullcontext(None)
 
 
 def _gemini(
@@ -368,13 +394,16 @@ def generate_posts(
     *,
     now: datetime | None = None,
     on_step: Step = lambda step: None,
+    remote: Remote | None = None,
     **choices: Any,
 ) -> GenerateResult:
-    """Plan and make drafts. Both clients should share one Cost. `choices` change the options."""
+    """Plan and make drafts. Both clients should share one Cost. `choices` change the options.
+
+    With `remote`, what is known is read from the shared database and the drafts go there."""
     options = replace(options or GenerateOptions(), **choices).checked()
     with only_one(paths.ai_lock, BUSY):
-        planned = _plan(paths, settings, claude, options, gemini, 0, now, on_step)
-        return _make_all(paths, claude, gemini, planned, None, on_step)
+        planned = _plan(paths, settings, claude, options, gemini, 0, now, on_step, remote)
+        return _make_all(paths, claude, gemini, planned, None, on_step, remote)
 
 
 def plan_posts(
@@ -387,10 +416,13 @@ def plan_posts(
     extra: int = EXTRA_IDEAS,
     now: datetime | None = None,
     on_step: Step = lambda step: None,
+    remote: Remote | None = None,
 ) -> Planned:
     """Plan and write `count + extra` ideas, to choose from before anything is drawn."""
     with only_one(paths.ai_lock, BUSY):
-        return _plan(paths, settings, claude, options.checked(), gemini, extra, now, on_step)
+        return _plan(
+            paths, settings, claude, options.checked(), gemini, extra, now, on_step, remote
+        )
 
 
 def make_posts(
@@ -401,6 +433,7 @@ def make_posts(
     chosen: list[int],
     *,
     on_step: Step = lambda step: None,
+    remote: Remote | None = None,
 ) -> GenerateResult:
     """Make the chosen ideas into drafts."""
     if not chosen or any(not 0 <= number < len(planned.ideas) for number in chosen):
@@ -408,7 +441,7 @@ def make_posts(
     if len(chosen) > MAX_POSTS:
         raise ConfigError(f"Choose at most {MAX_POSTS} ideas.")
     with only_one(paths.ai_lock, BUSY):
-        return _make_all(paths, claude, gemini, planned, chosen, on_step)
+        return _make_all(paths, claude, gemini, planned, chosen, on_step, remote)
 
 
 def _plan(
@@ -420,6 +453,7 @@ def _plan(
     extra: int,
     now: datetime | None,
     on_step: Step,
+    remote: Remote | None = None,
 ) -> Planned:
     now = (now or datetime.now(UTC)).astimezone(ZONE)
     warnings: list[str] = []
@@ -428,7 +462,7 @@ def _plan(
             raise ConfigError("Drawing needs Gemini.")
         # Before anything is paid for.
         gemini.check()
-    shop, problems = shop_data(paths, settings, now=now, on_step=on_step)
+    shop, problems = shop_data(paths, settings, now=now, on_step=on_step, remote=remote)
     warnings += problems
     store = _chosen_store(shop, options.store)
     promotions = []
@@ -442,22 +476,22 @@ def _plan(
             " ".join(["Posts with real photos need the menu photos from the website.", *problems])
         )
 
-    system = _system(paths, warnings)
-    library = scan(paths, settings, on_step=on_step)
+    system = _system(paths, warnings, remote)
+    library = scan(paths, settings, on_step=on_step, remote=remote)
     seeds = {seed.id: seed for seed in library.seeds() if not seed.description.has_people}
     if options.format == "ai" and not seeds:
         warnings.append(
             "No old pictures were used, because none are described yet. Update the seeds first."
         )
-    trends, problems = search_trends(paths, now=now, on_step=on_step)
+    trends, problems = search_trends(paths, now=now, on_step=on_step, remote=remote)
     warnings += problems
     ideas, problems = web_ideas(
-        paths, claude, model=settings.research_model, now=now, on_step=on_step
+        paths, claude, model=settings.research_model, now=now, on_step=on_step, remote=remote
     )
     warnings += problems
 
     on_step("Planning and writing")
-    infos = load_all_info(paths)
+    made = _made(paths, remote)
     question = _question(
         options,
         count=options.count + extra,
@@ -468,8 +502,8 @@ def _plan(
         shop=shop,
         store=store,
         promotions=promotions,
-        edits=_owner_edits(paths, infos),
-        used=_used(paths, library.posts, infos, shop, now),
+        edits=_owner_edits(made),
+        used=_used(paths, library.posts, made, shop, now, remote),
     )
     plan = claude.ask(
         PostPlan,
@@ -491,6 +525,7 @@ def _plan(
         store=store,
         promotions=promotions,
         seeds=seeds,
+        check_model=settings.check_model,
     )
 
 
@@ -517,12 +552,14 @@ def _make_all(
     planned: Planned,
     chosen: list[int] | None,
     on_step: Step,
+    remote: Remote | None = None,
 ) -> GenerateResult:
     ideas = planned.ideas if chosen is None else [planned.ideas[number] for number in chosen]
     ideas = ideas[:MAX_POSTS]
     result = GenerateResult(warnings=list(planned.warnings))
     start = claude.cost.usd
     shared = planned.usd / len(ideas)
+    saver = _Saver(paths, remote)
     for number, idea in enumerate(ideas, start=1):
         label = f"Post {number} of {len(ideas)}: " if len(ideas) > 1 else ""
         before = claude.cost.usd
@@ -534,6 +571,7 @@ def _make_all(
                 gemini,
                 planned,
                 lambda step, label=label: on_step(f"{label}{step}"),
+                saver,
             )
         except ImageRefusedError as error:
             result.warnings.append(f"'{idea.topic}' was skipped. {error.message}")
@@ -545,8 +583,9 @@ def _make_all(
             result.warnings.append(f"Stopped early. {error.message}")
             break
         post.usd = round(shared + claude.cost.usd - before, 3)
-        _save_info(paths, post)
+        saver.cost(post)
         result.posts.append(post)
+    result.warnings += saver.problems
     # When planning and making are separate runs, each has its own Cost.
     result.usd = planned.usd + claude.cost.usd - start
     if not result.posts:
@@ -557,18 +596,25 @@ def _make_all(
 # The plan
 
 
-def _system(paths: Paths, warnings: list[str]) -> str:
-    def read(path: Path, missing: str) -> str:
-        try:
-            return path.read_text(encoding="utf-8-sig").strip()
-        except (OSError, UnicodeDecodeError):
+def _system(paths: Paths, warnings: list[str], remote: Remote | None = None) -> str:
+    def read(key: str | None, path: Path, missing: str) -> str:
+        # The brief and the playbook can be edited in the admin; the files are the fallback.
+        text = stored_text(remote if key else None, key or "", path)
+        if text is None:
             warnings.append(missing)
             return "(not available)"
+        return text.strip()
 
-    brand_brief = read(paths.brand_brief, f"The business facts are missing: {paths.brand_brief}")
-    facebook_brief = read(paths.facebook_brief, f"The brief is missing: {paths.facebook_brief}")
+    brand_brief = read(
+        None, paths.brand_brief, f"The business facts are missing: {paths.brand_brief}"
+    )
+    facebook_brief = read(
+        "facebook_brief", paths.facebook_brief, f"The brief is missing: {paths.facebook_brief}"
+    )
     playbook = read(
-        paths.playbook, "There is no style guide from old posts yet. Update the seeds to make one."
+        "playbook",
+        paths.playbook,
+        "There is no style guide from old posts yet. Update the seeds to make one.",
     )
     return SYSTEM.format(brand_brief=brand_brief, facebook_brief=facebook_brief, playbook=playbook)
 
@@ -726,12 +772,71 @@ def _season(now: datetime) -> str:
     return f"{seasons[now.month % 12 // 3]} in Tasmania"
 
 
+@dataclass
+class Made:
+    """A generated post and what became of it."""
+
+    info: GeneratedPost
+    rejected: bool = False
+    # The text that went out, when it was published.
+    published: str | None = None
+
+
+def _made(paths: Paths, remote: Remote | None) -> list[Made]:
+    """Every generated post, newest first: from the database in database mode, else files."""
+    if remote is not None:
+        made = []
+        for post in _database_posts(remote):
+            info = _info_of(post)
+            if info is None:
+                continue
+            gone_out = post.status in ("published", "scheduled") and post.published_caption
+            made.append(
+                Made(
+                    info=info,
+                    rejected=post.status == "rejected",
+                    published=post.published_caption if gone_out else None,
+                )
+            )
+        return sorted(made, key=lambda item: item.info.created_at, reverse=True)
+    made = []
+    for info in load_all_info(paths):
+        published = None
+        files = sorted(paths.published.glob(f"{info.name}--*.md"))
+        if files:
+            try:
+                published = files[-1].read_text(encoding="utf-8-sig").split("---", 2)[-1].strip()
+            except (OSError, UnicodeDecodeError):
+                published = None
+        rejected = (paths.rejected / f"{info.name}.md").is_file()
+        made.append(Made(info=info, rejected=rejected, published=published))
+    return made
+
+
+def _database_posts(remote: Remote) -> list[fb_posts.DbPost]:
+    return fb_posts.list_posts(remote.db, (*fb_posts.OPEN, *fb_posts.DONE, "rejected"))
+
+
+def _info_of(post: fb_posts.DbPost) -> GeneratedPost | None:
+    """How a post in the database came about, or None if a person wrote it."""
+    if not post.generated:
+        return None
+    try:
+        info = GeneratedPost.model_validate(post.generated)
+    except ValidationError:
+        return None
+    if post.reject_reason and not info.reject_reason:
+        info.reject_reason = post.reject_reason
+    return info
+
+
 def _used(
     paths: Paths,
     posts: list[OldPost],
-    infos: list[GeneratedPost],
+    made: list[Made],
     shop: ShopData | None,
     now: datetime,
+    remote: Remote | None = None,
 ) -> list[str]:
     """Subjects of recent posts, waiting drafts and rejected ones, and dishes shown lately."""
     lines = []
@@ -740,10 +845,11 @@ def _used(
             lines.append(f"- posted {post.created_time:%d %b}: {_short(post.message)}")
     known = set()
     recent_dishes: dict[int, None] = {}
-    for info in infos:
+    for item in made:
+        info = item.info
         known.add(f"{info.name}.md")
         if now - info.created_at < timedelta(days=180):
-            if (paths.rejected / f"{info.name}.md").is_file():
+            if item.rejected:
                 reason = f". The owner's reason: {info.reject_reason}" if info.reject_reason else ""
                 lines.append(
                     f"- REJECTED by the owner {info.created_at:%d %b}: {info.topic} "
@@ -753,36 +859,38 @@ def _used(
                 lines.append(f"- generated {info.created_at:%d %b}: {info.topic} ({info.trend})")
         if now - info.created_at < timedelta(days=30):
             recent_dishes |= dict.fromkeys(info.product_ids)
+    if remote is not None:
+        # Drafts a person wrote in the admin.
+        for post in fb_posts.list_posts(remote.db, ("draft", "failed")):
+            if not post.generated and post.caption.strip():
+                known.add(f"{post.name}.md")
+                lines.append(f"- waiting: {_short(post.caption)}")
     for path in sorted(paths.drafts.glob("*.md")):
-        if path.name not in known and not path.name.startswith("example-"):
-            try:
-                body = path.read_text(encoding="utf-8-sig").split("---", 2)[-1]
-            except (OSError, UnicodeDecodeError):
-                continue
-            lines.append(f"- waiting: {_short(body)}")
+        # In database mode the generated drafts in the database are known already.
+        if path.name in known or path.name.startswith("example-"):
+            continue
+        try:
+            body = path.read_text(encoding="utf-8-sig").split("---", 2)[-1]
+        except (OSError, UnicodeDecodeError):
+            continue
+        lines.append(f"- waiting: {_short(body)}")
     names = [dish.name for item in recent_dishes if shop and (dish := shop.dish(item))]
     if names:
         lines.append(f"- dishes shown in the last 30 days: {', '.join(names)}")
     return lines[:150]
 
 
-def _owner_edits(paths: Paths, infos: list[GeneratedPost]) -> list[str]:
+def _owner_edits(made: list[Made]) -> list[str]:
     """Generated texts the owner changed before publishing them, newest first."""
     edits = []
-    for info in infos:
-        if not info.caption:
+    for item in made:
+        caption = item.info.caption
+        body = (item.published or "").strip()
+        if not caption or not body:
             continue
-        published = sorted(paths.published.glob(f"{info.name}--*.md"))
-        if not published:
+        if " ".join(body.split()) == " ".join(caption.split()):
             continue
-        try:
-            text = published[-1].read_text(encoding="utf-8-sig")
-        except (OSError, UnicodeDecodeError):
-            continue
-        body = text.split("---", 2)[-1].strip()
-        if " ".join(body.split()) == " ".join(info.caption.split()):
-            continue
-        edits.append(f"Written:\n{info.caption.strip()}\n\nWhat the owner published:\n{body}")
+        edits.append(f"Written:\n{caption.strip()}\n\nWhat the owner published:\n{body}")
         if len(edits) == MAX_OWNER_EDITS:
             break
     return edits
@@ -803,7 +911,9 @@ def _make(
     gemini: Gemini | None,
     planned: Planned,
     on_step: Step,
+    saver: _Saver | None = None,
 ) -> GeneratedPost:
+    saver = saver or _Saver(paths, None)
     options = planned.options
     shop = planned.shop
     now = planned.now
@@ -812,7 +922,7 @@ def _make(
     warnings: list[str] = []
     link, problems = _link_for(idea, goal, dishes, shop, planned.store)
     warnings += problems
-    name = _free_name(paths, idea.topic, now)
+    name = saver.free_name(idea.topic, now)
 
     images: list[bytes] = []
     looks: list[SavedLook] = []
@@ -825,14 +935,24 @@ def _make(
         if gemini is None:
             raise ConfigError("Drawing needs Gemini.")
         image, tries, references, problems = _draw(
-            paths, idea, claude, gemini, dishes, planned.seeds, options.shape, on_step
+            paths,
+            idea,
+            claude,
+            gemini,
+            dishes,
+            planned.seeds,
+            options.shape,
+            on_step,
+            check_model=planned.check_model,
         )
         warnings += problems
         dish_pictures, style_pictures = references
         made = [image]
         images = [final_jpeg(image)]
     elif options.format in ("photo", "photos"):
-        made, problems = _from_photos(paths, idea, claude, dishes, options, on_step)
+        made, problems = _from_photos(
+            paths, idea, claude, dishes, options, on_step, check_model=planned.check_model
+        )
         warnings += problems
         images = [final_jpeg(image, made_by_ai=False) for image in made]
     else:
@@ -870,7 +990,7 @@ def _make(
         images=looks,
     )
     card = _tagged(link, name, shop) if options.format == "link" else ""
-    _save_draft(paths, post, idea.caption, images, card)
+    saver.draft(post, idea.caption, images, card, made_by_ai=options.format == "ai")
     return post
 
 
@@ -956,16 +1076,18 @@ def _draw(
     seeds: dict[str, Seed],
     shape: Shape,
     on_step: Step,
+    *,
+    check_model: str | None = None,
 ) -> tuple[Image.Image, int, tuple[list[str], list[str]], list[str]]:
     """Draw until Claude finds nothing wrong, at most MAX_TRIES times. Returns the best image,
     the number of tries, the old pictures used, and what the owner should look at."""
     menu = [(dish, photo) for dish in dishes[:2] if (photo := dish_photo(paths, dish)) is not None]
     room = max(0, 3 - len(menu))
-    old = [seeds[item] for item in dict.fromkeys(idea.dish_pictures) if item in seeds][:room]
-    styles = [seeds[item] for item in dict.fromkeys(idea.style_pictures) if item in seeds][:2]
+    old = _pictures(paths, seeds, idea.dish_pictures, room)
+    styles = _pictures(paths, seeds, idea.style_pictures, 2)
     guides = [(_menu_label(dish), shrink(photo, SEED_PIXELS)) for dish, photo in menu]
-    guides += [(_dish_label(seed), _picture(seed)) for seed in old]
-    references = guides + [(STYLE_LABEL, _picture(seed)) for seed in styles]
+    guides += [(_dish_label(seed), picture) for seed, picture in old]
+    references = guides + [(STYLE_LABEL, picture) for _, picture in styles]
 
     best: tuple[Image.Image, ImageCheck] | None = None
     tries = 0
@@ -986,7 +1108,7 @@ def _draw(
             break
         image = add_logo(drawn, paths.logo, idea.logo_corner)
         on_step(f"Checking '{idea.topic}'{again}")
-        check = _check(claude, idea, image, [picture for _, picture in guides])
+        check = _check(claude, idea, image, [picture for _, picture in guides], check_model)
         if best is None or len(check.problems) < len(best[1].problems):
             best = (image, check)
         if not check.problems:
@@ -999,7 +1121,7 @@ def _draw(
     warnings += check.remarks
     if not guides:
         warnings.append("No photo of this dish was used as a guide. Check the food closely.")
-    used = ([seed.id for seed in old], [seed.id for seed in styles])
+    used = ([seed.id for seed, _ in old], [seed.id for seed, _ in styles])
     return image, tries, used, warnings
 
 
@@ -1023,8 +1145,29 @@ def _menu_label(dish: Dish) -> str:
     )
 
 
-def _picture(seed: Seed) -> Image.Image:
-    return shrink(open_image(seed.path), SEED_PIXELS)
+def _pictures(
+    paths: Paths, seeds: dict[str, Seed], ids: list[str], most: int
+) -> list[tuple[Seed, Image.Image]]:
+    """Up to `most` of the named seed pictures. One that is only in the database, and cannot be
+    downloaded now, is left out."""
+    found: list[tuple[Seed, Image.Image]] = []
+    for item in dict.fromkeys(ids):
+        if len(found) >= most:
+            break
+        if item in seeds and (picture := _picture(paths, seeds[item])) is not None:
+            found.append((seeds[item], picture))
+    return found
+
+
+def _picture(paths: Paths, seed: Seed) -> Image.Image | None:
+    """The seed picture, downloaded once if only the database has it."""
+    path = seed_picture(paths, seed)
+    if path is None:
+        return None
+    try:
+        return shrink(open_image(path), SEED_PIXELS)
+    except UnreadableImage:
+        return None
 
 
 def _drawing_brief(idea: PostIdea, rejected: list[str]) -> str:
@@ -1074,7 +1217,11 @@ design is not a problem."""
 
 
 def _check(
-    claude: Claude, idea: PostIdea, image: Image.Image, dishes: list[Image.Image]
+    claude: Claude,
+    idea: PostIdea,
+    image: Image.Image,
+    dishes: list[Image.Image],
+    model: str | None = None,
 ) -> ImageCheck:
     """Let Claude look at the image. If it cannot, the owner has to."""
     references = ""
@@ -1091,12 +1238,21 @@ def _check(
     )
     content = [image_part(to_jpeg(shrink(dish, DISH_PIXELS))) for dish in dishes]
     content += [image_part(to_jpeg(shrink(image, CHECK_PIXELS), quality=90)), text_part(task)]
-    return _ask_check(claude, content)
+    return _ask_check(claude, content, model)
 
 
-def _ask_check(claude: Claude, content: list[dict[str, Any]]) -> ImageCheck:
+def _ask_check(
+    claude: Claude, content: list[dict[str, Any]], model: str | None = None
+) -> ImageCheck:
     try:
-        return claude.ask(ImageCheck, content, effort="low", max_tokens=6_000, step="image check")
+        return claude.ask(
+            ImageCheck,
+            content,
+            model=model,
+            effort="low",
+            max_tokens=6_000,
+            step="image check",
+        )
     except ClaudeError as error:
         remark = f"The image could not be checked, so look at it closely. {error.message}"
         return ImageCheck(words="", problems=[], remarks=[remark])
@@ -1112,6 +1268,8 @@ def _from_photos(
     dishes: list[Dish],
     options: GenerateOptions,
     on_step: Step,
+    *,
+    check_model: str | None = None,
 ) -> tuple[list[Image.Image], list[str]]:
     """The post's images from our menu photos: the headline on the first, the logo on each."""
     on_step(f"Making '{idea.topic}' from menu photos")
@@ -1145,7 +1303,7 @@ def _from_photos(
             )
         )
     on_step(f"Checking '{idea.topic}'")
-    check = _check_photo(claude, idea, [dish for dish, _ in photos], images[0])
+    check = _check_photo(claude, idea, [dish for dish, _ in photos], images[0], check_model)
     warnings += [f"Check the image: {item}" for item in check.problems]
     warnings += check.remarks
     return images, warnings
@@ -1165,7 +1323,11 @@ cut. Taste in design is not a problem."""
 
 
 def _check_photo(
-    claude: Claude, idea: PostIdea, dishes: list[Dish], image: Image.Image
+    claude: Claude,
+    idea: PostIdea,
+    dishes: list[Dish],
+    image: Image.Image,
+    model: str | None = None,
 ) -> ImageCheck:
     task = PHOTO_CHECK_TASK.format(
         dishes=", ".join(dish.name for dish in dishes),
@@ -1174,7 +1336,7 @@ def _check_photo(
         words=" / ".join(idea.image_words) or "(none)",
     )
     content = [image_part(to_jpeg(shrink(image, CHECK_PIXELS), quality=90)), text_part(task)]
-    return _ask_check(claude, content)
+    return _ask_check(claude, content, model)
 
 
 # The words
@@ -1273,6 +1435,26 @@ def caption_warnings(caption: str, goal: str, *, link_card: bool = False) -> lis
     return warnings
 
 
+def rechecked_warnings(
+    info: GeneratedPost,
+    previous: str,
+    caption: str,
+    shop: ShopData | None,
+    *,
+    link_card: bool,
+) -> list[str]:
+    """The warnings of a post whose text changed from `previous` to `caption`: those about the
+    image stay, those about the text are worked out again."""
+
+    def about(text: str) -> list[str]:
+        return text_warnings(text, info.image_words, info.request, shop) + caption_warnings(
+            text, info.goal, link_card=link_card
+        )
+
+    old = set(about(previous))
+    return [item for item in info.warnings if item not in old] + about(caption)
+
+
 def _plain(text: str) -> str:
     """The same for "Half-price" and "half price", or "9 PM" and "9pm"."""
     return re.sub(r"[\s()-]+", "", text.lower())
@@ -1287,8 +1469,8 @@ def _slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", plain).strip("-")[:40].strip("-") or "post"
 
 
-def _free_name(paths: Paths, topic: str, now: datetime) -> str:
-    """A name that no draft, image, record or rejected draft has."""
+def _free_name(paths: Paths, topic: str, now: datetime, taken_names: set[str] | None = None) -> str:
+    """A name that no draft, image, record or rejected draft has, nor a post in `taken_names`."""
     base = f"{PREFIX}{now:%Y-%m-%d}-{_slug(topic)}"
     for number in range(1, 1000):
         name = base if number == 1 else f"{base}-{number}"
@@ -1298,9 +1480,141 @@ def _free_name(paths: Paths, topic: str, now: datetime) -> str:
             paths.generated / f"{name}.json",
             paths.rejected / f"{name}.md",
         )
-        if not any(path.exists() for path in taken):
+        if not any(path.exists() for path in taken) and name not in (taken_names or ()):
             return name
     raise DraftError(f"Too many drafts are called {base}")
+
+
+class _Saver:
+    """Saves the drafts of one run: as files, or in database mode as rows of fb_posts with the
+    images on R2. If the database cannot be reached, the draft is kept as files instead, so a
+    paid post is never lost."""
+
+    def __init__(self, paths: Paths, remote: Remote | None) -> None:
+        self.paths = paths
+        self.remote = remote
+        self.problems: list[str] = []
+        self._in_files: set[str] = set()
+
+    def free_name(self, topic: str, now: datetime) -> str:
+        taken: set[str] = set()
+        if self.remote is not None:
+            base = f"{PREFIX}{now:%Y-%m-%d}-{_slug(topic)}"
+            try:
+                taken = fb_posts.names_like(self.remote.db, base)
+            except DatabaseError as error:
+                self.problems.append(error.message)
+        return _free_name(self.paths, topic, now, taken)
+
+    def draft(
+        self,
+        post: GeneratedPost,
+        caption: str,
+        images: list[bytes],
+        link: str,
+        *,
+        made_by_ai: bool,
+    ) -> None:
+        if self.remote is not None:
+            try:
+                save_to_database(self.remote, post, caption, images, link, made_by_ai=made_by_ai)
+                return
+            except (DatabaseError, StorageError) as error:
+                self.problems.append(
+                    f"{post.name} was saved on this computer only: {error.message} Run "
+                    "`uv run fbposter db import --apply` later to share it."
+                )
+                self._in_files.add(post.name)
+        _save_draft(self.paths, post, caption, images, link)
+
+    def cost(self, post: GeneratedPost) -> None:
+        """Write down what the post cost, once it is known."""
+        if self.remote is None or post.name in self._in_files:
+            _save_info(self.paths, post)
+            return
+        try:
+            self.remote.db.update(
+                "fb_posts",
+                {"name": f"eq.{post.name}", "status": "eq.draft"},
+                {"generated": post.model_dump(mode="json")},
+                returning=False,
+            )
+        except DatabaseError as error:
+            self.problems.append(f"The cost of {post.name} was not saved: {error.message}")
+
+
+def post_kind(images: list[bytes] | list[Any], link: str) -> str:
+    return "link" if link else "photos" if len(images) > 1 else "photo" if images else "text"
+
+
+def save_to_database(
+    remote: Remote,
+    post: GeneratedPost,
+    caption: str,
+    images: list[bytes],
+    link: str,
+    *,
+    made_by_ai: bool,
+    status: str = "draft",
+    extra: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Put the images on R2, then the post in fb_posts, so the admin never shows a post whose
+    image is missing. Returns the row as sent."""
+    looks = post.all_images()
+    stored = []
+    for number, content in enumerate(images, start=1):
+        key = r2.post_key(post.name, number)
+        url = remote.storage.upload(key, content, "image/jpeg")
+        stored.append(image_entry(url, key, content, looks, number, made_by_ai=made_by_ai))
+    row = {
+        "name": post.name,
+        "status": status,
+        "origin": "fbposter",
+        "post_type": post_kind(images, link),
+        "caption": caption.strip(),
+        "link": link or None,
+        "images": stored,
+        "schedule_at": None,
+        "generated": post.model_dump(mode="json"),
+        **(extra or {}),
+    }
+    remote.db.insert("fb_posts", row)
+    return row
+
+
+def image_entry(
+    url: str,
+    key: str,
+    content: bytes,
+    looks: list[SavedLook],
+    number: int,
+    *,
+    made_by_ai: bool,
+) -> dict[str, Any]:
+    """One item of fb_posts.images."""
+    sha256 = hashlib.sha256(content).hexdigest()
+    saved = next((item.look for item in looks if item.sha256 == sha256), None)
+    if saved is None and number <= len(looks):
+        saved = looks[number - 1].look
+    if saved is None:
+        try:
+            saved = look_at(open_image(content))
+        except UnreadableImage:
+            saved = None
+    look = (
+        {"thumbnail": saved.thumbnail, "width": saved.width, "height": saved.height}
+        if saved
+        else None
+    )
+    return {
+        "url": url,
+        "path": key,
+        "sha256": sha256,
+        "look": look,
+        "width": saved.width if saved else None,
+        "height": saved.height if saved else None,
+        "made_by_ai": made_by_ai,
+    }
 
 
 def _image_file(paths: Paths, name: str, number: int = 1) -> Path:
@@ -1362,12 +1676,19 @@ def load_info(paths: Paths, draft: Path) -> GeneratedPost | None:
     return _read_info(paths.generated / f"{name}.json")
 
 
-def load_all_info(paths: Paths) -> list[GeneratedPost]:
-    """Every generated post, newest first."""
+def load_all_info(paths: Paths, remote: Remote | None = None) -> list[GeneratedPost]:
+    """Every generated post, newest first: from the database in database mode, else files."""
+    if remote is not None:
+        return [item.info for item in _made(paths, remote)]
     found = [_read_info(path) for path in paths.generated.glob("*.json")]
     return sorted(
         (info for info in found if info is not None), key=lambda i: i.created_at, reverse=True
     )
+
+
+def info_of(post: fb_posts.DbPost) -> GeneratedPost | None:
+    """How a post in the database came about, or None if a person wrote it."""
+    return _info_of(post)
 
 
 def _read_info(path: Path) -> GeneratedPost | None:

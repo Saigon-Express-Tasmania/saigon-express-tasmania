@@ -17,7 +17,8 @@ export type ChangeTable =
   | 'product_categories'
   | 'categories'
   | 'product_customizations'
-  | 'product_customization_options';
+  | 'product_customization_options'
+  | 'fb_posts';
 
 export type ChangeStatus = 'proposed' | 'applied' | 'rejected' | 'failed' | 'reverted';
 
@@ -86,6 +87,8 @@ export type ToolContext = {
   autoApply: boolean;
   interactionId: number | null;
   signal: AbortSignal;
+  /** What the admin has written in this chat, oldest first (the checks accept offers and times they gave). */
+  adminMessages: string[];
   uploadMedia: (file: File, options?: UploadMediaOptions) => Promise<UploadMediaResult>;
   /** Adds the cost of a call made by a tool (an image) to the chat's running total. */
   reportCost: (usd: number) => void;
@@ -103,6 +106,8 @@ export type AiScope = {
   description: string;
   /** Example requests shown in an empty chat. */
   examples: string[];
+  /** Shown while the scope's system prompt loads. */
+  loadingLabel?: string;
   tools: AiTool[];
   /** Write tools run one at a time; read tools in the same reply run in parallel. */
   isWriteTool: (name: string) => boolean;

@@ -119,6 +119,20 @@ class ShopError(FbPosterError):
     exit_code = EXIT_API
 
 
+class DatabaseError(FbPosterError):
+    """The database that fbposter shares with the admin could not be read or written."""
+
+    kind = "database"
+    exit_code = EXIT_API
+
+
+class StorageError(FbPosterError):
+    """A picture could not be put on, or fetched from, the CDN's storage (Cloudflare R2)."""
+
+    kind = "storage"
+    exit_code = EXIT_API
+
+
 class NetworkError(FbPosterError):
     """The request failed and nothing changed on the Page."""
 

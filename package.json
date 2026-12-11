@@ -19,7 +19,7 @@
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:orders": "playwright test -c playwright.orders.config.ts",
     "test:catering": "vitest run tests/catering-orders.test.ts",
-    "test:ai": "vitest run tests/ai-assistant.test.ts",
+    "test:ai": "vitest run tests/ai-assistant.test.ts tests/facebook-posts.test.ts tests/facebook-page.test.ts",
     "supabase:push": "node scripts/push-supabase-migrations.mjs",
     "supabase:functions:deploy": "node scripts/deploy-supabase-functions.mjs",
     "deploy:netlify": "node scripts/deploy-netlify.mjs",

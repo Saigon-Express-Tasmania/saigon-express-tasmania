@@ -5,10 +5,11 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from PySide6.QtCore import QObject, Qt, Signal
-from PySide6.QtWidgets import QMessageBox, QWidget
+from PySide6.QtWidgets import QInputDialog, QMessageBox, QWidget
 
 from fbposter.core.auth import check_page
-from fbposter.core.config import Paths, load_settings
+from fbposter.core.config import Paths, load_settings, settings_or_defaults
+from fbposter.core.db import Remote, connect
 from fbposter.core.errors import ConfigError, FbPosterError
 from fbposter.core.graph import GraphClient
 from fbposter.core.history import History
@@ -17,6 +18,8 @@ from fbposter.ui.workers import TaskRunner
 
 # (parent, title, text, label of the action button) -> True if the user agreed
 Confirm = Callable[[QWidget, str, str, str], bool]
+# (parent, title, text) -> the changed text, or None if the user cancelled
+EditText = Callable[[QWidget, str, str], str | None]
 
 
 def ask(parent: QWidget, title: str, text: str, action: str) -> bool:
@@ -35,6 +38,12 @@ def ask(parent: QWidget, title: str, text: str, action: str) -> bool:
     return box.clickedButton() is agree
 
 
+def edit(parent: QWidget, title: str, text: str) -> str | None:
+    """A box to change the text of a post."""
+    changed, ok = QInputDialog.getMultiLineText(parent, title, "Text of the post:", text)
+    return changed if ok else None
+
+
 class Session(QObject):
     checking = Signal()
     connected = Signal(object)  # CheckResult
@@ -43,12 +52,19 @@ class Session(QObject):
     ai_changed = Signal(bool)
     posts_changed = Signal()
 
-    def __init__(self, paths: Paths, confirm: Confirm = ask, parent: QObject | None = None) -> None:
+    def __init__(
+        self,
+        paths: Paths,
+        confirm: Confirm = ask,
+        parent: QObject | None = None,
+        edit_text: EditText = edit,
+    ) -> None:
         super().__init__(parent)
         self.paths = paths
         self.history = History(paths.history)
         self.runner = TaskRunner(self)
         self.confirm = confirm
+        self.edit_text = edit_text
         self.page: PageInfo | None = None
         self._writing = False
         self._ai_busy = False
@@ -81,6 +97,11 @@ class Session(QObject):
         if page_id != page.id:
             raise ConfigError("The Page in .env has changed. Press Refresh, then try again.")
         return GraphClient(token, settings.graph_api_version)
+
+    def connect_shared(self) -> Remote | None:
+        """The shared database in database mode, else None. Call it on a worker thread, and
+        close what it returns."""
+        return connect(self.paths, settings_or_defaults(self.paths))
 
     def check(self) -> None:
         """Look up the Page and token in the background."""

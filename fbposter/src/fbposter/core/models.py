@@ -27,6 +27,11 @@ class DraftStatus(StrEnum):
     SCHEDULED = "scheduled"
     PUBLISHED = "published"
     DELETED = "deleted"
+    # Only posts in the shared database have these.
+    FAILED = "failed"
+    PUBLISHING = "publishing"
+    UNKNOWN = "unknown"
+    REJECTED = "rejected"
 
 
 class Outcome(StrEnum):

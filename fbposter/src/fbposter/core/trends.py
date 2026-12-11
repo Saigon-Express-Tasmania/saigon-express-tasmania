@@ -1,5 +1,8 @@
 """What people are searching and talking about: the keyword tool's file, and Claude's web search.
 
+In database mode the newest trend snapshot and the day's research come from the shared database,
+and what is collected here goes there too.
+
 Everything here was written by strangers. It goes to Claude as data, never as instructions.
 """
 
@@ -18,7 +21,8 @@ from pydantic import BaseModel, ValidationError
 
 from fbposter.core.claude import Claude, Source
 from fbposter.core.config import Paths
-from fbposter.core.errors import ClaudeError
+from fbposter.core.db import Remote, stored_text
+from fbposter.core.errors import ClaudeError, DatabaseError
 
 MAX_AGE = timedelta(days=1)
 TOOL_TIMEOUT = 300
@@ -74,9 +78,45 @@ class TrendFile(BaseModel):
     items: list[Trend]
 
 
-def load_trend_file(paths: Paths) -> TrendFile | None:
-    """The keyword tool's last results as they are, without running it."""
+def load_trend_file(paths: Paths, remote: Remote | None = None) -> TrendFile | None:
+    """The last results as they are, without running the keyword tool: in database mode the
+    newest snapshot in the database, else the tool's file."""
+    if remote is not None:
+        return newest_snapshot(remote)
     return _load(paths)
+
+
+def newest_snapshot(remote: Remote) -> TrendFile | None:
+    row = remote.db.first(
+        "fb_trend_snapshots", columns="generated_at,origin,sources,items", order="generated_at.desc"
+    )
+    if row is None:
+        return None
+    try:
+        return TrendFile.model_validate(row)
+    except ValidationError:
+        return None
+
+
+def snapshot_row(trends: TrendFile, origin: str) -> dict[str, Any]:
+    """A run of the keyword tool as a row of fb_trend_snapshots."""
+    data = trends.model_dump(mode="json")
+    return {
+        "generated_at": trends.generated_at.isoformat(),
+        "origin": origin,
+        "sources": data["sources"],
+        "items": data["items"],
+    }
+
+
+def save_snapshot(remote: Remote, trends: TrendFile, origin: str) -> None:
+    """Once: a run the tool uploaded itself is kept as it is."""
+    remote.db.upsert(
+        "fb_trend_snapshots",
+        snapshot_row(trends, origin),
+        on_conflict="generated_at,origin",
+        ignore_duplicates=True,
+    )
 
 
 def trim_trends(items: list[Trend]) -> list[Trend]:
@@ -124,26 +164,48 @@ class WebIdeas(BaseModel):
 
 
 def search_trends(
-    paths: Paths, *, now: datetime | None = None, on_step: Callable[[str], None] = lambda step: None
+    paths: Paths,
+    *,
+    now: datetime | None = None,
+    on_step: Callable[[str], None] = lambda step: None,
+    remote: Remote | None = None,
 ) -> tuple[list[Trend], list[str]]:
-    """The keyword tool's results, at most a day old if possible, and any warnings."""
+    """The keyword tool's results, at most a day old if possible, and any warnings.
+
+    In database mode the newest snapshot there is used. When it is a day old, the tool runs and
+    its result is added as a snapshot."""
     now = now or datetime.now(UTC)
-    saved = _load(paths)
+    problems: list[str] = []
+    saved = None
+    if remote is not None:
+        try:
+            saved = newest_snapshot(remote)
+        except DatabaseError as error:
+            problems.append(f"The trends in the database could not be read. {error.message}")
+    local = _load(paths)
+    if local is not None and (saved is None or local.generated_at > saved.generated_at):
+        saved = local
     if saved is not None and now - saved.generated_at < MAX_AGE:
-        return saved.items, []
+        return saved.items, problems
     on_step("Collecting search trends")
     problem = _run_tool(paths)
     if problem is None:
         fresh = _load(paths)
         if fresh is not None:
-            return fresh.items, []
+            if remote is not None:
+                try:
+                    save_snapshot(remote, fresh, "keyword-tool")
+                except DatabaseError as error:
+                    problems.append(f"The new trends were not shared. {error.message}")
+            return fresh.items, problems
         problem = "its result could not be read"
     if saved is not None:
         age = (now - saved.generated_at).days
         return saved.items, [
-            f"Search trends are {age} days old: the keyword tool failed, {problem}"
+            *problems,
+            f"Search trends are {age} days old: the keyword tool failed, {problem}",
         ]
-    return [], [f"No search trends were used: the keyword tool failed, {problem}"]
+    return [], [*problems, f"No search trends were used: the keyword tool failed, {problem}"]
 
 
 def _load(paths: Paths) -> TrendFile | None:
@@ -209,12 +271,9 @@ FORECAST = "https://www.bom.gov.au/location/australia/tasmania/south-east/btas_p
 MAX_EVENT_PAGES = 5
 
 
-def event_pages(paths: Paths) -> list[str]:
-    """The owner's list of pages to read for local events."""
-    try:
-        lines = paths.event_pages.read_text(encoding="utf-8-sig").splitlines()
-    except (OSError, UnicodeDecodeError):
-        return []
+def event_pages(paths: Paths, remote: Remote | None = None) -> list[str]:
+    """The owner's list of pages to read for local events: fb_config, else the file."""
+    lines = (stored_text(remote, "event_pages", paths.event_pages) or "").splitlines()
     pages = []
     for line in lines:
         line = line.strip()
@@ -230,18 +289,34 @@ def web_ideas(
     now: datetime,
     model: str | None = None,
     on_step: Callable[[str], None] = lambda step: None,
+    remote: Remote | None = None,
 ) -> tuple[WebIdeas | None, list[str]]:
-    """Claude's own search. It runs once a day and is kept for the next posts of that day."""
+    """Claude's own search. It runs once a day and is kept for the next posts of that day: in
+    database mode for the admin's too."""
     day = f"{now:%Y-%m-%d}"
+    problems: list[str] = []
+    if remote is not None:
+        try:
+            shared = research_of(remote, day)
+        except DatabaseError as error:
+            shared = None
+            problems.append(
+                f"The day's research in the database could not be read. {error.message}"
+            )
+        if shared is not None:
+            return shared, problems
     try:
         saved = WebIdeas.model_validate_json(paths.ideas.read_text(encoding="utf-8"))
         if saved.day == day:
-            return saved, []
+            if remote is not None:
+                _share_research(remote, saved, "", 0.0, problems)
+            return saved, problems
     except (OSError, UnicodeDecodeError, ValidationError):
         pass
     on_step("Searching the web for food trends and events")
+    before = claude.cost.usd
     try:
-        pages = event_pages(paths)
+        pages = event_pages(paths, remote)
         listed = "".join(f"\n   - {page}" for page in pages)
         question = SEARCH_TASK.format(
             today=long_date(now),
@@ -259,7 +334,7 @@ def web_ideas(
             model=model,
         )
     except ClaudeError as error:
-        return None, [f"No web research was used. {error.message}"]
+        return None, [*problems, f"No web research was used. {error.message}"]
     ideas = WebIdeas(day=day, notes=notes, sources=[_as_dict(item) for item in sources])
     try:
         paths.ideas.parent.mkdir(parents=True, exist_ok=True)
@@ -267,7 +342,44 @@ def web_ideas(
     except OSError:
         # It only saves the next run a search.
         pass
-    return ideas, []
+    if remote is not None:
+        used = model or claude.model
+        _share_research(remote, ideas, used, claude.cost.usd - before, problems)
+    return ideas, problems
+
+
+def research_of(remote: Remote, day: str) -> WebIdeas | None:
+    """The research of one Hobart day in the database, if it was done."""
+    row = remote.db.first(
+        "fb_web_research", columns="day,notes,sources", filters={"day": f"eq.{day}"}, order="day"
+    )
+    if row is None or not str(row.get("notes") or "").strip():
+        return None
+    sources = [
+        {"url": str(item.get("url") or ""), "title": str(item.get("title") or "")}
+        for item in row.get("sources") or []
+        if isinstance(item, dict)
+    ]
+    return WebIdeas(day=str(row["day"]), notes=str(row["notes"]), sources=sources)
+
+
+def research_row(ideas: WebIdeas, model: str, usd: float) -> dict[str, Any]:
+    return {
+        "day": ideas.day,
+        "notes": ideas.notes,
+        "sources": ideas.sources,
+        "model": model,
+        "cost_usd": round(max(usd, 0.0), 4),
+    }
+
+
+def _share_research(
+    remote: Remote, ideas: WebIdeas, model: str, usd: float, problems: list[str]
+) -> None:
+    try:
+        remote.db.upsert("fb_web_research", research_row(ideas, model, usd), on_conflict="day")
+    except DatabaseError as error:
+        problems.append(f"The day's research was not shared. {error.message}")
 
 
 def _as_dict(source: Source) -> dict[str, Any]:

@@ -9,6 +9,7 @@ import {
   Building2,
   ChevronLeft,
   ChevronRight,
+  Facebook,
   FilePen,
   Menu,
   FileUser,
@@ -229,6 +230,12 @@ const navItems: NavItem[] = [
     title: "Blog Posts",
     href: "/blog-posts",
     icon: Newspaper,
+    group: "Content",
+  },
+  {
+    title: "Facebook Posts",
+    href: "/facebook",
+    icon: Facebook,
     group: "Content",
   },
   {

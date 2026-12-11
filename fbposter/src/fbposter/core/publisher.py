@@ -5,10 +5,14 @@ from __future__ import annotations
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
+from typing import Any
 
+from fbposter.core import posts as fb_posts
 from fbposter.core.config import Paths
+from fbposter.core.db import Database
 from fbposter.core.drafts import archive_draft, archive_name, load_draft, schedule_issue
 from fbposter.core.errors import (
+    DatabaseError,
     DraftError,
     DuplicateError,
     FbPosterError,
@@ -169,14 +173,161 @@ def publish_live(
         )
 
 
-def delete_post(post_id: str, client: GraphClient, history: History) -> list[str]:
-    """Delete a post and log it. Returns warnings. The caller has already asked to confirm."""
+def publish_db_post(
+    plan: PublishPlan,
+    reviewed: fb_posts.DbPost,
+    client: GraphClient,
+    paths: Paths,
+    db: Database,
+    *,
+    allow_duplicate: bool = False,
+    on_step: Callable[[str], None] = lambda _: None,
+    clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+) -> PostResult:
+    """Publish a post of the shared database for real, as the admin's facebook-page function
+    does: the same checks, the same claim on the row, and the same publish log.
+
+    The caller has already asked the user to confirm this exact plan.
+    """
+    draft = plan.draft
+    if PAGE_ID_PLACEHOLDER in plan.final.path:
+        raise ValueError("a live publish needs a plan built with a real Page ID")
+    with publish_lock(paths.lock):
+        post = fb_posts.get(db, reviewed.id)
+        if post is None:
+            raise DraftError(f"{reviewed.name} is no longer in the database.")
+        claimable = (*fb_posts.WAITING, "unknown") if allow_duplicate else fb_posts.WAITING
+        if post.status not in claimable:
+            why = (
+                "Its last try had no clear result. Check `uv run fbposter list` and `uv run "
+                "fbposter list --scheduled` first, then publish with --allow-duplicate."
+                if post.status == "unknown"
+                else f"It is {post.status}."
+            )
+            raise DraftError(f"{post.name} cannot be published. {why}")
+        current = fb_posts.ready_draft(post, now=clock())
+        if (current.digest, current.schedule) != (draft.digest, draft.schedule):
+            raise DraftError(f"{draft.name} changed after you reviewed it. Check it and try again.")
+        if not allow_duplicate:
+            event = fb_posts.blocking(fb_posts.all_events(db), post, current.digest)
+            if event is not None:
+                raise DuplicateError(_duplicate_message(event))
+        # Only one publisher wins, and only if nobody changed the post since it was read.
+        if fb_posts.claim(db, post, also_unknown=allow_duplicate) is None:
+            raise DraftError(
+                f"{post.name} changed or is being published by someone else. Look at it again."
+            )
+
+        attempt_id = fb_posts.new_attempt()
+
+        def log(event: str, **extra: str | None) -> None:
+            fb_posts.log_event(db, post, attempt_id=attempt_id, event=event, at=clock(), **extra)
+
+        try:
+            log("attempt")
+        except DatabaseError as error:
+            # Nothing was sent: the post goes back to how it was.
+            _quietly(fb_posts.release, db, post, post.status)
+            raise HistoryError(
+                f"The publish log could not be written ({error.message}), so nothing was sent."
+            ) from None
+
+        try:
+            media_ids = _upload_photos(plan, client, on_step)
+            if draft.schedule is not None:
+                issue = schedule_issue(draft.schedule, clock())
+                if issue is not None:
+                    raise DraftError(issue.message, [issue])
+            on_step("Sending the post")
+            body = client.execute(plan.final_with(media_ids))
+            is_photo = draft.type is PostType.PHOTO
+            post_id = _text(body.get("post_id")) or (None if is_photo else _text(body.get("id")))
+            created_id = post_id or _text(body.get("id"))
+            if created_id is None:
+                raise OutcomeUnknownError("Facebook accepted the request but returned no ID.")
+        except OutcomeUnknownError as error:
+            error.message = (
+                f"{error.message} The post may or may not be on the Page. Check `uv run fbposter "
+                "list` and `uv run fbposter list --scheduled` before you try again."
+            )
+            _quietly(log, "unknown", error=error.message[:2000])
+            _quietly(fb_posts.finish, db, post, {"status": "unknown"})
+            raise
+        except FbPosterError as error:
+            _quietly(log, "failed", error=error.message[:2000])
+            _quietly(fb_posts.finish, db, post, {"status": "failed"})
+            raise
+
+        # The post exists from here on. Problems with the database become warnings, never a
+        # failure that could make someone try again.
+        warnings = [issue.message for issue in draft.warnings]
+        outcome = Outcome.SCHEDULED if draft.schedule else Outcome.PUBLISHED
+        permalink = post_permalink(post_id) if post_id else None
+        if post_id is None:
+            warnings.append(
+                f"Facebook returned only a photo ID ({created_id}). Find the post's own ID with "
+                "`uv run fbposter list --scheduled`."
+            )
+        try:
+            log(outcome.value, fb_post_id=post_id, permalink=permalink)
+        except DatabaseError as error:
+            warnings.append(f"Posted, but the publish log could not be updated: {error.message}")
+        try:
+            fb_posts.finish(
+                db,
+                post,
+                {
+                    "status": outcome.value,
+                    "fb_post_id": post_id,
+                    "permalink": permalink,
+                    "published_at": clock().isoformat() if outcome is Outcome.PUBLISHED else None,
+                    "published_caption": post.caption,
+                },
+            )
+        except DatabaseError as error:
+            warnings.append(f"Posted, but the post's row could not be updated: {error.message}")
+        return _result(
+            plan, outcome, post_id=post_id, permalink=permalink, warnings=tuple(warnings)
+        )
+
+
+def delete_post(
+    post_id: str, client: GraphClient, history: History, db: Database | None = None
+) -> list[str]:
+    """Delete a post and log it, in the shared database too when there is one. Returns warnings.
+    The caller has already asked to confirm."""
     client.delete(post_id)
+    warnings = []
     try:
         history.append(Event(event="deleted", at=datetime.now(UTC), post_id=post_id))
     except OSError as error:
-        return [f"Deleted, but {history.path} could not be updated: {error.strerror}"]
-    return []
+        warnings.append(f"Deleted, but {history.path} could not be updated: {error.strerror}")
+    if db is not None:
+        try:
+            fb_posts.log_deleted(db, post_id, at=datetime.now(UTC))
+        except DatabaseError as error:
+            warnings.append(f"Deleted, but the shared publish log was not updated: {error.message}")
+    return warnings
+
+
+def _duplicate_message(event: fb_posts.PublishEvent) -> str:
+    when = f"{event.at.astimezone():%d %b %Y, %H:%M}" if event.at else "an earlier date"
+    if event.event in ("published", "scheduled"):
+        where = event.permalink or "see `uv run fbposter list`"
+        return f"The same content was already {event.event} on {when}: {where}"
+    return (
+        f"An earlier try to publish {event.post_name or 'this post'} on {when} had no clear "
+        "result, so it may already be on the Page. Check `uv run fbposter list` and `uv run "
+        "fbposter list --scheduled`."
+    )
+
+
+def _quietly(work: Callable[..., None], *args: Any, **extra: Any) -> None:
+    # If this cannot be written, the earlier `attempt` event still blocks a repeat.
+    try:
+        work(*args, **extra)
+    except DatabaseError:
+        return
 
 
 def _upload_photos(

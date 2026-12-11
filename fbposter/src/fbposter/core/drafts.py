@@ -9,7 +9,7 @@ import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
 import yaml
@@ -18,6 +18,9 @@ from fbposter.core.config import Paths
 from fbposter.core.errors import DraftError
 from fbposter.core.history import History
 from fbposter.core.models import Draft, DraftStatus, ImageRef, Issue, PostType
+
+if TYPE_CHECKING:
+    from fbposter.core.posts import DbPost
 
 ALLOWED_KEYS = ("type", "link", "images", "schedule")
 
@@ -44,13 +47,16 @@ _FRONT_MATTER = re.compile(r"\A---[ \t]*\n(.*?)^---[ \t]*(?:\n|\Z)(.*)\Z", re.DO
 
 @dataclass(frozen=True)
 class DraftEntry:
-    """A file in drafts/ with its status. `draft` is None when the file has errors."""
+    """A file in drafts/, or a post in the shared database, with its status. `draft` is None
+    when it has errors."""
 
     path: Path
     status: DraftStatus
     draft: Draft | None
     issues: list[Issue] = field(default_factory=list)
     archived: bool = False
+    # Set for a post in the shared database; `path` is then only its name.
+    post: DbPost | None = None
 
 
 def load_draft(path: Path, paths: Paths, *, now: datetime | None = None) -> Draft:

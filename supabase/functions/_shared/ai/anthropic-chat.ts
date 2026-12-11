@@ -11,12 +11,11 @@
  */
 import Anthropic from "npm:@anthropic-ai/sdk@1.17.0";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.107.0";
-import { corsHeaders } from "../cors.ts";
 import { addConversationTotals, ensureConversation, logInteraction } from "./log.ts";
 import { type ChatModel, chatCostUsd, type Effort, FALLBACK_BETA, FALLBACK_MODELS } from "./models.ts";
+import { ndjsonResponse } from "./ndjson.ts";
 
 const MAX_TOKENS = 32_000;
-const PING_MS = 15_000;
 
 export type ChatStepRequest = {
   conversationId: string;
@@ -30,7 +29,7 @@ export type ChatStepRequest = {
   newMessageCount: number;
 };
 
-function describeError(err: unknown): { message: string; retryable: boolean } {
+export function describeError(err: unknown): { message: string; retryable: boolean } {
   if (err instanceof Anthropic.APIUserAbortError) {
     return { message: "Stopped.", retryable: false };
   }
@@ -56,6 +55,14 @@ function describeError(err: unknown): { message: string; retryable: boolean } {
   return { message: err instanceof Error ? err.message : "Unknown error", retryable: true };
 }
 
+/** Adds the server-side fallback for the models that accept it. */
+export function withFallback<T extends { model: string; betas?: string[] }>(params: T): T {
+  if (FALLBACK_MODELS.has(params.model)) {
+    return { ...params, betas: [...(params.betas ?? []), FALLBACK_BETA], fallbacks: "default" };
+  }
+  return params;
+}
+
 export async function streamChatStep(options: {
   service: SupabaseClient;
   userId: string;
@@ -75,7 +82,6 @@ export async function streamChatStep(options: {
   });
 
   const client = new Anthropic({ apiKey, maxRetries: 2 });
-  const encoder = new TextEncoder();
   const started = Date.now();
   let stream: ReturnType<typeof client.beta.messages.stream> | null = null;
 
@@ -87,110 +93,73 @@ export async function streamChatStep(options: {
       : {}),
   };
 
-  const body = new ReadableStream<Uint8Array>({
-    async start(controller) {
-      let open = true;
-      const send = (event: unknown) => {
-        if (!open) return;
-        try {
-          controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
-        } catch {
-          open = false;
-        }
-      };
-      const ping = setInterval(() => send({ type: "ping" }), PING_MS);
+  return ndjsonResponse(async (send) => {
+    try {
+      const params = withFallback({
+        model: request.model,
+        max_tokens: MAX_TOKENS,
+        system: request.system,
+        tools: request.tools,
+        messages: request.messages,
+        thinking: { type: "adaptive", display: "summarized" },
+        output_config: { effort: request.effort },
+        cache_control: { type: "ephemeral" },
+      } as Parameters<typeof client.beta.messages.stream>[0]);
 
-      try {
-        const params: Parameters<typeof client.beta.messages.stream>[0] = {
-          model: request.model,
-          max_tokens: MAX_TOKENS,
-          system: request.system,
-          tools: request.tools,
-          messages: request.messages,
-          thinking: { type: "adaptive", display: "summarized" },
-          output_config: { effort: request.effort },
-          cache_control: { type: "ephemeral" },
-        };
-        if (FALLBACK_MODELS.has(request.model)) {
-          params.betas = [FALLBACK_BETA];
-          params.fallbacks = "default";
-        }
-
-        stream = client.beta.messages.stream(params, { signal });
-        for await (const event of stream) {
-          if (event.type === "content_block_start" && event.content_block.type === "tool_use") {
-            send({ type: "tool_start", id: event.content_block.id, name: event.content_block.name });
-          } else if (event.type === "content_block_delta") {
-            if (event.delta.type === "text_delta") send({ type: "text", delta: event.delta.text });
-            else if (event.delta.type === "thinking_delta") send({ type: "thinking", delta: event.delta.thinking });
-          }
-        }
-        const message = await stream.finalMessage();
-        const costUsd = chatCostUsd(request.model, message.usage);
-
-        const interactionId = await logInteraction(service, {
-          conversation_id: request.conversationId,
-          user_id: userId,
-          kind: "chat",
-          scope: request.scope,
-          provider: "anthropic",
-          model: request.model,
-          effort: request.effort,
-          input: loggedInput,
-          output: message.content,
-          stop_reason: message.stop_reason,
-          usage: message.usage,
-          cost_usd: costUsd,
-          duration_ms: Date.now() - started,
-        });
-        await addConversationTotals(service, request.conversationId, {
-          inputTokens: (message.usage.input_tokens ?? 0) + (message.usage.cache_read_input_tokens ?? 0) +
-            (message.usage.cache_creation_input_tokens ?? 0),
-          outputTokens: message.usage.output_tokens ?? 0,
-          costUsd,
-        });
-
-        send({ type: "final", message, costUsd, interactionId });
-      } catch (err) {
-        const { message, retryable } = describeError(err);
-        if (!(err instanceof Anthropic.APIUserAbortError)) {
-          console.error(`[admin-ai] Chat step failed (admin ${userId}):`, err);
-        }
-        await logInteraction(service, {
-          conversation_id: request.conversationId,
-          user_id: userId,
-          kind: "chat",
-          scope: request.scope,
-          provider: "anthropic",
-          model: request.model,
-          effort: request.effort,
-          input: loggedInput,
-          output: [],
-          error: message,
-          duration_ms: Date.now() - started,
-        });
-        send({ type: "error", message, retryable });
-      } finally {
-        clearInterval(ping);
-        open = false;
-        try {
-          controller.close();
-        } catch {
-          // Already closed by the client.
+      stream = client.beta.messages.stream(params, { signal });
+      for await (const event of stream) {
+        if (event.type === "content_block_start" && event.content_block.type === "tool_use") {
+          send({ type: "tool_start", id: event.content_block.id, name: event.content_block.name });
+        } else if (event.type === "content_block_delta") {
+          if (event.delta.type === "text_delta") send({ type: "text", delta: event.delta.text });
+          else if (event.delta.type === "thinking_delta") send({ type: "thinking", delta: event.delta.thinking });
         }
       }
-    },
-    cancel() {
-      stream?.abort();
-    },
-  });
+      const message = await stream.finalMessage();
+      const costUsd = chatCostUsd(request.model, message.usage);
 
-  return new Response(body, {
-    headers: {
-      ...corsHeaders,
-      "Content-Type": "application/x-ndjson; charset=utf-8",
-      "Cache-Control": "no-store",
-      "X-Accel-Buffering": "no",
-    },
-  });
+      const interactionId = await logInteraction(service, {
+        conversation_id: request.conversationId,
+        user_id: userId,
+        kind: "chat",
+        scope: request.scope,
+        provider: "anthropic",
+        model: request.model,
+        effort: request.effort,
+        input: loggedInput,
+        output: message.content,
+        stop_reason: message.stop_reason,
+        usage: message.usage,
+        cost_usd: costUsd,
+        duration_ms: Date.now() - started,
+      });
+      await addConversationTotals(service, request.conversationId, {
+        inputTokens: (message.usage.input_tokens ?? 0) + (message.usage.cache_read_input_tokens ?? 0) +
+          (message.usage.cache_creation_input_tokens ?? 0),
+        outputTokens: message.usage.output_tokens ?? 0,
+        costUsd,
+      });
+
+      send({ type: "final", message, costUsd, interactionId });
+    } catch (err) {
+      const { message, retryable } = describeError(err);
+      if (!(err instanceof Anthropic.APIUserAbortError)) {
+        console.error(`[admin-ai] Chat step failed (admin ${userId}):`, err);
+      }
+      await logInteraction(service, {
+        conversation_id: request.conversationId,
+        user_id: userId,
+        kind: "chat",
+        scope: request.scope,
+        provider: "anthropic",
+        model: request.model,
+        effort: request.effort,
+        input: loggedInput,
+        output: [],
+        error: message,
+        duration_ms: Date.now() - started,
+      });
+      send({ type: "error", message, retryable });
+    }
+  }, () => stream?.abort());
 }

@@ -27,7 +27,10 @@
  *                                 What is being searched now: Google Ads, Search Console, Google Trends, search box
  *                                 suggestions, Wikipedia, YouTube and Pinterest. Sources without a key are skipped.
  *                                 A run with every source is saved in refs/seo-trends/ (<date>.json and latest.json),
- *                                 where fbposter reads it. --json prints only the result, as JSON.
+ *                                 and, with SUPABASE_SERVICE_ROLE_KEY, uploaded to fb_trend_snapshots, where the admin's
+ *                                 Facebook posts assistant and fbposter read it; its P1 phrases become the suggestion
+ *                                 seeds of the marketing-trends function (fb_config.trend_keywords). --no-upload skips
+ *                                 that. --json prints only the result, as JSON.
  *   discover [--add]              Read live menu items, catering products and store suburbs from Supabase and list
  *                                 the ones no keyword covers yet. --add appends them as P3 rows to review.
  *   audit [--limit 8]             For every static page (STATIC_PAGES in src/lib/seo-metadata.ts), store page
@@ -467,10 +470,11 @@ async function cmdTrends(flags) {
   // With --json, stdout is only the JSON.
   const say = (text) => (flags.json ? console.error(text) : console.log(text));
   const names = listFlag(flags.sources);
+  const seeds = seedKeywords(readKeywords());
   const trends = await collectTrends({
     names: names ?? undefined,
     root,
-    seeds: seedKeywords(readKeywords()),
+    seeds,
     log: (name, r) => say(`${name}: ${r.status === "ok" ? `${r.count} found` : `${r.status}, ${r.message}`}`),
   });
   if (!trends.items.length) throw new Error("No source returned anything. Nothing was saved.");
@@ -485,6 +489,7 @@ async function cmdTrends(flags) {
       fs.renameSync(`${file}.tmp`, file);
     }
     say(`Saved ${trends.items.length} items in ${path.relative(root, path.join(TRENDS_DIR, "latest.json"))}.`);
+    if (!flags["no-upload"]) await uploadTrends(trends, seeds, say);
   }
   if (flags.json) {
     process.stdout.write(`${JSON.stringify(trends)}\n`);
@@ -500,6 +505,40 @@ async function cmdTrends(flags) {
       console.log(`  [${i.region}] ${i.term}${volume}${growth}${i.note ? `  (${i.note})` : ""}`);
     }
   }
+}
+
+/** The most suggestion seeds the marketing-trends function uses (parseSeeds in _shared/trends/free-sources.ts). */
+const MAX_TREND_SEEDS = 40;
+
+/**
+ * Uploads a full run to the database, where the admin's Facebook posts assistant and fbposter read
+ * it, and makes our P1 phrases the suggestion seeds of the marketing-trends function. Needs the
+ * service-role key; without it, only the files are written.
+ */
+async function uploadTrends(trends, seeds, say) {
+  const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.VITE_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) {
+    say("Not uploaded to the database: set SUPABASE_SERVICE_ROLE_KEY in .env.local to share the trends with the admin.");
+    return;
+  }
+  const { createClient } = await import("@supabase/supabase-js");
+  const supabase = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  const snapshot = await supabase.from("fb_trend_snapshots").insert({
+    generated_at: trends.generated_at,
+    origin: "keyword-tool",
+    sources: trends.sources,
+    items: trends.items,
+  });
+  if (snapshot.error) throw new Error(`Saved the files, but could not upload the trends: ${snapshot.error.message}`);
+  const phrases = [...new Set(seeds.map((seed) => seed.toLowerCase()))].slice(0, MAX_TREND_SEEDS);
+  if (phrases.length) {
+    const config = await supabase
+      .from("fb_config")
+      .upsert({ key: "trend_keywords", value: phrases.join("\n"), updated_at: new Date().toISOString() }, { onConflict: "key" });
+    if (config.error) throw new Error(`Uploaded the trends, but could not save the trend keywords: ${config.error.message}`);
+  }
+  say(`Uploaded the trends to the database${phrases.length ? `, with ${phrases.length} trend keywords` : ""}.`);
 }
 
 async function cmdDiscover(flags) {

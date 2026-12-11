@@ -15,13 +15,13 @@ const PROVIDERS: Record<Provider, { label: string; placeholder: string; use: str
   anthropic: {
     label: 'Anthropic API key',
     placeholder: 'sk-ant-…',
-    use: 'Runs the chat (Claude). Create one in the Claude Console under API keys.',
+    use: 'Runs the chat, image checks and web research (Claude). Create one in the Claude Console under API keys.',
     field: 'anthropicKey',
   },
   gemini: {
     label: 'Gemini API key',
     placeholder: 'AIza…',
-    use: 'Draws product photos. Create one in Google AI Studio.',
+    use: 'Draws product photos and Facebook post images. Create one in Google AI Studio.',
     field: 'geminiKey',
   },
 };

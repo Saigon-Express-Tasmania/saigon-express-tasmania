@@ -9,7 +9,9 @@
  * POST { action: "save-config", anthropicKey?, geminiKey?, imageModel? }
  * POST { action: "chat", conversationId, scope, title, model, effort, system, tools, messages, newMessageCount }
  *                                                            → NDJSON stream (see _shared/ai/anthropic-chat.ts)
- * POST { action: "image", conversationId?, scope?, prompt, references: [{url, role}], aspectRatio }
+ * POST { action: "image", conversationId?, scope?, prompt, references: [{url, role, label?}], aspectRatio }
+ * POST { action: "task", purpose, conversationId?, scope?, model, effort, maxTokens, system?, messages,
+ *        outputSchema?, webTools? }                         → NDJSON stream (see _shared/ai/anthropic-task.ts)
  */
 import Anthropic from "npm:@anthropic-ai/sdk@1.17.0";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.107.0";
@@ -17,6 +19,8 @@ import { requireAdmin } from "../_shared/auth.ts";
 import { handleCors, jsonResponse } from "../_shared/cors.ts";
 import { createServiceClient } from "../_shared/supabase.ts";
 import { type ChatStepRequest, streamChatStep } from "../_shared/ai/anthropic-chat.ts";
+import { parseTaskRequest, streamTask, TaskRequestError } from "../_shared/ai/anthropic-task.ts";
+import { isAllowedImageHost } from "../_shared/ai/hosts.ts";
 import {
   checkGeminiModel,
   drawImage,
@@ -40,6 +44,8 @@ import {
 
 const MAX_BODY_BYTES = 12 * 1024 * 1024;
 const MAX_REFERENCE_BYTES = 10 * 1024 * 1024;
+const MAX_REFERENCES = 5;
+const MAX_LABEL_LENGTH = 300;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 class RequestError extends Error {
@@ -224,16 +230,6 @@ const REFERENCE_LABELS = {
     "Style reference only: match its lighting, background, camera angle and plating style. Do not copy its food.",
 } as const;
 
-/** Product photos live on our CDN or our own site; nothing else may be fetched from here. */
-function isAllowedReferenceHost(hostname: string): boolean {
-  const extra = (Deno.env.get("AI_IMAGE_REFERENCE_HOSTS") ?? "")
-    .split(",")
-    .map((host) => host.trim().toLowerCase())
-    .filter(Boolean);
-  const host = hostname.toLowerCase();
-  return host === "saigonexpress.com.au" || host.endsWith(".saigonexpress.com.au") || extra.includes(host);
-}
-
 async function fetchReference(url: string): Promise<{ mimeType: string; data: string }> {
   let parsed: URL;
   try {
@@ -241,7 +237,7 @@ async function fetchReference(url: string): Promise<{ mimeType: string; data: st
   } catch {
     throw new RequestError(`Invalid reference image URL: ${url}`);
   }
-  if (parsed.protocol !== "https:" || !isAllowedReferenceHost(parsed.hostname)) {
+  if (parsed.protocol !== "https:" || !isAllowedImageHost(parsed.hostname)) {
     throw new RequestError(`Reference images must come from the Saigon Express CDN: ${url}`);
   }
 
@@ -275,13 +271,16 @@ async function generateImage(service: SupabaseClient, userId: string, body: Reco
   if (!isAspectRatio(aspectRatio)) throw new RequestError("Unknown aspect ratio");
 
   const rawReferences = body.references ?? [];
-  if (!Array.isArray(rawReferences) || rawReferences.length > 4) {
-    throw new RequestError("references must be an array of at most 4");
+  if (!Array.isArray(rawReferences) || rawReferences.length > MAX_REFERENCES) {
+    throw new RequestError(`references must be an array of at most ${MAX_REFERENCES}`);
   }
   const referenceSpecs = rawReferences.map((item) => {
     const ref = asRecord(item);
     const role = ref.role === "current" ? "current" : "style";
-    return { url: String(ref.url ?? ""), role } as const;
+    // A caller may say what the picture is for in its own words (the Facebook scope labels dish
+    // and style pictures); otherwise the menu wording for its role is used.
+    const label = typeof ref.label === "string" ? ref.label.trim().slice(0, MAX_LABEL_LENGTH) : "";
+    return { url: String(ref.url ?? ""), role, label } as const;
   });
 
   const conversationId = typeof body.conversationId === "string" && UUID_RE.test(body.conversationId) &&
@@ -298,7 +297,7 @@ async function generateImage(service: SupabaseClient, userId: string, body: Reco
   const references: ImageReference[] = [];
   for (const spec of referenceSpecs) {
     const fetched = await fetchReference(spec.url);
-    references.push({ label: REFERENCE_LABELS[spec.role], ...fetched });
+    references.push({ label: spec.label || REFERENCE_LABELS[spec.role], ...fetched });
   }
 
   const loggedOutput = { prompt, aspectRatio, references: referenceSpecs };
@@ -381,6 +380,18 @@ Deno.serve(async (req) => {
       }
       case "image":
         return jsonResponse(await generateImage(service, auth.userId, body));
+      case "task": {
+        let request;
+        try {
+          request = parseTaskRequest(body, (value) => UUID_RE.test(value));
+        } catch (err) {
+          if (err instanceof TaskRequestError) throw new RequestError(err.message);
+          throw err;
+        }
+        const settings = await loadAiSettings(service);
+        const apiKey = requireProviderKey(settings, "anthropic");
+        return await streamTask({ service, userId: auth.userId, apiKey, request, signal: req.signal });
+      }
       default:
         throw new RequestError("Unknown action");
     }

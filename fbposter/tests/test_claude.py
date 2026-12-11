@@ -136,6 +136,28 @@ def test_web_search_goes_on_after_a_pause(claude_api: FakeClaude) -> None:
     assert cost.usd == pytest.approx(2 * 0.006 + 4 * 0.01)
 
 
+def test_web_search_keeps_only_the_final_notes(claude_api: FakeClaude) -> None:
+    search = {
+        "type": "server_tool_use",
+        "id": "srvtoolu_1",
+        "name": "web_search",
+        "input": {"query": "Hobart events"},
+    }
+    found = {"type": "web_search_tool_result", "tool_use_id": "srvtoolu_1", "content": []}
+    claude_api.answer = lambda request: {
+        "content": [
+            {"type": "text", "text": "Let me search for events."},
+            search,
+            found,
+            {"type": "text", "text": "Markets on Saturday."},
+            {"type": "text", "text": " Carols on Sunday."},
+        ]
+    }
+    with Claude(SecretStr(CLAUDE_KEY)) as claude:
+        notes, _ = claude.search("What is on?", system="S", max_searches=1, location={})
+    assert notes == "Markets on Saturday. Carols on Sunday."
+
+
 def test_cached_tokens_cost_less(claude_api: FakeClaude, tmp_path) -> None:
     usage = {
         "input_tokens": 1_000,

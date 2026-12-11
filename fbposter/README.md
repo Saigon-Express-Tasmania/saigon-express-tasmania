@@ -147,7 +147,7 @@ fbposter only reads. Once a day it keeps in `data/shop.json`:
 - **Live promotions**: they are only used when you tick them.
 - **The stores**: names, suburbs and their ordering sites.
 - **`sitemap.xml`**: the only pages a post may link to.
-- **Sales totals**, only with `SUPABASE_SERVICE_ROLE_KEY`: how many of each dish sold in the last 30 and 90 days, from menu and catering orders. Test and cancelled orders are left out. Nothing about who ordered, where to or what they wrote is read or kept.
+- **Sales totals**, only with `SUPABASE_SERVICE_ROLE_KEY`: how many of each dish sold in the last 30 and 90 days, from menu and catering orders. Test and cancelled orders are left out. Nothing about who ordered, where to or what they wrote is read or kept. In database mode the database's `fb_product_sales()` adds them up, and only the totals are read.
 
 Menu photos are downloaded the first time a post uses them, into `data/shop/images/`.
 
@@ -175,6 +175,35 @@ uv run fbposter seeds redo "poster 12.png"
 ```
 
 Pictures with people in them are described, but never sent to Gemini.
+
+## Database mode: shared with the admin
+
+When `SUPABASE_SERVICE_ROLE_KEY` and R2 (see [Settings](#settings)) are both set up, fbposter works from the same database as the admin's Facebook posts page, and keeps pictures on R2, which the website's CDN serves. Set `FBPOSTER_DATABASE=off` to keep everything in local files instead, as before. `uv run fbposter check`, `sources` and `db status` say which mode is on.
+
+In database mode:
+
+- **Generated drafts** go to the `fb_posts` table, their images to `facebook/posts/<name>.jpg` (`<name>.2.jpg` and so on) on R2. The images are the exact files, with the AI label kept. Nothing is written to `drafts/` or `data/generated/`, unless the database cannot be reached: then the draft is kept as files, with a warning, and `db import` shares it later.
+- **The Drafts tab and `publish <name>`** use the drafts in the database, and the drafts you wrote by hand in `drafts/`. **Edit text...** changes a draft's text in the database; the warnings about the words are worked out again. Reject and **Schedule at suggested time** change the database too.
+- **Publishing** works as in the admin: the same checks, the same duplicate protection over the shared publish log (`fb_publish_events`), and a claim on the draft, so the app and the admin never send the same post twice. A post whose last try had no clear answer is `unknown` until someone looks at the Page and publishes it with `--allow-duplicate`.
+- **Seed descriptions** are still written to `seeds/descriptions.jsonl`, and also to `fb_seed_pictures`, with a copy of the picture (at most 1280 pixels) at `facebook/seeds/<id>.jpg`. Pictures with people get no copy. Descriptions the admin made are used too: their pictures are downloaded once into `data/seed-cache/`.
+- **The playbook, the brief and the event pages** come from the admin's settings (`fb_config`) when they are set there, else from the files. `seeds update --playbook` writes both. The models set in the admin for research, seeds and image checks win over `.env`.
+- **Old posts, trends and the day's web research** are shared too, so the admin and the app do not pay twice for the same search. Sales totals come from the database's `fb_product_sales()`.
+- **Local only:** `data/costs.jsonl`, `data/shop.json`, the menu photos, the locks and the drafts you write by hand.
+
+### Moving what is in files to the database
+
+```powershell
+# What would be uploaded. Free, and sends nothing
+uv run fbposter db import
+
+# Upload it
+uv run fbposter db import --apply
+
+# How many rows each table has; changes nothing
+uv run fbposter db status
+```
+
+`db import --apply` copies every seed description (with its picture), the old posts, the playbook, the brief and the event pages, the generated drafts with their images (waiting, published and rejected ones), the publish log, the trend files and the web research. It is free: nothing goes to Claude. It only adds what the database does not have, so it can run again; what is there already, for example a brief edited in the admin, is left alone. The files stay where they are.
 
 ## Write a draft yourself
 
@@ -205,7 +234,7 @@ There are three examples in `drafts/`: `example-text.md`, `example-link.md` and 
 
 ## Commands
 
-`<draft>` is a file name in `drafts/`, with or without `.md`.
+`<draft>` is a file name in `drafts/`, with or without `.md`, or in [database mode](#database-mode-shared-with-the-admin) the name of a draft in the database.
 
 ```powershell
 # Verify the settings and token; show the Page name and ID
@@ -237,7 +266,7 @@ uv run fbposter costs --days 30
 
 Every call to Claude and Gemini is added to `data/costs.jsonl`: the step, the model, the tokens, the searches and the cost. No post text is kept there.
 
-After a live publish, the draft moves to `drafts/published/` with the post ID in its name, and the result is added to `data/history.jsonl`.
+After a live publish, the draft moves to `drafts/published/` with the post ID in its name, and the result is added to `data/history.jsonl`. A draft from the database stays there, marked published, and the result goes to the shared publish log.
 
 Add `--verbose` to `check`, `publish`, `list`, `delete` or `auth setup` to see Meta's original error. Tokens are removed from it.
 
@@ -252,7 +281,7 @@ In the second case, look at `list` and `list --scheduled` first. If the post is 
 
 ### For scripts and AI agents
 
-`check`, `publish`, `list`, `generate`, `sources`, `costs`, `seeds update` and `seeds status` accept `--json` and print one JSON object on stdout.
+`check`, `publish`, `list`, `generate`, `sources`, `costs`, `seeds update`, `seeds status`, `db import` and `db status` accept `--json` and print one JSON object on stdout.
 
 | Exit code | Meaning |
 |---|---|
@@ -301,9 +330,14 @@ These live in `.env` in this folder. `.env.example` is the template. Environment
 | `GEMINI_IMAGE_MODEL` | `gemini-3-pro-image` | Draws. `gemini-nano-banana-2.1` costs about a third, but is weaker at words |
 | `SEED_MODEL` | `claude-haiku-5-5` | Describes old pictures. Changing it does not describe them again |
 | `RESEARCH_MODEL` | `claude-sonnet-5-5` | The day's web research. It reads many pages, so a cheaper model saves the most here |
+| `CHECK_MODEL` | `CLAUDE_MODEL` | Checks each image against the dish photos |
 | `SEED_IMAGES_DIR` | `../refs/POSTER FB INSTA SAIGON` | Your own posters |
 | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | from `../.env.local` | The website's database address and public key |
-| `SUPABASE_SERVICE_ROLE_KEY` | | Optional, for sales totals. It can change anything in the database: keep it in `.env` only |
+| `SUPABASE_SERVICE_ROLE_KEY` | | Optional, for sales totals and database mode. It can change anything in the database: keep it in `.env` only |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | from `../admin/.env` or `../admin/.env.local` (`VITE_R2_*`) | Cloudflare R2, for database mode. Only files under `facebook/` are written |
+| `R2_BUCKET` | `saigon-express-tasmania` | The R2 bucket |
+| `R2_PUBLIC_URL` | from the admin's `VITE_R2_PUBLIC_URL` | The CDN address the pictures are served from, such as `https://cdn.saigonexpress.com.au` |
+| `FBPOSTER_DATABASE` | on when the above are set | `off` keeps everything in local files. See [Database mode](#database-mode-shared-with-the-admin) |
 
 ### API keys
 

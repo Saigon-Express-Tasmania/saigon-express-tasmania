@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -340,15 +341,21 @@ class AiBar(QWidget):
 
         def look(step: Step) -> tuple[seeds.UpdatePlan, str]:
             settings = load_settings(paths)
-            if settings.fb_page_id and settings.fb_page_token:
-                with GraphClient(settings.fb_page_token, settings.graph_api_version) as client:
-                    fetched = fetch_old_posts(client, settings.fb_page_id, paths, on_step=step)
-                news = f"{fetched.posts} old posts saved, {fetched.new_photos} new photos."
-                if fetched.failed_photos:
-                    news += f" {fetched.failed_photos} photos could not be saved: try again later."
-            else:
-                news = "Old posts were not fetched, because no Page is set up."
-            library = seeds.scan(paths, settings, on_step=step)
+            remote = self._session.connect_shared()
+            with remote if remote is not None else contextlib.nullcontext():
+                if settings.fb_page_id and settings.fb_page_token:
+                    with GraphClient(settings.fb_page_token, settings.graph_api_version) as client:
+                        fetched = fetch_old_posts(
+                            client, settings.fb_page_id, paths, on_step=step, remote=remote
+                        )
+                    news = f"{fetched.posts} old posts saved, {fetched.new_photos} new photos."
+                    if fetched.failed_photos:
+                        news += (
+                            f" {fetched.failed_photos} photos could not be saved: try again later."
+                        )
+                else:
+                    news = "Old posts were not fetched, because no Page is set up."
+                library = seeds.scan(paths, settings, on_step=step, remote=remote)
             return seeds.plan_update(library, settings), news
 
         def looked(found: tuple[seeds.UpdatePlan, str]) -> None:
