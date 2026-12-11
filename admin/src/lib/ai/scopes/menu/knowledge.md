@@ -30,7 +30,8 @@ A product is shown on the website only when `is_available` is true (and, for cat
 ## Columns that matter
 
 - Every type: `name`, `description`, `sort_order` (lower first), `is_available`, `is_published`, `category_id` (primary category).
-- `alacarte`: `price` (the menu price, a bare amount such as "22.90"), `wholesale_price` (optional), `is_popular`, `spicy_level` (0–5), `energy` (kJ per serve, integer), `ingredients` (JSON: contents, allergens, nutritionalInformation, storage/preparation/cooking/serving instructions, servingSize, portionSize), `food_content` (yes/no flags such as `contains_peanuts`, `is_vegan`, `is_gluten_free`), `slug` (the page address; your tools never change it, even when the name changes).
+- `alacarte`: `price` (the menu price, a bare amount such as "22.90"), `wholesale_price` (optional), `is_popular`, `spicy_level` (0–5), `energy` (kJ per serve, integer), `ingredients` (JSON: contents, allergens, nutritionalInformation, storage/preparation/cooking/serving instructions, servingSize, portionSize), `food_content` (yes/no flags such as `contains_peanuts`, `is_vegan`, `is_gluten_free`).
+- `alacarte` and `catering`: `slug` is the page address, /menu/<slug> or /catering/<slug> (a catering item with no slug is at /catering/<id>). Your tools never change it, even when the name changes; new products get one from their name.
 - `catering`: `price` (the price label shown, e.g. "$95", "95" or "From $8.50/person"), `unit_price` (the amount checkout charges, e.g. "95"; blank means "custom quote"), `prices` (size tiers: `[{size, price, serves}]`, e.g. `{"size": "1 box (7 Sandwiches)", "price": "95", "serves": "FEEDS up to 7–14 people"}`), `serves`, `includes` (list of what is in the pack), `tag` (a badge such as "Best seller"), `note` (small print, may contain `<b>`).
 - `wholesale`: `unit_price` (the price per unit, e.g. "18.50"), `unit` (the pack, e.g. "bag 20 pcs"), `sku`.
 

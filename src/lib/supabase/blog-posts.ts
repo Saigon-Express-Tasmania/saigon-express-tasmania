@@ -23,12 +23,17 @@ async function loadBlogPosts(): Promise<BlogPost[]> {
   return rows.map(mapBlogPostRow);
 }
 
+/** Thrown inside the cache for a slug with no published post, so the miss is not stored. */
+class BlogPostNotFound extends Error {
+  override name = "BlogPostNotFound";
+}
+
 async function loadBlogPostBySlug(
   slug: string,
-): Promise<BlogPostDetailWithSecret | null> {
+): Promise<BlogPostDetailWithSecret> {
   const row = await fetchBlogPostBySlug(slug);
   if (!row) {
-    return null;
+    throw new BlogPostNotFound(slug);
   }
 
   const relatedRows = await fetchRelatedBlogPostRows(row.id);
@@ -45,10 +50,7 @@ export const getBlogPosts = unstable_cache(loadBlogPosts, [CACHE_TAG], {
   tags: [CACHE_TAG],
 });
 
-/**
- * Single published blog post by slug, cached for one day.
- */
-export const getBlogPostBySlug = unstable_cache(
+const getCachedBlogPostBySlug = unstable_cache(
   loadBlogPostBySlug,
   [CACHE_TAG, "detail"],
   {
@@ -56,3 +58,25 @@ export const getBlogPostBySlug = unstable_cache(
     tags: [CACHE_TAG],
   },
 );
+
+/**
+ * Single published blog post by slug, cached for one day. A slug with no
+ * published post is looked up again on the next request rather than cached:
+ * a scheduled post (RLS hides it until `published_at`) that was opened early
+ * must show as soon as it goes live.
+ */
+export async function getBlogPostBySlug(
+  slug: string,
+): Promise<BlogPostDetailWithSecret | null> {
+  try {
+    return await getCachedBlogPostBySlug(slug);
+  } catch (error) {
+    if (
+      error instanceof BlogPostNotFound ||
+      (error instanceof Error && error.name === "BlogPostNotFound")
+    ) {
+      return null;
+    }
+    throw error;
+  }
+}

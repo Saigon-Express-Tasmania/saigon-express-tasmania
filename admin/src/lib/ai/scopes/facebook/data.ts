@@ -135,7 +135,8 @@ export async function loadShop(options: { fresh?: boolean } = {}): Promise<Shop>
         category: row.category?.trim() ?? '',
         popular: row.is_popular === true,
         photo: photoAddress(row.image_urls, row.image_url),
-        link: kind === 'menu' ? `/menu/${slug ? encodeURIComponent(slug) : row.id}` : `/catering/${row.id}`,
+        // Same as shop.py: /menu/<slug> or /catering/<slug>, the id when there is no slug.
+        link: `/${kind}/${slug ? encodeURIComponent(slug) : row.id}`,
         sold_30: null,
         sold_90: null,
         requested_90: null,

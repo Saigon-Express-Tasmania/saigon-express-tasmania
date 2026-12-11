@@ -654,7 +654,7 @@ def test_generate_options_and_ideas_first(studio: Studio, website: Website, ui: 
     assert name.endswith("-office-lunch.md")
     assert (
         "Aim: catering orders, for Saigon Express Sorell, sends people to "
-        "https://saigonexpress.com.au/catering/31"
+        "https://saigonexpress.com.au/catering/party-platter"
     ) in ui.drafts.about.text()
     assert "utm_campaign" in ui.drafts.link.text()
     assert not ui.drafts.link_button.isHidden()

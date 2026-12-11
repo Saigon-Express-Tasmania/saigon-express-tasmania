@@ -1,10 +1,44 @@
+import { getTranslations } from "next-intl/server";
+import JsonLd from "@/components/JsonLd";
+import { buildBlogListNode } from "@/lib/json-ld/blog";
+import { buildBreadcrumbList, schemaGraph } from "@/lib/json-ld/shared";
+import { getStaticPageSeo, staticPageMetadata } from "@/lib/seo-metadata";
 import { getBlogPosts } from "@/lib/supabase/blog-posts";
 import News from "@/views/News";
-import { staticPageMetadata } from "@/lib/seo-metadata";
 
 export const generateMetadata = staticPageMetadata("news");
 
-export default async function LocaleNewsPage() {
-  const posts = await getBlogPosts();
-  return <News posts={posts} />;
+type PageProps = {
+  params: Promise<{ locale: string }>;
+};
+
+export default async function LocaleNewsPage({ params }: PageProps) {
+  const { locale } = await params;
+  const [posts, seo, tCrumbs] = await Promise.all([
+    getBlogPosts(),
+    getStaticPageSeo("news", locale),
+    getTranslations({ locale, namespace: "Breadcrumbs" }),
+  ]);
+
+  const jsonLd = schemaGraph(
+    buildBlogListNode(posts, {
+      name: seo.title,
+      description: seo.description,
+      locale,
+    }),
+    buildBreadcrumbList(
+      [
+        { name: tCrumbs("home"), path: "/" },
+        { name: tCrumbs("news"), path: "/news" },
+      ],
+      locale,
+    ),
+  );
+
+  return (
+    <>
+      <JsonLd data={jsonLd} />
+      <News posts={posts} />
+    </>
+  );
 }

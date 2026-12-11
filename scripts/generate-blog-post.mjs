@@ -217,11 +217,9 @@ async function loadContext(supabase, flags) {
     (products.data ?? []).map((p) => {
       const kind = kinds[p.product_type];
       const pagePath =
-        kind === "menu"
-          ? `/menu/${encodeURIComponent(p.slug?.trim() || String(p.id))}`
-          : kind === "catering"
-            ? `/catering/${p.id}`
-            : "/wholesale";
+        kind === "menu" || kind === "catering"
+          ? `/${kind}/${encodeURIComponent(p.slug?.trim() || String(p.id))}`
+          : "/wholesale";
       const thumb = smallImageUrl(p.image_urls, p.image_url);
       if (thumb) thumbs.set(String(p.id), thumb);
       return {

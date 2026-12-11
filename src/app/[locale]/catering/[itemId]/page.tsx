@@ -26,12 +26,29 @@ import {
   toMetaDescription,
   withDescriptionSuffix,
 } from "@/lib/seo-metadata";
+import { permanentRedirect } from "@/i18n/navigation";
+import { safeDecodeSegment } from "@/lib/route-segment";
+import { findSlugRedirect } from "@/lib/supabase/slug-redirects";
 import { pickMenuImageUrl } from "@/types";
 import CateringItemView from "@/views/CateringItem";
 
 type PageProps = {
   params: Promise<{ locale: string; itemId: string }>;
 };
+
+/**
+ * None at build time: each item page renders on its first request and is then
+ * served from the cache until the `catering-packs` tag is revalidated.
+ *
+ * `/catering/<id>` is not redirected to `/catering/<slug>`: links shared on
+ * Facebook carry UTM tags in the query string, which a redirect from here would
+ * drop (reading `searchParams` to keep them would make every page dynamic).
+ * The page names `/catering/<slug>` as its canonical instead, as do the
+ * sitemap and every internal link.
+ */
+export async function generateStaticParams() {
+  return [];
+}
 
 export async function generateMetadata({
   params,
@@ -67,7 +84,12 @@ export async function generateMetadata({
 export default async function LocaleCateringItemPage({ params }: PageProps) {
   const { locale, itemId } = await params;
   const data = await loadCateringItemPageData(itemId);
-  if (!data) notFound();
+  if (!data) {
+    // An item whose slug changed: its old address moves permanently.
+    const moved = await findSlugRedirect(`/catering/${safeDecodeSegment(itemId)}`);
+    if (moved) permanentRedirect({ href: moved, locale });
+    notFound();
+  }
 
   const { item } = data;
   const tCrumbs = await getTranslations({ locale, namespace: "Breadcrumbs" });

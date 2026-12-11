@@ -53,6 +53,7 @@ import {
 } from '@/lib/blog-news-logos';
 import { generateTagsFromBlogPost } from '@/lib/blog-tag-keywords';
 import { revalidateWebsite } from '@/lib/revalidate-website';
+import { slugFromName } from '@/lib/slug';
 import { fetchSettingsByKeys } from '@/lib/settings';
 import { generateStorageFileName } from '@/lib/storage-file-name';
 import { cn } from '@/lib/utils';
@@ -129,14 +130,6 @@ function SortableHeader({
       </button>
     </th>
   );
-}
-
-function slugify(text: string): string {
-  return text
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
 }
 
 function randomInitialViewCount(): number {
@@ -583,7 +576,7 @@ export function BlogPosts() {
     setForm((current) => ({
       ...current,
       title,
-      slug: slugTouched ? current.slug : slugify(title),
+      slug: slugTouched ? current.slug : slugFromName(title),
     }));
   };
 
@@ -1207,6 +1200,10 @@ export function BlogPosts() {
                       }}
                       placeholder="my-blog-post"
                     />
+                    <p className="text-xs text-muted-foreground">
+                      The page address: /news/{form.slug || 'my-blog-post'}. Changing it on a
+                      published post keeps the old address working (it redirects here).
+                    </p>
                   </div>
 
                   <div className="grid gap-2">

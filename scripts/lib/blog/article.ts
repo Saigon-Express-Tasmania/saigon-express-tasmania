@@ -69,9 +69,13 @@ export function seoSlug(value: unknown): string {
     .replace(/^-+|-+$/g, "");
 }
 
-/** A slug from the title that no other post has. */
+/**
+ * A slug from the title that no other post has. Apostrophes, soft hyphens and
+ * zero-width characters are dropped first, so "Hobart's" gives "hobarts"
+ * (same rule as the admin's `slugFromName` in admin/src/lib/slug.ts).
+ */
 export function uniqueSlug(title: string, taken: Iterable<string>): string {
-  let base = seoSlug(title);
+  let base = seoSlug(String(title ?? "").replace(/['\u2019\u02BC\u00AD\u200B-\u200D\u2060\uFEFF]/g, ""));
   if (base.length > 80) base = base.slice(0, 80).replace(/-[^-]*$/, "");
   base ||= "article";
   const used = new Set(taken);

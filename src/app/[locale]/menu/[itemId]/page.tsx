@@ -22,12 +22,22 @@ import {
   toMetaDescription,
   withDescriptionSuffix,
 } from "@/lib/seo-metadata";
+import { safeDecodeSegment } from "@/lib/route-segment";
+import { findSlugRedirect } from "@/lib/supabase/slug-redirects";
 import { pickMenuImageUrl } from "@/types";
 import MenuItemView from "@/views/MenuItem";
 
 type PageProps = {
   params: Promise<{ locale: string; itemId: string }>;
 };
+
+/**
+ * None at build time: each item page renders on its first request and is then
+ * served from the cache until the `menu` tag is revalidated.
+ */
+export async function generateStaticParams() {
+  return [];
+}
 
 export async function generateMetadata({
   params,
@@ -66,7 +76,12 @@ export async function generateMetadata({
 export default async function LocaleMenuItemPage({ params }: PageProps) {
   const { locale, itemId } = await params;
   const data = await loadMenuItemPageData(itemId);
-  if (!data) notFound();
+  if (!data) {
+    // An item whose slug changed: its old address moves permanently.
+    const moved = await findSlugRedirect(`/menu/${safeDecodeSegment(itemId)}`);
+    if (moved) permanentRedirect({ href: moved, locale });
+    notFound();
+  }
 
   // One URL per item: `/menu/<id>` permanently redirects to `/menu/<slug>`.
   if (

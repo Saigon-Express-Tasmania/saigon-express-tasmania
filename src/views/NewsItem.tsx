@@ -5,6 +5,7 @@ import BlogPostNewsLogo from "@/components/BlogPostNewsLogo";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import Link from "@/components/link";
 import { ShareDealButton } from "@/components/ShareDealButton";
+import { formatPostDate } from "@/lib/post-dates";
 import type { BlogPost, BlogPostDetail } from "@/types";
 import { ArrowLeft, ArrowRight, Calendar, Eye } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
@@ -14,24 +15,13 @@ const FALLBACK_IMAGE = "/manus-storage/news-story-began_47dbdf79.jpg";
 
 const viewedStorageKey = (slug: string) => `blog-viewed:${slug}`;
 
-function formatPublishedDate(
-  iso: string | null,
-  locale: string,
-): string | null {
-  if (!iso) return null;
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleDateString(locale === "vi" ? "vi-VN" : "en-AU", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
+/** The article's cover: as wide as the `max-w-3xl` column (768px), full width below it. */
+const COVER_SIZES = "(min-width: 768px) 768px, 100vw";
 
 function RelatedPostCard({ post }: { post: BlogPost }) {
   const locale = useLocale();
 
-  const publishedLabel = formatPublishedDate(post.publishedAt, locale);
+  const publishedLabel = formatPostDate(post.publishedAt, locale);
 
   return (
     <Link
@@ -47,12 +37,14 @@ function RelatedPostCard({ post }: { post: BlogPost }) {
         />
       </div>
       <div className="space-y-2 p-3 sm:p-4">
-        {publishedLabel && (
-          <p className="text-xs text-brand-dark/40">{publishedLabel}</p>
+        {publishedLabel && post.publishedAt && (
+          <p className="text-xs text-brand-dark/40">
+            <time dateTime={post.publishedAt}>{publishedLabel}</time>
+          </p>
         )}
-        <h4 className="font-semibold text-sm leading-snug text-brand-dark line-clamp-2 group-hover:text-brand-red transition-colors">
+        <h3 className="font-semibold text-sm leading-snug text-brand-dark line-clamp-2 group-hover:text-brand-red transition-colors">
           {post.title}
-        </h4>
+        </h3>
       </div>
     </Link>
   );
@@ -118,7 +110,7 @@ export default function NewsItem({ post }: { post: BlogPostDetail }) {
     };
   }, [post.slug]);
 
-  const publishedLabel = formatPublishedDate(post.publishedAt, locale);
+  const publishedLabel = formatPostDate(post.publishedAt, locale);
   const viewsLabel = t("card.views", { count: displayViewCount });
 
   return (
@@ -157,10 +149,10 @@ export default function NewsItem({ post }: { post: BlogPostDetail }) {
           ) : (
             <span className="news-badge">{post.category}</span>
           )}
-          {publishedLabel && (
+          {publishedLabel && post.publishedAt && (
             <span className="inline-flex items-center gap-1 text-xs text-brand-dark/50">
               <Calendar className="h-3.5 w-3.5" />
-              {publishedLabel}
+              <time dateTime={post.publishedAt}>{publishedLabel}</time>
             </span>
           )}
           <span className="inline-flex items-center gap-1 text-xs text-brand-dark/50">
@@ -193,6 +185,7 @@ export default function NewsItem({ post }: { post: BlogPostDetail }) {
               alt={post.title}
               wrapperClassName="h-full w-full"
               className="h-full w-full object-cover"
+              sizes={COVER_SIZES}
               eager
             />
           </div>
@@ -224,9 +217,9 @@ export default function NewsItem({ post }: { post: BlogPostDetail }) {
 
         {post.relatedPosts.length > 0 && (
           <section>
-            <h3 className="mb-5 font-serif text-xl font-bold text-brand-dark">
+            <h2 className="mb-5 font-serif text-xl font-bold text-brand-dark">
               {t("detail.relatedTitle")}
-            </h3>
+            </h2>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               {post.relatedPosts.map((related) => (
                 <RelatedPostCard key={related.id} post={related} />

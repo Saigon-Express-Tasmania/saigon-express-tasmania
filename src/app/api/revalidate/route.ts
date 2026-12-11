@@ -1,4 +1,11 @@
 import { CACHE_TAGS, ENV, REVALIDATE_TAG_LIST } from "@/config";
+import {
+  indexNowKey,
+  recentlyChangedPostUrls,
+  submitIndexNow,
+  type IndexNowResult,
+} from "@/lib/indexnow";
+import { fetchBlogPostRows } from "@/lib/supabase/server";
 import { revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -108,10 +115,32 @@ export async function POST(req: NextRequest) {
     revalidateTag(tag, "max");
   }
 
+  const indexNow = requested.includes(CACHE_TAGS.blogPosts)
+    ? await notifyIndexNow()
+    : undefined;
+
   return jsonWithCors(req, {
     ok: true,
     revalidated: requested,
     availableTags: CACHE_TAGS,
     revalidatedAt: new Date().toISOString(),
+    ...(indexNow ? { indexNow } : {}),
   });
+}
+
+/**
+ * After the blog cache is cleared, tells IndexNow about posts published or edited
+ * in the last two hours (src/lib/indexnow.ts). Off unless `INDEXNOW_KEY` is set;
+ * reads the posts uncached so a just-published one is included. Never fails the
+ * revalidation.
+ */
+async function notifyIndexNow(): Promise<IndexNowResult | undefined> {
+  const key = indexNowKey();
+  if (!key) return undefined;
+  try {
+    const urls = recentlyChangedPostUrls(await fetchBlogPostRows());
+    return await submitIndexNow(urls, key);
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : String(error) };
+  }
 }

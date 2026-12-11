@@ -40,7 +40,7 @@ PLATTER = {
     "topic": "Office lunch",
     "goal": "catering",
     "product_ids": [31],
-    "link": "/catering/31",
+    "link": "/catering/party-platter",
     "caption": "Friday office lunch, sorted.\n\nOrder a Party platter for the team.\n\n"
     "#SaigonExpress #HobartCatering",
     "image_words": [],
@@ -125,10 +125,10 @@ def test_a_link_post_is_tagged_for_the_statistics(studio: Studio, website: Websi
     draft = draft_of(studio, post.name)
     assert (draft.type, draft.images) == ("link", ())
     assert draft.link == (
-        f"{SITE}/catering/31?utm_source=facebook&utm_medium=social&utm_campaign={post.name}"
+        f"{SITE}/catering/party-platter?utm_source=facebook&utm_medium=social&utm_campaign={post.name}"
     )
     assert "utm_" not in draft.message
-    assert post.link == f"{SITE}/catering/31"
+    assert post.link == f"{SITE}/catering/party-platter"
     assert (post.warnings, post.images) == ([], [])
     assert no_gemini(studio)
     assert studio.asked("problems") == []

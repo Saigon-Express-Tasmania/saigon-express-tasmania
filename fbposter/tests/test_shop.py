@@ -44,7 +44,7 @@ def test_what_the_website_sells(paths: Paths, site: Website) -> None:
     assert (pho.link, pho.photo, pho.popular) == ("/menu/pho-bo", f"{CDN}/pho-1200.jpg", True)
     assert pho.about == "Beef & rice noodle soup"
     assert (rice.link, rice.photo) == ("/menu/13", "")
-    assert platter.link == "/catering/31"
+    assert platter.link == "/catering/party-platter"
     assert [item.id for item in shop.promotions] == [1, 2]
     assert [item.title for item in shop.live_promotions(NOW)] == ["Pho Tuesday"]
     north, sorell = shop.stores

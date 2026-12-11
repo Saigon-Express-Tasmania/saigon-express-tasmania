@@ -437,7 +437,7 @@ PAGES = [
     "/menu/banh-mi-thit",
     "/menu/13",
     "/catering",
-    "/catering/31",
+    "/catering/party-platter",
     "/stores",
     "/stores/north-hobart",
     "/stores/sorell",

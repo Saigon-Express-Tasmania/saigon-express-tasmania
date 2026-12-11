@@ -2,23 +2,44 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import JsonLd from "@/components/JsonLd";
+import { permanentRedirect } from "@/i18n/navigation";
+import { safeDecodeSegment } from "@/lib/route-segment";
 import { articleSection, buildBlogArticleNode } from "@/lib/json-ld/article";
 import { buildRecipeNode } from "@/lib/json-ld/recipe";
 import { buildBreadcrumbList, schemaGraph } from "@/lib/json-ld/shared";
 import {
+  BLOG_FEED,
   NOINDEX_ROBOTS,
   buildPageMetadata,
   croppedJpeg,
   getSeoTranslations,
   toMetaDescription,
 } from "@/lib/seo-metadata";
-import { getBlogPostBySlug } from "@/lib/supabase/blog-posts";
+import { getBlogPostBySlug, getBlogPosts } from "@/lib/supabase/blog-posts";
+import { findSlugRedirect } from "@/lib/supabase/slug-redirects";
 import { toPublicBlogPostDetail } from "@/types";
 import NewsItem from "@/views/NewsItem";
 
 type PageProps = {
   params: Promise<{ slug: string; locale: string }>;
 };
+
+/**
+ * Prerender every published post, in both languages; posts published later
+ * render on their first request. Pages are then served from the cache and
+ * refreshed when the `blog-posts` tag is revalidated. (Returning `[]` for `vi`
+ * to build only the English copies made Next 16 prerender none at all.)
+ */
+export async function generateStaticParams() {
+  const posts = await getBlogPosts();
+  return posts.map((post) => ({ slug: post.slug }));
+}
+
+/**
+ * At most 15 minutes: a scheduled post opened before its time is a cached 404
+ * until then (nothing revalidates the cache when it goes live).
+ */
+export const revalidate = 900;
 
 export async function generateMetadata({
   params,
@@ -53,6 +74,7 @@ export async function generateMetadata({
       section: articleSection(post.category),
       tags: post.tags,
     },
+    feed: BLOG_FEED,
   });
 }
 
@@ -61,6 +83,9 @@ export default async function LocaleNewsItemPage({ params }: PageProps) {
   const post = await getBlogPostBySlug(slug);
 
   if (!post) {
+    // A post whose slug changed: its old address moves permanently.
+    const moved = await findSlugRedirect(`/news/${safeDecodeSegment(slug)}`);
+    if (moved) permanentRedirect({ href: moved, locale });
     notFound();
   }
 

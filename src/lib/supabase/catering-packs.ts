@@ -18,6 +18,7 @@ import {
   type MenuImageUrls,
 } from "@/types";
 import { parseNumericCateringItemId } from "@/lib/catering-item-routes";
+import { safeDecodeSegment } from "@/lib/route-segment";
 import { getProductCategoryAssignments } from "@/lib/product-categories";
 import {
   buildProductCatalogPageResult,
@@ -29,6 +30,7 @@ import { getCategoriesByKind } from "./categories";
 import { loadProductCategoriesByProductIds } from "./product-categories";
 import {
   fetchCateringProductRowById,
+  fetchCateringProductRowBySlug,
   fetchCateringProductRows,
   fetchCateringProductsPage,
   type CateringProductRow,
@@ -47,6 +49,8 @@ export type CateringTierPrice = {
 export type CateringPack = {
   id: number;
   name: string;
+  /** Page address `/catering/<slug>`; empty when the item has none (`/catering/<id>`). */
+  slug: string;
   categoryId: number | null;
   categoryIds: number[];
   category: string;
@@ -108,6 +112,7 @@ export function mapCateringPackRow(
   return {
     id: Number(row.id),
     name: row.name,
+    slug: row.slug?.trim() ?? "",
     categoryId,
     categoryIds,
     category,
@@ -180,9 +185,11 @@ export async function getCateringPacksPage(
   );
 }
 
-async function loadCateringItemById(id: number): Promise<CateringPack | null> {
+async function loadCateringItem(
+  fetchRow: () => Promise<CateringProductRow | null>,
+): Promise<CateringPack | null> {
   const [row, categories] = await Promise.all([
-    fetchCateringProductRowById(id),
+    fetchRow(),
     getCategoriesByKind("catering"),
   ]);
   if (!row) return null;
@@ -205,7 +212,7 @@ export const getCateringPacks = unstable_cache(
 
 export function getCateringItemById(id: number): Promise<CateringPack | null> {
   return unstable_cache(
-    () => loadCateringItemById(id),
+    () => loadCateringItem(() => fetchCateringProductRowById(id)),
     [CACHE_TAG, "catering-item", "id", String(id)],
     {
       revalidate: SHORT_REVALIDATE_SECONDS,
@@ -214,10 +221,24 @@ export function getCateringItemById(id: number): Promise<CateringPack | null> {
   )();
 }
 
+export function getCateringItemBySlug(slug: string): Promise<CateringPack | null> {
+  const normalized = slug.trim();
+  if (!normalized) return Promise.resolve(null);
+  return unstable_cache(
+    () => loadCateringItem(() => fetchCateringProductRowBySlug(normalized)),
+    [CACHE_TAG, "catering-item", "slug", normalized],
+    {
+      revalidate: SHORT_REVALIDATE_SECONDS,
+      tags: [CACHE_TAG, `${CACHE_TAG}-slug-${normalized}`],
+    },
+  )();
+}
+
+/** A catering item from a route param: its id (`/catering/31`) or its slug. */
 export function getCateringItemFromParam(
   param: string,
 ): Promise<CateringPack | null> {
   const id = parseNumericCateringItemId(param);
-  if (id === null) return Promise.resolve(null);
-  return getCateringItemById(id);
+  if (id !== null) return getCateringItemById(id);
+  return getCateringItemBySlug(safeDecodeSegment(param));
 }

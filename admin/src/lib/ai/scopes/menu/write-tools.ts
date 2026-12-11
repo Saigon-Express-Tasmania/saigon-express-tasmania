@@ -213,8 +213,9 @@ function productUpdate(product: ProductRow, patch: ProductPatch, warnings: strin
       case 'name': {
         const name = String(raw).trim();
         next.name = name;
-        if (type === 'alacarte' && name !== product.name) {
-          warnings.push(`The page address stays /menu/${product.slug}.`);
+        if (type !== 'wholesale' && name !== product.name) {
+          const section = type === 'catering' ? 'catering' : 'menu';
+          warnings.push(`The page address stays /${section}/${product.slug?.trim() || product.id}.`);
         }
         break;
       }
@@ -674,7 +675,9 @@ export async function updateCategories(
 // ---------------------------------------------------------------------------
 
 async function uniqueSlug(name: string, type: ProductType): Promise<string> {
-  const base = slugFromName(name) || `product-${Date.now()}`;
+  let base = slugFromName(name) || `product-${Date.now()}`;
+  // A slug of only digits would read as an item ID in /menu/<id> or /catering/<id>.
+  if (/^\d+$/.test(base)) base = `${type}-${base}`;
   const { data, error } = await supabase
     .from('products')
     .select('slug')

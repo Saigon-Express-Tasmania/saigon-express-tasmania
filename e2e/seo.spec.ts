@@ -330,6 +330,9 @@ test.describe("seo", () => {
       // News is a NewsArticle; guides and recipes are a BlogPosting
       // (buildBlogArticleNode in src/lib/json-ld/article.ts).
       [firstOf(ARTICLE_PATTERN), [["NewsArticle", "BlogPosting"], "BreadcrumbList"]],
+      // The article list (src/lib/json-ld/blog.ts): an ItemList inside a CollectionPage.
+      ["/news", ["CollectionPage", "BreadcrumbList"]],
+      ["/vi/news", ["CollectionPage", "BreadcrumbList"]],
     ];
 
     for (const [path, expectedTypes] of expectations) {
@@ -543,6 +546,83 @@ test.describe("seo", () => {
       expect(
         toPath(new URL(response.headers().location, "http://x").href),
       ).toBe(`${prefix}${slugPath}`);
+    }
+  });
+
+  test("numeric catering item URLs open the page with its slug URL as canonical", async ({ fetchPage }) => {
+    const entries = await fetchSitemap(fetchPage);
+    const slugPath = entries.find((entry) =>
+      /^\/catering\/(?!\d+$)[^/?]+$/.test(entry.path),
+    )?.path;
+    test.skip(!slugPath, "no catering item with a slug in the sitemap");
+
+    // Not redirected: a redirect would drop the UTM tags of old Facebook links.
+    const product = jsonLdNodes(await (await fetchPage(slugPath!)).text()).find(
+      (node) => node["@type"] === "Product",
+    );
+    const id = String(product?.sku ?? "");
+    test.skip(!/^\d+$/.test(id), "could not read the item id (Product sku)");
+
+    const response = await fetchPage(`/catering/${id}`, { maxRedirects: 0 });
+    expect(response.status()).toBe(200);
+    const canonical = firstMatch(await response.text(), /<link rel="canonical" href="([^"]+)"/);
+    expect(canonical && toPath(canonical)).toBe(slugPath);
+  });
+
+  test("renamed blog posts redirect to their new address", async ({ fetchPage }) => {
+    const entries = await fetchSitemap(fetchPage);
+    // Renamed by supabase/migrations/20261211120000_seo_slugs_and_dates.sql.
+    const renamed: Array<[string, string]> = [
+      [
+        "/news/saigon-express-proudly-supports-hobart-city-f-c",
+        "/news/saigon-express-proudly-supports-hobart-city-fc",
+      ],
+      [
+        "/news/saigon-express-featured-among-hobart-s-best-vietnamese-b-nh-m",
+        "/news/saigon-express-featured-among-hobarts-best-vietnamese-banh-mi",
+      ],
+    ];
+    const live = renamed.filter(([, to]) => entries.some((entry) => entry.path === to));
+    test.skip(live.length === 0, "the renamed posts are not in this database");
+
+    for (const [from, to] of live) {
+      const response = await fetchPage(from, { maxRedirects: 0 });
+      expect(response.status(), from).toBe(308);
+      expect(toPath(new URL(response.headers().location, "http://x").href), from).toBe(to);
+    }
+  });
+
+  test("the blog feed lists sitemap articles and pages link to it", async ({ fetchPage }) => {
+    const entries = await fetchSitemap(fetchPage);
+    const paths = new Set(entries.map((entry) => entry.path));
+
+    const response = await fetchPage("/rss.xml");
+    expect(response.status()).toBe(200);
+    expect(response.headers()["content-type"]).toContain("application/rss+xml");
+    const xml = await response.text();
+    const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].map(([, block]) => block);
+    expect(items.length).toBeGreaterThan(0);
+    for (const item of items) {
+      const link = item.match(/<link>([^<]+)<\/link>/)?.[1] ?? "";
+      expect(paths, `feed item ${link} is in the sitemap`).toContain(toPath(link));
+      expect(item, `feed item ${link} pubDate`).toMatch(/<pubDate>\w{3}, \d{2} \w{3} \d{4} [\d:]{8} GMT<\/pubDate>/);
+    }
+
+    for (const path of ["/news", entries.find((entry) => ARTICLE_PATTERN.test(entry.path))?.path]) {
+      expect(path, "a page that links the feed").toBeTruthy();
+      const html = await (await fetchPage(path!)).text();
+      const feedLink = html.match(/<link[^>]*type="application\/rss\+xml"[^>]*>/)?.[0] ?? "";
+      expect(feedLink, `${path} links the RSS feed`).toMatch(/href="[^"]*\/rss\.xml"/);
+    }
+  });
+
+  test("the sitemap lists photos with XML-safe URLs", async ({ fetchPage }) => {
+    const xml = await (await fetchPage("/sitemap.xml")).text();
+    const images = [...xml.matchAll(/<image:loc>([^<]*)<\/image:loc>/g)].map(([, url]) => url);
+    expect(images.length, "sitemap has <image:loc> entries").toBeGreaterThan(0);
+    for (const url of images) {
+      expect(url, "an & in an image URL is escaped").not.toMatch(/&(?!amp;|lt;|gt;|quot;|apos;)/);
+      expect(() => new URL(url.replace(/&amp;/g, "&")), url).not.toThrow();
     }
   });
 

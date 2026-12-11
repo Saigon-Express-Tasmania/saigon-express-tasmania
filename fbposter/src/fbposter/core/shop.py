@@ -447,10 +447,9 @@ def _dishes(database: _Database, kind: DishKind) -> list[Dish]:
         if dish_id is None or not name:
             continue
         slug = _text(row.get("slug"))
-        if kind == "menu":
-            link = f"/menu/{quote(slug, safe='')}" if slug else f"/menu/{dish_id}"
-        else:
-            link = f"/catering/{dish_id}"
+        # /menu/<slug> or /catering/<slug>, the id when there is no slug (the sitemap's addresses).
+        # Keep in step with admin/src/lib/ai/scopes/facebook/data.ts.
+        link = f"/{kind}/{quote(slug, safe='')}" if slug else f"/{kind}/{dish_id}"
         dishes.append(
             Dish(
                 id=dish_id,

@@ -8,12 +8,14 @@ import { getSitemapPages, type SitemapPage } from "@/lib/sitemap-pages";
  * Short tracked links for Facebook captions:
  *
  *   /go/<campaign>                   → /?utm_source=facebook&utm_medium=social&utm_campaign=<campaign>
- *   /go/<campaign>/catering/622003   → /catering/622003?utm_source=facebook&…
+ *   /go/<campaign>/catering/622003   → /catering/<its slug>?utm_source=facebook&…
  *   /vi/go/<campaign>/menu/<slug>    → /vi/menu/<slug>?utm_source=facebook&…
  *
  * - Only pages in the sitemap can be reached, so a link can never lead off the
  *   site. The `Location` header is a path built from the sitemap's own entry,
  *   never copied from the request.
+ * - An item's id or a slug it had before leads to its current page
+ *   (`aliases` in src/lib/sitemap-pages.ts).
  * - A page that is gone (an item taken off the menu) leads to the nearest page
  *   above it that is in the sitemap (`/catering`), and in the end to the home
  *   page.
@@ -61,16 +63,26 @@ type ResolvedPage = { key: string; englishOnly: boolean };
 /** The page the link names, or the nearest page above it in the sitemap. */
 function resolvePage(segments: string[], pages: SitemapPage[]): ResolvedPage {
   // Category pages share their path with a query-less entry (`/menu`).
-  const byKey = new Map(
-    pages
-      .filter((page) => !page.query)
-      .map((page) => [pathKey(page.path.split("/")), page] as const),
+  const pathPages = pages.filter((page) => !page.query);
+  const byKey = new Map<string, ResolvedPage>(
+    pathPages.map((page) => {
+      const key = pathKey(page.path.split("/"));
+      return [key, { key, englishOnly: Boolean(page.englishOnly) }] as const;
+    }),
   );
+  // An item's id or a slug it had before (`/catering/31`, a renamed post)
+  // leads to its page as it is now; a page's own path always wins.
+  for (const page of pathPages) {
+    const target = byKey.get(pathKey(page.path.split("/")));
+    for (const alias of page.aliases ?? []) {
+      const aliasKey = pathKey(alias.split("/"));
+      if (target && !byKey.has(aliasKey)) byKey.set(aliasKey, target);
+    }
+  }
 
   for (let length = segments.length; length > 0; length -= 1) {
-    const key = pathKey(segments.slice(0, length));
-    const page = byKey.get(key);
-    if (page) return { key, englishOnly: Boolean(page.englishOnly) };
+    const page = byKey.get(pathKey(segments.slice(0, length)));
+    if (page) return page;
   }
   return { key: "/", englishOnly: false };
 }

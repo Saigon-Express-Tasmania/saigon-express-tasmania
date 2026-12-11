@@ -39,7 +39,9 @@ export function productPage(product: PageProduct): { kind: "menu" | "catering" |
   if (product.product_type === "alacarte") {
     return { kind: "menu", path: `/menu/${encodeURIComponent(product.slug?.trim() || String(product.id))}` };
   }
-  if (product.product_type === "catering") return { kind: "catering", path: `/catering/${product.id}` };
+  if (product.product_type === "catering") {
+    return { kind: "catering", path: `/catering/${encodeURIComponent(product.slug?.trim() || String(product.id))}` };
+  }
   if (product.product_type === "wholesale") return { kind: "wholesale", path: "/wholesale" };
   return null;
 }

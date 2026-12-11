@@ -2,6 +2,7 @@
 
 import LazyImage from "@/components/LazyImage";
 import Link from "@/components/link";
+import { formatPostDate } from "@/lib/post-dates";
 import { resolvePublicAssetUrl } from "@/lib/resolve-site-url";
 import { cn } from "@/lib/utils";
 import type { BlogPost } from "@/types";
@@ -10,20 +11,6 @@ import { useLocale, useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
 const FALLBACK_IMAGE = "/manus-storage/news-story-began_47dbdf79.jpg";
-
-function formatPublishedDate(
-  iso: string | null,
-  locale: string,
-): string | null {
-  if (!iso) return null;
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleDateString(locale === "vi" ? "vi-VN" : "en-AU", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
 
 function PostCardBody({
   post,
@@ -36,7 +23,7 @@ function PostCardBody({
   readMoreLabel: string;
   featured?: boolean;
 }) {
-  const publishedLabel = formatPublishedDate(post.publishedAt, locale);
+  const publishedLabel = formatPostDate(post.publishedAt, locale);
   const newsLogoUrl = resolvePublicAssetUrl(post.newsLogoImageUrl);
 
   return (
@@ -65,14 +52,15 @@ function PostCardBody({
               {post.category}
             </span>
           )}
-          {publishedLabel && (
+          {publishedLabel && post.publishedAt && (
             <p className="text-xs font-semibold uppercase leading-snug tracking-wide text-[#666666]">
-              {publishedLabel}
+              <time dateTime={post.publishedAt}>{publishedLabel}</time>
             </p>
           )}
         </div>
         <div className="min-w-0 flex-1">
-          <h3
+          {/* h2: the cards are the sections under the page's h1. */}
+          <h2
             className={cn(
               "m-0 font-bold leading-tight text-brand-red",
               featured
@@ -81,7 +69,7 @@ function PostCardBody({
             )}
           >
             {post.title}
-          </h3>
+          </h2>
           {post.excerpt && (
             <p
               className={cn(

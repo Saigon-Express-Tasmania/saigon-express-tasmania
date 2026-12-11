@@ -132,6 +132,19 @@ export const OG_IMAGES = {
   ),
 } as const satisfies Record<string, SeoImage>;
 
+/** A feed `<link rel="alternate">` for the page's `<head>`. */
+export type SeoFeed = {
+  /** Site-relative path, e.g. `/rss.xml`. */
+  path: string;
+  title: string;
+};
+
+/** The blog's RSS feed (`src/app/rss.xml/route.ts`), linked from `/news` and every article. */
+export const BLOG_FEED: SeoFeed = {
+  path: "/rss.xml",
+  title: `${SEO_BRAND} — News & Recipes`,
+};
+
 /**
  * Indexable static pages. `key` is the entry under `Metadata.pages` in
  * `messages/{locale}.json` holding the page's `title` and `description`.
@@ -147,14 +160,17 @@ const STATIC_PAGES = {
   contact: { path: "/contact", image: OG_IMAGES.home },
   faq: { path: "/faq", image: OG_IMAGES.home },
   getTheApp: { path: "/get-the-app", image: OG_IMAGES.home },
-  news: { path: "/news", image: OG_IMAGES.home },
+  news: { path: "/news", image: OG_IMAGES.home, feed: BLOG_FEED },
   nutrition: { path: "/nutrition", image: OG_IMAGES.menu },
   ourStory: { path: "/our-story", image: OG_IMAGES.home },
   privacyPolicy: { path: "/privacy-policy", image: OG_IMAGES.home },
   promotions: { path: "/promotions", image: OG_IMAGES.menu },
   stores: { path: "/stores", image: OG_IMAGES.home },
   termsOfService: { path: "/terms-of-service", image: OG_IMAGES.home },
-} as const satisfies Record<string, { path: string; image: SeoImage }>;
+} as const satisfies Record<
+  string,
+  { path: string; image: SeoImage; feed?: SeoFeed }
+>;
 
 export type StaticSeoPageKey = keyof typeof STATIC_PAGES;
 
@@ -300,6 +316,8 @@ export type PageMetadataInput = {
     section?: string;
     tags?: string[];
   };
+  /** An RSS feed to advertise in `<head>` (the blog). */
+  feed?: SeoFeed;
 };
 
 /**
@@ -338,12 +356,26 @@ export function buildPageMetadata(input: PageMetadataInput): Metadata {
     images,
   };
 
+  const feedTypes = input.feed
+    ? {
+        types: {
+          "application/rss+xml": [
+            { url: `${CANONICAL_SITE_ORIGIN}${input.feed.path}`, title: input.feed.title },
+          ],
+        },
+      }
+    : {};
+
   return {
     title: input.absoluteTitle ? { absolute: input.title } : input.title,
     description: input.description,
     alternates: singleLanguage
-      ? { canonical: url }
-      : { canonical: url, languages: languageAlternates(input.path, query) },
+      ? { canonical: url, ...feedTypes }
+      : {
+          canonical: url,
+          languages: languageAlternates(input.path, query),
+          ...feedTypes,
+        },
     openGraph: input.article
       ? {
           ...sharedOpenGraph,
@@ -454,6 +486,7 @@ export async function getStaticPageSeo(key: StaticSeoPageKey, locale: string) {
   return {
     path: page.path as string,
     image: page.image as SeoImage,
+    feed: "feed" in page ? (page.feed as SeoFeed) : undefined,
     title: t(`pages.${key}.title`),
     description: t(`pages.${key}.description`),
   };

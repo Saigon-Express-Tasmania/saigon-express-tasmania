@@ -205,7 +205,8 @@ export async function getProducts(input: z.output<typeof getProductsInput>): Pro
         id: product.id,
         type,
         name: product.name,
-        slug: type === 'alacarte' ? product.slug : '',
+        // The page address (/menu/<slug> or /catering/<slug>); wholesale items have no page.
+        slug: type === 'wholesale' ? '' : product.slug,
         description: product.description,
         price: product.price,
         unit_price: type === 'alacarte' ? '' : product.unit_price,

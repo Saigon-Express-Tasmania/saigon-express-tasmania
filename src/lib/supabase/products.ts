@@ -57,7 +57,7 @@ const WHOLESALE_SELECT =
   "id, name, sku, description, unit, unit_price, daily_global_limit, daily_customer_limit, is_available, min_order_qty, sort_order, image_urls, created_at, updated_at";
 
 export const CATERING_SELECT =
-  "id, name, serves, price, unit_price, description, includes, note, prices, tag, tag_bg, image_url, image_urls, sort_order, is_available, customization_ids, customizations_disabled, updated_at";
+  "id, name, slug, serves, price, unit_price, description, includes, note, prices, tag, tag_bg, image_url, image_urls, sort_order, is_available, customization_ids, customizations_disabled, updated_at";
 
 const PRODUCT_CACHE_TAGS: Record<ProductType, string> = {
   alacarte: CACHE_TAGS.menu,
@@ -399,6 +399,8 @@ export async function fetchWholesaleProductsPage(
 export type CateringProductRow = {
   id: number;
   name: string;
+  /** Page address `/catering/<slug>`; empty for an item without one (then `/catering/<id>`). */
+  slug?: string | null;
   serves: string | null;
   price: string | null;
   unit_price: string | null;
@@ -447,6 +449,43 @@ export async function fetchCateringProductRowById(
     {
       revalidate: SHORT_REVALIDATE_SECONDS,
       tags: [CACHE_TAGS.cateringPacks, `${CACHE_TAGS.cateringPacks}-item-${id}`],
+    },
+  )();
+}
+
+async function queryCateringProductRowBySlug(
+  slug: string,
+): Promise<CateringProductRow | null> {
+  const supabase = createServerSupabaseClient();
+  let query = supabase
+    .from("products")
+    .select(CATERING_SELECT)
+    .eq("product_type", "catering")
+    .eq("slug", slug);
+
+  query = applyPublishedProductFilter(query);
+
+  const { data, error } = await query.maybeSingle();
+
+  if (error) {
+    throw new Error(`products catering slug "${slug}": ${error.message}`);
+  }
+
+  return (data as CateringProductRow | null) ?? null;
+}
+
+export async function fetchCateringProductRowBySlug(
+  slug: string,
+): Promise<CateringProductRow | null> {
+  const trimmed = slug.trim();
+  if (!trimmed) return null;
+
+  return unstable_cache(
+    () => queryCateringProductRowBySlug(trimmed),
+    ["products", "catering", "slug", trimmed, publishedProductsCacheKey()],
+    {
+      revalidate: SHORT_REVALIDATE_SECONDS,
+      tags: [CACHE_TAGS.cateringPacks, `${CACHE_TAGS.cateringPacks}-slug-${trimmed}`],
     },
   )();
 }

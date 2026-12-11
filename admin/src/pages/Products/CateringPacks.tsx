@@ -66,7 +66,7 @@ import {
   serializeMenuImageUrls,
   type MenuImageMoreEntry,
 } from '@/lib/menu-image-urls';
-import { slugFromName } from '@/lib/slug';
+import { SLUG_PATTERN, slugFromName } from '@/lib/slug';
 import { cateringNeedsQuote, resolveCateringPriceLabel } from '@/lib/catering-pricing';
 import { nextProductId, PRODUCT_TABLE_PER_PAGE_OPTIONS } from '@/lib/products';
 import {
@@ -250,6 +250,7 @@ function SortableHeader({
 type CateringPackRow = {
   id: number;
   name: string;
+  slug: string;
   serves: string;
   price: string;
   unit_price: string;
@@ -273,6 +274,8 @@ type CateringPackRow = {
 type CateringPackInput = {
   id: number;
   name: string;
+  /** The page address: /catering/<slug> (empty = /catering/<id>). */
+  slug: string;
   serves: string;
   price: string;
   unit_price: string;
@@ -302,6 +305,7 @@ const emptyTierPrice = (): CateringTierPrice => ({
 const emptyCateringPackInput = (): CateringPackInput => ({
   id: 0,
   name: '',
+  slug: '',
   serves: '',
   price: '',
   unit_price: '',
@@ -372,6 +376,7 @@ function mapCateringPackDbRow(
   return {
     id: Number(row.id),
     name: String(row.name ?? ''),
+    slug: String(row.slug ?? '').trim(),
     serves: String(row.serves ?? ''),
     price: String(row.price ?? ''),
     unit_price: String(row.unit_price ?? ''),
@@ -421,6 +426,8 @@ export function CateringPacks() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<CateringPackInput>(emptyCateringPackInput());
+  /** Once the slug is edited (or the item already has one) it no longer follows the name. */
+  const [slugTouched, setSlugTouched] = useState(false);
   const [duplicateDialogOpen, setDuplicateDialogOpen] = useState(false);
   const [duplicateIdDraft, setDuplicateIdDraft] = useState<string>('');
   const [duplicateLatestId, setDuplicateLatestId] = useState<number | null>(null);
@@ -450,7 +457,7 @@ export function CateringPacks() {
       const { data, error: fetchError } = await supabase
         .from('products')
         .select(
-          `id, name, serves, price, unit_price, description, includes, tag, tag_bg, image_url, image_urls, note, prices, sort_order, is_available, is_published, customization_ids, customizations_disabled, category_id, ${PRODUCT_SHIPPING_SELECT}`,
+          `id, name, slug, serves, price, unit_price, description, includes, tag, tag_bg, image_url, image_urls, note, prices, sort_order, is_available, is_published, customization_ids, customizations_disabled, category_id, ${PRODUCT_SHIPPING_SELECT}`,
         )
         .eq('product_type', 'catering')
         .order('sort_order', { ascending: true })
@@ -695,6 +702,7 @@ export function CateringPacks() {
         id,
         sort_order: packs.length,
       });
+      setSlugTouched(false);
       setImagePreviewUrl(null);
       setDialogOpen(true);
     } catch (err) {
@@ -714,9 +722,11 @@ export function CateringPacks() {
         : parsedImages.sizes;
 
     setEditingId(pack.id);
+    setSlugTouched(Boolean(pack.slug));
     setForm({
       id: pack.id,
       name: pack.name,
+      slug: pack.slug,
       serves: pack.serves ?? '',
       price: pack.price ?? '',
       unit_price: pack.unit_price ?? '',
@@ -847,6 +857,41 @@ export function CateringPacks() {
 
   const imageUploadBusy = isUploadingImages || isUploadingAdditionalImages;
 
+  /**
+   * The slug to save ("" keeps the page at /catering/<id>), or null after a toast saying
+   * what is wrong. It must be kebab-case, not just digits (those are item IDs in the URL)
+   * and not used by another catering item (a unique index enforces it too).
+   */
+  const checkedSlug = async (excludeId: number | null): Promise<string | null> => {
+    const slug = (form.slug.trim() || slugFromName(form.name)).toLowerCase();
+    if (!slug) return '';
+    if (!SLUG_PATTERN.test(slug)) {
+      toast.error(
+        'Slug must be lowercase letters and numbers joined by single dashes, e.g. teacake-platter.',
+      );
+      return null;
+    }
+    if (/^\d+$/.test(slug)) {
+      toast.error('Slug cannot be only digits: numbers in the address are item IDs.');
+      return null;
+    }
+    let query = supabase
+      .from('products')
+      .select('id, name')
+      .eq('product_type', 'catering')
+      .eq('slug', slug)
+      .limit(1);
+    if (excludeId !== null) query = query.neq('id', excludeId);
+    const { data, error: slugError } = await query;
+    if (slugError) throw slugError;
+    const clash = data?.[0];
+    if (clash) {
+      toast.error(`Slug "${slug}" is already used by catering item ${clash.id} (${clash.name}).`);
+      return null;
+    }
+    return slug;
+  };
+
   const handleSave = async () => {
     if (!form.name.trim()) {
       toast.error('Name is required.');
@@ -913,6 +958,8 @@ export function CateringPacks() {
 
     setSaving(true);
     try {
+      const slug = await checkedSlug(editingId);
+      if (slug === null) return;
       const productId = editingId ?? form.id;
       const categoryIds = form.categoryIds;
       const primaryCategoryId = form.primaryCategoryId;
@@ -925,6 +972,7 @@ export function CateringPacks() {
         product_type: 'catering' as const,
         id: form.id,
         name: form.name.trim(),
+        slug,
         serves: form.serves.trim(),
         price: priceLabel,
         unit_price: unitPrice,
@@ -1044,6 +1092,9 @@ export function CateringPacks() {
       product_type: 'catering' as const,
       id: nextId,
       name: form.name.trim(),
+      // A copy has the same name, so it starts at /catering/<id>; opening it later
+      // makes a slug from its new name.
+      slug: '',
       serves: form.serves.trim(),
       price: priceLabel,
       unit_price: unitPrice,
@@ -1715,10 +1766,35 @@ export function CateringPacks() {
                   <Input
                     id="pack-name"
                     value={form.name}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, name: e.target.value }))
-                    }
+                    onChange={(e) => {
+                      const name = e.target.value;
+                      setForm((f) => ({
+                        ...f,
+                        name,
+                        slug: slugTouched ? f.slug : slugFromName(name),
+                      }));
+                    }}
                   />
+                </CateringPackFormField>
+                <CateringPackFormField
+                  label="Slug"
+                  htmlFor="pack-slug"
+                  className="md:col-span-2"
+                >
+                  <Input
+                    id="pack-slug"
+                    value={form.slug}
+                    onChange={(e) => {
+                      setSlugTouched(true);
+                      setForm((f) => ({ ...f, slug: e.target.value }));
+                    }}
+                    placeholder={slugFromName(form.name) || 'teacake-platter'}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    The page address: /catering/
+                    {form.slug.trim() || slugFromName(form.name) || form.id}. Changing it
+                    keeps the old address working (it redirects here).
+                  </p>
                 </CateringPackFormField>
               </div>
             </CateringPackFormSection>
