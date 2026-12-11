@@ -154,6 +154,7 @@ export function SalesOrdersManager({ dataset }: SalesOrdersManagerProps) {
     handleFulfillStatusChange,
     handleFulfillCancel,
     handleFulfillSaveDetails,
+    handleSendThankYouEmail,
     handleDelete,
     handleBulkDelete,
   } = useSalesOrderRowActions({
@@ -513,6 +514,7 @@ export function SalesOrdersManager({ dataset }: SalesOrdersManagerProps) {
         onStatusChange={handleFulfillStatusChange}
         onCancelOrder={handleFulfillCancel}
         onSaveDetails={(orderId, details) => void handleFulfillSaveDetails(orderId, details)}
+        onSendThankYouEmail={(orderId, resend) => void handleSendThankYouEmail(orderId, resend)}
       />
 
       <AlertDialog

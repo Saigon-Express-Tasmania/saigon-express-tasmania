@@ -12,7 +12,7 @@ import {
   fetchLatestPayment,
   fetchOrderItems,
   mapDbItemToForm,
-  ORDER_HEADER_COLUMNS,
+  ORDER_COLUMNS,
 } from './salesOrderDb';
 
 export type { SalesOrderB2BForm } from './salesOrderB2b';
@@ -85,6 +85,8 @@ export type SalesOrderRow = {
   tracking_token: string | null;
   status_updated_at: string | null;
   created_at: string;
+  /** Live and archived orders only (drafts don't have it). Null = never sent. */
+  thank_you_email_sent_at?: string | null;
   payment_status?: PaymentStatus;
 } & OrderAddressDbFields;
 
@@ -190,7 +192,7 @@ export type SalesOrdersDataset = {
   defaultPaymentMode: 'test' | 'live' | null;
 };
 
-export const SALES_ORDER_COLUMNS = ORDER_HEADER_COLUMNS;
+export const SALES_ORDER_COLUMNS = ORDER_COLUMNS;
 
 export const ORDER_STATUS_OPTIONS: OrderStatus[] = [
   'pending',

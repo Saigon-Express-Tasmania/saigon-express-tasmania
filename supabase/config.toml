@@ -398,6 +398,9 @@ verify_jwt = false
 [functions.send-email]
 verify_jwt = false
 
+[functions.order-thank-you-email]
+verify_jwt = false
+
 [functions.email-template]
 verify_jwt = false
 

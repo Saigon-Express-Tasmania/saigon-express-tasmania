@@ -9,7 +9,11 @@ import {
   saveOrderPayment,
 } from './salesOrderDb';
 import { formatOrderStatusLabel } from './salesOrderFulfillment';
-import type { SalesOrderFulfillmentDetails } from './SalesOrderFulfillmentDialog';
+import type {
+  FulfillStatusChangeOptions,
+  SalesOrderFulfillmentDetails,
+} from './SalesOrderFulfillmentDialog';
+import { sendThankYouEmailWithToast } from './thankYouEmailActions';
 import {
   emptyOrderForm,
   syncTotalsFromItems,
@@ -38,8 +42,19 @@ export function useSalesOrderRowActions({
 
   const taxMode = useMemo(() => ({ isGstInclusive }), [isGstInclusive]);
 
+  const markThankYouEmailSent = useCallback((orderId: number, sentAt: string) => {
+    setFulfillTarget((current) =>
+      current?.id === orderId ? { ...current, thank_you_email_sent_at: sentAt } : current,
+    );
+  }, []);
+
   const handleFulfillStatusUpdate = useCallback(
-    async (orderId: number, status: OrderStatus, successMessage: string) => {
+    async (
+      orderId: number,
+      status: OrderStatus,
+      successMessage: string,
+      options?: FulfillStatusChangeOptions,
+    ) => {
       setSaving(true);
       try {
         const statusUpdatedAt = new Date().toISOString();
@@ -59,6 +74,13 @@ export function useSalesOrderRowActions({
             ? { ...current, status, status_updated_at: statusUpdatedAt }
             : current,
         );
+
+        // The status change stands even if the email fails; the toast says why.
+        if (status === 'completed' && options?.sendThankYouEmail) {
+          const sentAt = await sendThankYouEmailWithToast(orderId, false);
+          if (sentAt) markThankYouEmailSent(orderId, sentAt);
+        }
+
         await onAfterChange?.();
       } catch (err) {
         toast.error(
@@ -68,18 +90,36 @@ export function useSalesOrderRowActions({
         setSaving(false);
       }
     },
-    [dataset.entityName, dataset.isTestingFilter, onAfterChange],
+    [dataset.entityName, dataset.isTestingFilter, markThankYouEmailSent, onAfterChange],
   );
 
   const handleFulfillStatusChange = useCallback(
-    (orderId: number, status: OrderStatus) => {
+    (orderId: number, status: OrderStatus, options?: FulfillStatusChangeOptions) => {
       void handleFulfillStatusUpdate(
         orderId,
         status,
         `Order status updated to ${formatOrderStatusLabel(status)}.`,
+        options,
       );
     },
     [handleFulfillStatusUpdate],
+  );
+
+  /** Manual send (or resend) of the thank-you / Google review email. */
+  const handleSendThankYouEmail = useCallback(
+    async (orderId: number, resend: boolean) => {
+      setSaving(true);
+      try {
+        const sentAt = await sendThankYouEmailWithToast(orderId, resend);
+        if (sentAt) {
+          markThankYouEmailSent(orderId, sentAt);
+          await onAfterChange?.();
+        }
+      } finally {
+        setSaving(false);
+      }
+    },
+    [markThankYouEmailSent, onAfterChange],
   );
 
   const handleFulfillCancel = useCallback(
@@ -277,6 +317,7 @@ export function useSalesOrderRowActions({
     handleFulfillStatusChange,
     handleFulfillCancel,
     handleFulfillSaveDetails,
+    handleSendThankYouEmail,
     handleDelete,
     handleBulkDelete,
     enrichOrderWithPaymentStatus,

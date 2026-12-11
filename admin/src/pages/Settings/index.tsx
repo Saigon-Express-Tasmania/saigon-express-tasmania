@@ -37,6 +37,15 @@ import { AiSettingsCard } from './AiSettingsCard';
 import { BlogSeoSettingsCard } from './BlogSeoSettingsCard';
 import { FacebookPageCard } from './FacebookPageCard';
 import { FacebookPostsCard } from './FacebookPostsCard';
+import { GoogleReviewLinksCard } from './GoogleReviewLinksCard';
+import {
+  countInvalidReviewLinks,
+  EMPTY_GOOGLE_REVIEW_LINKS,
+  GOOGLE_REVIEW_LINKS_KEY,
+  parseGoogleReviewLinks,
+  serializeGoogleReviewLinks,
+  type GoogleReviewLinks,
+} from './googleReviewLinks';
 import {
   DEFAULT_SELF_DELIVERY_FEE,
   parseSelfDeliveryFee,
@@ -71,32 +80,49 @@ function getSettingValue(
   return value ? value : undefined;
 }
 
-function isSelfDeliveryFeeKey(key: string): boolean {
-  return key.trim().toLowerCase() === SELF_DELIVERY_FEE_KEY;
+function isSettingKey(key: string, settingKey: string): boolean {
+  return key.trim().toLowerCase() === settingKey;
 }
 
-function splitSelfDeliveryFee(rows: SettingRow[]): {
-  tableRows: SettingRow[];
+/** Keys edited in their own cards below the grid, not in the grid itself. */
+function isCardSettingKey(key: string): boolean {
+  return (
+    isSettingKey(key, SELF_DELIVERY_FEE_KEY) || isSettingKey(key, GOOGLE_REVIEW_LINKS_KEY)
+  );
+}
+
+type CardSettings = {
   selfDeliveryFee: SelfDeliveryFee;
-} {
-  const feeRow = rows.find((row) => isSelfDeliveryFeeKey(row.key));
+  googleReviewLinks: GoogleReviewLinks;
+};
+
+function splitCardSettings(rows: SettingRow[]): CardSettings & { tableRows: SettingRow[] } {
+  const feeRow = rows.find((row) => isSettingKey(row.key, SELF_DELIVERY_FEE_KEY));
+  const reviewLinksRow = rows.find((row) => isSettingKey(row.key, GOOGLE_REVIEW_LINKS_KEY));
   return {
-    tableRows: rows.filter((row) => !isSelfDeliveryFeeKey(row.key)),
+    tableRows: rows.filter((row) => !isCardSettingKey(row.key)),
     selfDeliveryFee: parseSelfDeliveryFee(feeRow?.value),
+    googleReviewLinks: parseGoogleReviewLinks(reviewLinksRow?.value),
   };
 }
 
-function mergeSelfDeliveryFee(
-  tableRows: SettingRow[],
-  selfDeliveryFee: SelfDeliveryFee,
-): SettingRow[] {
-  return [
-    ...tableRows.filter((row) => !isSelfDeliveryFeeKey(row.key)),
+/**
+ * saveSettings() deletes every key missing from the rows, so the card settings must
+ * be merged back in. Review links with no link at all are left out (deleted).
+ */
+function mergeCardSettings(tableRows: SettingRow[], cards: CardSettings): SettingRow[] {
+  const rows: SettingRow[] = [
+    ...tableRows.filter((row) => !isCardSettingKey(row.key)),
     {
       key: SELF_DELIVERY_FEE_KEY,
-      value: serializeSelfDeliveryFee(selfDeliveryFee),
+      value: serializeSelfDeliveryFee(cards.selfDeliveryFee),
     },
   ];
+  const reviewLinks = serializeGoogleReviewLinks(cards.googleReviewLinks);
+  if (reviewLinks) {
+    rows.push({ key: GOOGLE_REVIEW_LINKS_KEY, value: reviewLinks });
+  }
+  return rows;
 }
 
 export function Settings() {
@@ -106,6 +132,9 @@ export function Settings() {
   const [settings, setSettings] = useState<SettingRow[]>([]);
   const [selfDeliveryFee, setSelfDeliveryFee] = useState<SelfDeliveryFee>(
     DEFAULT_SELF_DELIVERY_FEE,
+  );
+  const [googleReviewLinks, setGoogleReviewLinks] = useState<GoogleReviewLinks>(
+    EMPTY_GOOGLE_REVIEW_LINKS,
   );
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -131,11 +160,11 @@ export function Settings() {
 
     try {
       const loadedSettings = await fetchSettings();
-      const { tableRows, selfDeliveryFee: loadedSelfDeliveryFee } =
-        splitSelfDeliveryFee(loadedSettings);
+      const loaded = splitCardSettings(loadedSettings);
       setTableUpdateTimestamp(Date.now());
-      setSettings(tableRows);
-      setSelfDeliveryFee(loadedSelfDeliveryFee);
+      setSettings(loaded.tableRows);
+      setSelfDeliveryFee(loaded.selfDeliveryFee);
+      setGoogleReviewLinks(loaded.googleReviewLinks);
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Failed to load settings.';
@@ -143,6 +172,7 @@ export function Settings() {
       setTableUpdateTimestamp(Date.now());
       setSettings([]);
       setSelfDeliveryFee(DEFAULT_SELF_DELIVERY_FEE);
+      setGoogleReviewLinks(EMPTY_GOOGLE_REVIEW_LINKS);
     } finally {
       setIsLoading(false);
     }
@@ -206,18 +236,26 @@ export function Settings() {
   }, [tableUpdateTimestamp]);
 
   const handleSaveSettings = async () => {
+    const invalidReviewLinks = countInvalidReviewLinks(googleReviewLinks);
+    if (invalidReviewLinks > 0) {
+      toast.error(
+        `Fix the ${invalidReviewLinks === 1 ? 'Google review link' : `${invalidReviewLinks} Google review links`} marked in red before saving.`,
+      );
+      return;
+    }
+
     setIsSaving(true);
     setError(null);
     try {
-      const savedSettings = mergeSelfDeliveryFee(
-        getSettingsFromTable(),
+      const savedSettings = mergeCardSettings(getSettingsFromTable(), {
         selfDeliveryFee,
-      );
+        googleReviewLinks,
+      });
       await saveSettings(savedSettings);
-      const { tableRows, selfDeliveryFee: savedSelfDeliveryFee } =
-        splitSelfDeliveryFee(savedSettings);
-      setSettings(tableRows);
-      setSelfDeliveryFee(savedSelfDeliveryFee);
+      const saved = splitCardSettings(savedSettings);
+      setSettings(saved.tableRows);
+      setSelfDeliveryFee(saved.selfDeliveryFee);
+      setGoogleReviewLinks(saved.googleReviewLinks);
       toast.success('Settings saved.');
     } catch (err) {
       const message =
@@ -360,6 +398,12 @@ export function Settings() {
         <SelfDeliveryFeeCard
           value={selfDeliveryFee}
           onChange={setSelfDeliveryFee}
+          disabled={isLoading || isSaving}
+        />
+
+        <GoogleReviewLinksCard
+          value={googleReviewLinks}
+          onChange={setGoogleReviewLinks}
           disabled={isLoading || isSaving}
         />
 
