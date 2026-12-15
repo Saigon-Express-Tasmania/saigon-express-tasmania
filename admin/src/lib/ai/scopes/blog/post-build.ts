@@ -9,9 +9,9 @@ import {
   renderArticle,
   type ArticlePhoto,
   type RenderResult,
-} from '../../../../../../scripts/lib/blog/article.ts';
-import { checkArticle, type CheckReport, type PostType } from '../../../../../../scripts/lib/blog/checks.ts';
-import { internalPathSet } from '../../../../../../scripts/lib/blog/internal-pages.ts';
+} from '../../../../../../supabase/functions/_shared/blog/article.ts';
+import { checkArticle, type CheckReport, type PostType } from '../../../../../../supabase/functions/_shared/blog/checks.ts';
+import { internalPathSet } from '../../../../../../supabase/functions/_shared/blog/internal-pages.ts';
 import {
   PROVIDER_LABEL,
   catalogueCandidate,

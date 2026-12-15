@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { previewDocument } from '../../../../scripts/lib/blog/article.ts';
+import { previewDocument } from '../../../../supabase/functions/_shared/blog/article.ts';
 
 export type PreviewPost = {
   title: string;

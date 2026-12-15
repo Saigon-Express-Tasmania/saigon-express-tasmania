@@ -5,7 +5,7 @@
  *
  * Pure module (no app imports), so tests can load it directly.
  */
-import { normaliseLink } from '../../../../../../scripts/lib/blog/article.ts';
+import { normaliseLink } from '../../../../../../supabase/functions/_shared/blog/article.ts';
 
 const URL_IN_TEXT = /https?:\/\/[^\s"'<>()[\]{}\\]+/g;
 // Encrypted search results are long base64 strings: never worth scanning.

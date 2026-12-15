@@ -7,7 +7,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { MAX_SLUG_LENGTH, SLUG_PATTERN, slugFromName } from '../admin/src/lib/slug.ts';
-import { seoSlug, uniqueSlug } from '../scripts/lib/blog/article.ts';
+import { seoSlug, uniqueSlug } from '../supabase/functions/_shared/blog/article.ts';
 import { cateringItemDetailPath, parseNumericCateringItemId } from '@/lib/catering-item-routes';
 import {
   INDEXNOW_ENDPOINT,

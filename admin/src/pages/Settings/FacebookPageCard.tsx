@@ -12,7 +12,6 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -25,6 +24,7 @@ import {
   type PageStatus,
   setGraphVersion,
 } from '@/lib/facebook/page-api';
+import { SettingsSection, type SectionStatus } from './SettingsSection';
 
 const NEEDED = ['pages_show_list', 'pages_read_engagement', 'pages_manage_posts'];
 
@@ -131,19 +131,31 @@ export function FacebookPageCard() {
     }
   };
 
+  const tokenGood = !!status?.token?.available && !status.token.missingScopes?.length;
+  const chip: SectionStatus = loading
+    ? null
+    : loadError
+      ? { text: 'Could not check', kind: 'error' }
+      : !status?.connected
+        ? { text: 'Not connected', kind: 'warn' }
+        : tokenGood
+          ? { text: 'Connected', kind: 'ok' }
+          : { text: 'Check the token', kind: 'error' };
+
   return (
-    <Card className="flex-shrink-0">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Facebook className="h-5 w-5" />
-          Facebook Page
-        </CardTitle>
-        <CardDescription>
-          The Page that the Facebook posts page publishes to. The App Secret and the Page token are kept on the server, never in
-          the settings table and never sent back to the browser. Only a person publishes: the AI assistant cannot.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6 text-sm">
+    <SettingsSection
+      id="facebook.page"
+      title="Facebook Page"
+      summary={status?.connected ? `Posts are published to ${status.page?.name}.` : 'The Page our posts are published to.'}
+      icon={Facebook}
+      tone="indigo"
+      status={chip}
+    >
+      <div className="space-y-6 text-sm">
+        <p className="max-w-3xl text-muted-foreground">
+          The App Secret and the Page token are kept on the server, never in the General settings and never sent back to
+          the browser. Only a person publishes: the AI assistant cannot.
+        </p>
         {loading ? (
           <p className="flex items-center gap-2 text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" /> Loading…
@@ -163,7 +175,7 @@ export function FacebookPageCard() {
                     {status.page?.name} <span className="font-normal text-muted-foreground">({status.page?.id})</span>
                   </dd>
                   <dt className="text-muted-foreground">Token</dt>
-                  <dd className={status.token?.available && !status.token.missingScopes?.length ? 'text-emerald-700' : 'text-destructive'}>
+                  <dd className={tokenGood ? 'text-emerald-700 dark:text-emerald-400' : 'text-destructive'}>
                     {tokenText(status)}
                   </dd>
                   <dt className="text-muted-foreground">App</dt>
@@ -285,7 +297,7 @@ export function FacebookPageCard() {
             </div>
           </>
         )}
-      </CardContent>
+      </div>
 
       <AlertDialog open={disconnecting} onOpenChange={setDisconnecting}>
         <AlertDialogContent>
@@ -306,6 +318,6 @@ export function FacebookPageCard() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </Card>
+    </SettingsSection>
   );
 }

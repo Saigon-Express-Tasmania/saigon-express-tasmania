@@ -23,7 +23,7 @@ import { handleCors, jsonResponse } from "../_shared/cors.ts";
 import { createServiceClient } from "../_shared/supabase.ts";
 import { loadAiSettings, seoSetup } from "../_shared/ai/settings.ts";
 import { readyStockProviders, type SeoSetup, TREND_SOURCES } from "../_shared/seo/config.ts";
-import { googleAdsClient, type KeywordMetrics } from "../_shared/seo/google-ads.ts";
+import type { KeywordMetrics } from "../_shared/seo/google-ads.ts";
 import { normalizeKeyword, trendSeeds } from "../_shared/seo/keywords.ts";
 import { fetchSitemapPaths } from "../_shared/seo/sitemap.ts";
 import {
@@ -35,10 +35,10 @@ import {
   searchPhotos,
   type StockOptions,
 } from "../_shared/seo/stock-photos.ts";
-import { autocomplete, collectTrends, serviceAccountFrom } from "../_shared/seo/trend-sources.ts";
+import { adsAccepts, adsFor, saveTrendRun } from "../_shared/seo/trend-runs.ts";
+import { autocomplete, collectTrends } from "../_shared/seo/trend-sources.ts";
 
 const MAX_BODY_BYTES = 64 * 1024;
-const TREND_RUN_DAYS = 120;
 
 class RequestError extends Error {
   constructor(message: string, readonly status = 400) {
@@ -158,43 +158,13 @@ async function trendsRefresh(service: SupabaseClient, userId: string, setup: Seo
   if (error) throw new Error(`Failed to load keywords: ${error.message}`);
   const trends = await collectTrends({ names, setup, seeds: trendSeeds(rows ?? []) });
 
-  const { data: run, error: runError } = await service
-    .from("seo_trend_runs")
-    .insert({ origin: "admin", created_by: userId, sources: trends.sources, item_count: trends.items.length })
-    .select("id")
-    .single();
-  if (runError) throw new Error(`Failed to save the trend run: ${runError.message}`);
-
-  for (let i = 0; i < trends.items.length; i += 500) {
-    const { error: itemError } = await service
-      .from("seo_trend_items")
-      .insert(trends.items.slice(i, i + 500).map((item) => ({ ...item, run_id: run.id })));
-    if (itemError) throw new Error(`Failed to save the trends: ${itemError.message}`);
-  }
-
-  const cutoff = new Date(Date.now() - TREND_RUN_DAYS * 86_400_000).toISOString();
-  const { error: pruneError } = await service.from("seo_trend_runs").delete().lt("created_at", cutoff);
-  if (pruneError) console.warn(`[admin-seo] Old trend runs not removed: ${pruneError.message}`);
-
-  return { runId: run.id, sources: trends.sources, itemCount: trends.items.length };
+  const runId = await saveTrendRun(service, trends, { origin: "admin", createdBy: userId });
+  return { runId, sources: trends.sources, itemCount: trends.items.length };
 }
 
 // ---------------------------------------------------------------------------
 // Keywords
 // ---------------------------------------------------------------------------
-
-/** Google Ads refuses symbols, more than 10 words and more than 80 characters. */
-const adsAccepts = (keyword: string) =>
-  /^[\p{L}\p{M}\p{N} .'&/+-]+$/u.test(keyword) && keyword.length <= 80 && keyword.split(" ").length <= 10;
-
-function adsFor(setup: SeoSetup) {
-  return googleAdsClient({
-    account: serviceAccountFrom(setup),
-    customerId: setup.config.googleAdsCustomerId,
-    loginCustomerId: setup.config.googleAdsLoginCustomerId,
-    developerToken: setup.keys.googleAdsToken,
-  });
-}
 
 async function keywordsMetrics(setup: SeoSetup, body: Record<string, unknown>) {
   const keywords = stringList(body.keywords, "keywords", 50, 80).filter(adsAccepts);

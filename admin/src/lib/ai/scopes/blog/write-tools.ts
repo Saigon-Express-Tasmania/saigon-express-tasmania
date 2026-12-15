@@ -6,7 +6,7 @@
 import type { z } from 'zod';
 import { photoPlaceholder, type PostAfter } from '../../blog-apply';
 import type { ChangeRow, ChangeSet, ToolContext, ToolResult } from '../../types';
-import { cleanTags, cutExcerpt, normaliseLink, uniqueSlug } from '../../../../../../scripts/lib/blog/article.ts';
+import { cleanTags, cutExcerpt, normaliseLink, uniqueSlug } from '../../../../../../supabase/functions/_shared/blog/article.ts';
 import {
   keywordsCompete,
   needsResearch,

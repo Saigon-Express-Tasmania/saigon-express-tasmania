@@ -1,6 +1,7 @@
 /**
  * AI log: every assistant conversation, its model calls (public.ai_interactions) and the changes
- * it proposed or made (public.ai_changes), with Undo.
+ * it proposed or made (public.ai_changes), with Undo. The automation's runs are listed with them,
+ * one per run; they have model calls only.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, ChevronLeft, ChevronRight, Loader2, MessageSquareShare, Search } from 'lucide-react';
@@ -39,8 +40,16 @@ function formatDate(value: string): string {
   });
 }
 
+/** The scope of the runs the `automation` Edge Function logs. */
+const AUTOMATION = 'automation';
+
 function scopeLabel(id: string): string {
-  return findScope(id)?.label ?? id;
+  return id === AUTOMATION ? 'Automation' : (findScope(id)?.label ?? id);
+}
+
+/** Who started it. The automation's scheduled runs have nobody. */
+function startedBy(row: ConversationRow): string | undefined {
+  return row.user_label ?? (row.scope === AUTOMATION && !row.user_id ? 'Schedule' : undefined);
 }
 
 // ---------------------------------------------------------------------------
@@ -84,8 +93,8 @@ function ConversationList() {
       <CardHeader>
         <CardTitle>Conversations</CardTitle>
         <CardDescription>
-          Every chat with the AI assistant, newest first. Open one to see what was asked, every model call and its
-          cost, and the changes it made.
+          Every chat with the AI assistant and every automation run, newest first. Open one to see what was asked,
+          every model call and its cost, and the changes it made.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -146,7 +155,7 @@ function ConversationList() {
                       </Link>
                     </td>
                     <td className="whitespace-nowrap px-3 py-2">{scopeLabel(row.scope)}</td>
-                    <td className="whitespace-nowrap px-3 py-2">{row.user_label ?? '—'}</td>
+                    <td className="whitespace-nowrap px-3 py-2">{startedBy(row) ?? '—'}</td>
                     <td className="whitespace-nowrap px-3 py-2">{row.model ? chatModelLabel(row.model) : '—'}</td>
                     <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
                       {formatTokens(row.input_tokens + row.output_tokens)}
@@ -224,7 +233,7 @@ function InteractionRowView({ row }: { row: InteractionRow }) {
           row.stop_reason && <span className="text-muted-foreground">{row.stop_reason}</span>
         )}
         <span className="ml-auto tabular-nums text-muted-foreground">
-          {row.kind === 'chat' && `${formatTokens(input)} in · ${formatTokens(usage.output_tokens ?? 0)} out · `}
+          {(row.kind === 'chat' || row.kind === 'task') && `${formatTokens(input)} in · ${formatTokens(usage.output_tokens ?? 0)} out · `}
           {formatUsd(row.cost_usd)}
           {row.duration_ms != null && ` · ${(row.duration_ms / 1000).toFixed(1)}s`}
         </span>
@@ -302,6 +311,7 @@ function ConversationDetail({ conversationId }: { conversationId: string }) {
     return <ProposalCard set={set} busy={busyProposal === proposalId} onUndo={() => void undo(proposalId)} />;
   };
   const changeCount = proposals.reduce((sum, set) => sum + set.rows.length, 0);
+  const automated = conversation.scope === AUTOMATION;
 
   return (
     <div className="space-y-4">
@@ -311,7 +321,7 @@ function ConversationDetail({ conversationId }: { conversationId: string }) {
             <div className="min-w-0 space-y-1">
               <CardTitle className="truncate">{conversation.title || '(untitled)'}</CardTitle>
               <CardDescription>
-                {scopeLabel(conversation.scope)} · {conversation.user_label ?? 'unknown admin'} · started{' '}
+                {scopeLabel(conversation.scope)} · {startedBy(conversation) ?? 'unknown admin'} · started{' '}
                 {formatDate(conversation.created_at)} · {conversation.model ? chatModelLabel(conversation.model) : ''}
               </CardDescription>
               <p className="text-sm tabular-nums">
@@ -319,25 +329,31 @@ function ConversationDetail({ conversationId }: { conversationId: string }) {
                 <span className="font-medium">{formatUsd(conversation.cost_usd)}</span>
               </p>
             </div>
-            <Button
-              variant="outline"
-              onClick={() =>
-                void loadConversation(conversation.id).catch((err: unknown) =>
-                  toast.error(err instanceof Error ? err.message : String(err)),
-                )
-              }
-            >
-              <MessageSquareShare />
-              Open in assistant
-            </Button>
+            {!automated && (
+              <Button
+                variant="outline"
+                onClick={() =>
+                  void loadConversation(conversation.id).catch((err: unknown) =>
+                    toast.error(err instanceof Error ? err.message : String(err)),
+                  )
+                }
+              >
+                <MessageSquareShare />
+                Open in assistant
+              </Button>
+            )}
           </div>
         </CardHeader>
       </Card>
 
-      <Tabs defaultValue="chat">
+      <Tabs defaultValue={automated ? 'calls' : 'chat'}>
         <TabsList>
-          <TabsTrigger value="chat">Conversation</TabsTrigger>
-          <TabsTrigger value="changes">Changes ({changeCount})</TabsTrigger>
+          {!automated && (
+            <>
+              <TabsTrigger value="chat">Conversation</TabsTrigger>
+              <TabsTrigger value="changes">Changes ({changeCount})</TabsTrigger>
+            </>
+          )}
           <TabsTrigger value="calls">Model calls ({interactions.length})</TabsTrigger>
         </TabsList>
         <TabsContent value="chat">

@@ -1,23 +1,18 @@
 import { Badge } from '@/components/ui/badge';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import supabase from '@/lib/supabase/client';
-import { ExternalLink, Loader2 } from 'lucide-react';
+import { ExternalLink, Loader2, Star } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { isValidReviewUrl, type GoogleReviewLinks } from './googleReviewLinks';
+import { countInvalidReviewLinks, isValidReviewUrl, type GoogleReviewLinks } from './googleReviewLinks';
+import { SettingsSection, type SectionStatus } from './SettingsSection';
 
 type GoogleReviewLinksCardProps = {
   value: GoogleReviewLinks;
   onChange: (next: GoogleReviewLinks) => void;
   disabled?: boolean;
+  unsaved?: boolean;
 };
 
 type StoreOption = {
@@ -104,6 +99,7 @@ export function GoogleReviewLinksCard({
   value,
   onChange,
   disabled = false,
+  unsaved = false,
 }: GoogleReviewLinksCardProps) {
   const [storeRows, setStoreRows] = useState<StoreLocationRow[]>([]);
   const [storesLoading, setStoresLoading] = useState(true);
@@ -159,19 +155,26 @@ export function GoogleReviewLinksCard({
     onChange({ ...value, stores: { ...value.stores, [storeId]: url } });
   };
 
+  const status: SectionStatus = countInvalidReviewLinks(value)
+    ? { text: 'A link is not valid', kind: 'error' }
+    : value.default.trim()
+      ? { text: 'Default link set', kind: 'ok' }
+      : { text: 'No default link', kind: 'warn' };
+
   return (
-    <Card size="sm" className="flex-shrink-0">
-      <CardHeader className="pb-0">
-        <CardTitle>Google review links</CardTitle>
-        <CardDescription className="text-xs">
-          <code>google_review_links</code> — the link in the customer thank-you email. An
-          order uses its restaurant&apos;s link, or the default link when the restaurant has
-          none (or the order has no restaurant). Get a link from Google Business Profile →
-          &ldquo;Ask for reviews&rdquo; (it looks like <code>https://g.page/r/…/review</code>).
-          Saved with the Save button above.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="pt-4">
+    <SettingsSection
+      id="reviews"
+      title="Google reviews"
+      summary="The review link in the thank-you email that customers get."
+      icon={Star}
+      tone="amber"
+      status={[!disabled && status, unsaved && { text: 'Unsaved changes', kind: 'warn' }]}
+    >
+        <p className="mb-4 max-w-3xl text-sm text-muted-foreground">
+          An order uses its restaurant&apos;s link, or the default link when the restaurant has none (or the order has
+          no restaurant). Get a link from Google Business Profile → &ldquo;Ask for reviews&rdquo; (it looks like{' '}
+          <code>https://g.page/r/…/review</code>).
+        </p>
         <div className="max-w-xl">
           <ReviewLinkField
             id="google-review-link-default"
@@ -211,7 +214,6 @@ export function GoogleReviewLinksCard({
             ))}
           </div>
         )}
-      </CardContent>
-    </Card>
+    </SettingsSection>
   );
 }

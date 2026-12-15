@@ -84,6 +84,7 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
 const DEFAULT_EDITOR_SIDEBAR_WIDTH = 384;
@@ -357,6 +358,7 @@ export function BlogPosts() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
   const [sortColumn, setSortColumn] = useState<SortColumn>('id');
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
 
@@ -571,6 +573,16 @@ export function BlogPosts() {
       );
     }
   };
+
+  // /blog-posts?post=<id> opens that post, once (the Settings page links here).
+  const linkedPostId = Number(searchParams.get('post'));
+  useEffect(() => {
+    if (!linkedPostId || loading || !posts.length) return;
+    setSearchParams({}, { replace: true });
+    const post = posts.find((item) => item.id === linkedPostId);
+    if (post) void openEdit(post);
+    else toast.error('This post no longer exists.');
+  }, [linkedPostId, loading, posts]); // eslint-disable-line react-hooks/exhaustive-deps -- once the posts have loaded
 
   const handleTitleChange = (title: string) => {
     setForm((current) => ({

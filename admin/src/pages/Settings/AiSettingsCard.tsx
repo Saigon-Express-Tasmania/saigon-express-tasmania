@@ -1,14 +1,14 @@
 import { useEffect, useId, useState } from 'react';
-import { KeyRound, Loader2 } from 'lucide-react';
+import { Loader2, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { getAiConfig, saveAiConfig, type AiConfig, type ProviderStatus } from '@/lib/ai/api';
 import { IMAGE_MODELS } from '@/lib/ai/models';
 import { keyStatusText as statusText } from './aiKeyStatus';
+import { SettingsSection, type SectionStatus } from './SettingsSection';
 
 type Provider = 'anthropic' | 'gemini';
 
@@ -47,7 +47,7 @@ function KeyField({
     <div className="space-y-2">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <Label htmlFor={id}>{meta.label}</Label>
-        <span className={status?.set ? 'text-xs text-emerald-700' : 'text-xs text-muted-foreground'}>
+        <span className={status?.set ? 'text-xs text-emerald-700 dark:text-emerald-400' : 'text-xs text-muted-foreground'}>
           {statusText(status)}
         </span>
       </div>
@@ -122,20 +122,28 @@ export function AiSettingsCard() {
     }
   };
 
+  const status: SectionStatus = loading
+    ? null
+    : loadError
+      ? { text: 'Could not load', kind: 'error' }
+      : config?.anthropic?.set && config.gemini?.set
+        ? { text: 'Ready', kind: 'ok' }
+        : { text: config?.anthropic?.set ? 'No Gemini key' : 'No Anthropic key', kind: 'warn' };
+
   return (
-    <Card className="flex-shrink-0">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <KeyRound className="h-5 w-5" />
-          AI assistant
-        </CardTitle>
-        <CardDescription>
-          Keys for the AI assistant in the header. Each key is tested before it is saved. Keys are kept on the server
-          (not in the settings table above), are never sent back to the browser, and only the last 4 characters are
-          shown.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
+    <SettingsSection
+      id="ai"
+      title="AI assistant"
+      summary="Keys and the image model for the assistant in the header. The automation uses the Anthropic key too."
+      icon={Sparkles}
+      tone="violet"
+      status={status}
+    >
+      <div className="space-y-6">
+        <p className="max-w-3xl text-sm text-muted-foreground">
+          Each key is tested before it is saved. Keys are kept on the server (not in the General settings above), are
+          never sent back to the browser, and only the last 4 characters are shown.
+        </p>
         {loading ? (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" /> Loading…
@@ -183,7 +191,7 @@ export function AiSettingsCard() {
             </div>
           </>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </SettingsSection>
   );
 }

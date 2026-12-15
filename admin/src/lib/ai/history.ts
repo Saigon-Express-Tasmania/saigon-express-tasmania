@@ -24,7 +24,7 @@ export type ConversationRow = {
 
 export type InteractionRow = {
   id: number;
-  kind: 'chat' | 'image' | 'config';
+  kind: 'chat' | 'image' | 'task' | 'config';
   provider: string;
   model: string | null;
   effort: string | null;

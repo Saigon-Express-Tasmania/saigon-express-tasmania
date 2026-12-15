@@ -6,7 +6,7 @@ import type { z } from 'zod';
 import supabase from '@/lib/supabase/client';
 import { keywordIdeas, keywordMetrics, refreshTrends, searchStockPhotos } from '../../seo-api';
 import type { AiToolResultContent, ToolResult } from '../../types';
-import { pageLine, searchInternalPages } from '../../../../../../scripts/lib/blog/internal-pages.ts';
+import { pageLine, searchInternalPages } from '../../../../../../supabase/functions/_shared/blog/internal-pages.ts';
 import {
   candidateLine,
   keywordsCompete,

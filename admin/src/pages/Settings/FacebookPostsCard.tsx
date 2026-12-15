@@ -2,12 +2,12 @@ import { useEffect, useId, useState } from 'react';
 import { Loader2, Megaphone } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { CHAT_MODELS } from '@/lib/ai/models';
 import { DEFAULT_MODELS, type FbConfig, type FbConfigKey, loadFbConfig, saveFbConfig } from '@/lib/ai/scopes/facebook/data';
+import { SettingsSection } from './SettingsSection';
 
 type TextKey = Extract<FbConfigKey, 'facebook_brief' | 'playbook' | 'event_pages'>;
 type ModelKey = keyof typeof DEFAULT_MODELS;
@@ -91,17 +91,17 @@ export function FacebookPostsCard() {
   const set = (key: FbConfigKey, value: string) => setDraft((previous) => ({ ...previous, [key]: value }));
 
   return (
-    <Card className="flex-shrink-0">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Megaphone className="h-5 w-5" />
-          Facebook posts
-        </CardTitle>
-        <CardDescription>
-          What the AI assistant’s Facebook posts and fbposter are written from. Both read these settings.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-5 text-sm">
+    <SettingsSection
+      id="facebook.posts"
+      title="Facebook posts"
+      summary="What the AI assistant’s Facebook posts and fbposter are written from."
+      icon={Megaphone}
+      tone="pink"
+      status={
+        loadError ? { text: 'Could not load', kind: 'error' } : changed.length > 0 && { text: 'Unsaved changes', kind: 'warn' }
+      }
+    >
+      <div className="space-y-5 text-sm">
         {loading ? (
           <p className="flex items-center gap-2 text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" /> Loading…
@@ -174,7 +174,7 @@ export function FacebookPostsCard() {
             </div>
           </>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </SettingsSection>
   );
 }

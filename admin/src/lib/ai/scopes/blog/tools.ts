@@ -6,7 +6,7 @@
  * Pure module apart from zod, so tests can load it directly.
  */
 import { z } from 'zod';
-import { BLOG_CATEGORIES, POST_TYPES } from '../../../../../../scripts/lib/blog/checks.ts';
+import { BLOG_CATEGORIES, POST_TYPES } from '../../../../../../supabase/functions/_shared/blog/checks.ts';
 import { KEYWORD_STATUSES, PRIORITIES } from '../../../../../../supabase/functions/_shared/seo/keywords.ts';
 import type { AiTool } from '../../types';
 

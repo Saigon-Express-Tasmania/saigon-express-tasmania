@@ -9,7 +9,7 @@ const DROPPED_CHARACTERS = /['\u2019\u02BC\u00AD\u200B-\u200D\u2060\uFEFF]/g;
  * Accents and "đ" become plain letters, apostrophes, soft hyphens and zero-width
  * characters are dropped, and anything else between letters and digits becomes "-".
  * The catering backfill in supabase/migrations/20261211120000_seo_slugs_and_dates.sql
- * and `uniqueSlug` in scripts/lib/blog/article.ts follow the same rule.
+ * and `uniqueSlug` in supabase/functions/_shared/blog/article.ts follow the same rule.
  */
 export function slugFromName(name: string): string {
   const slug = name

@@ -173,12 +173,29 @@ Item pages take their names and descriptions from Supabase, so the audit does no
 
 ## Blog posts
 
-Two ways to write a post, both from the unused `/news` keywords in the list (in season first, then priority, then search volume), with the same writing rules ([`scripts/blog-writing-rules.md`](../../scripts/blog-writing-rules.md)) and the same checks ([`scripts/lib/blog/checks.ts`](../../scripts/lib/blog/checks.ts)):
+Three ways to write a post, all from the unused `/news` keywords in the list (in season first, then priority, then search volume), with the same writing rules ([`scripts/blog-writing-rules.md`](../../scripts/blog-writing-rules.md)) and the same checks ([`checks.ts`](../../supabase/functions/_shared/blog/checks.ts)):
 
+- **The automation** (admin → Settings → *Automation*), which runs on Supabase by itself: see below.
 - **The admin AI assistant**, scope *Blog & SEO*: "Write the next blog post from our keyword list". It researches with web search, looks at the photo candidates, and proposes a **draft** you preview and apply; publishing is a separate proposal that is never applied automatically. It also refreshes trends, audits posts (`check_blog_posts`) and proposes keyword changes.
 - **The command line**: `npm run blog:generate` (see [`scripts/generate-blog-post.mjs`](../../scripts/generate-blog-post.mjs); `npm run blog:generate -- topics` lists what's left). A post that still fails the checks after one revision is saved as a draft with the reasons printed.
 
 The checks want: at least 700 words (aim for 900-1,400); the primary keyword in the title, the first 100 words and a `##` heading; links only to pages the sitemap or the database knows, and to sources that were really searched; `## FAQs` with 3-4 questions for a question keyword; the Serves/Prep/Cook line, `## Ingredients` and `## Method` for a recipe (Google's recipe results are built from them); a source link for news.
+
+### The weekly automation
+
+Admin → Settings → **Automation** has two schedules, each with its own switch, day, time and **Run now**. All times are Hobart time, daylight saving included.
+
+| What | Default | What it does |
+| --- | --- | --- |
+| New SEO keywords | Monday 6:00 am, up to 10 a week | Collects trends and search suggestions, then adds the phrases worth a post to the keyword list as `P3`. A phrase that competes with a keyword or post we already have is left out. With Google Ads connected it also updates the search volumes. |
+| Blog posts | Monday 7:00 am, a post every 2 days at 9:00 am | Writes the posts for the days until the next batch, taking turns between keyword articles, recipes and news (news goes first, so it is not old when it appears). |
+
+- A post is never live sooner than 12 hours after it is written. **Read the week's posts before then**: *Going live next* links to each one, and *Hold back* turns it into a draft. Google can mark down sites that publish many low-value pages, so fewer good posts beat many thin ones.
+- A post that still fails the checks after one revision is saved as a draft, with the reason in *Recent runs*. The next batch fills the free day.
+- Each post costs about US$0.20–0.70. No new run starts once the month's runs reach the monthly limit (US$20 unless changed).
+- Nobody is emailed when a run fails: it shows in red on the Settings page.
+- The photo library, R2 and cache-clearing keys are Edge Function secrets. Send them from this computer with `npm run automation:secrets`, and again after changing one.
+- After editing the writing rules or the brand brief, run `npm run blog:rules` and deploy the function: `npm run supabase:functions:deploy -- automation`.
 
 ## Where keywords should appear
 

@@ -6,7 +6,7 @@
  *
  * Needs DOMParser (the browser, or a DOM in tests).
  */
-import type { ArticlePhoto } from '../../../../../../scripts/lib/blog/article.ts';
+import type { ArticlePhoto } from '../../../../../../supabase/functions/_shared/blog/article.ts';
 
 export type ParsedPost = {
   markdown: string;

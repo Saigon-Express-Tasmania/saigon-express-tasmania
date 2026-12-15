@@ -206,6 +206,36 @@ export function keywordsCompete(a: string, b: string): boolean {
   return keywordOverlap(a, b) >= 0.6 && searchIntent(a) === searchIntent(b);
 }
 
+/**
+ * keywordsCompete against a whole list, for checking many phrases at once: returns the first keyword
+ * of the list that competes with a phrase, or null. Only keywords sharing a word are compared.
+ */
+export function competitorFinder(keywords: Iterable<string>): (phrase: string) => string | null {
+  const exact = new Map<string, string>();
+  const byToken = new Map<string, Array<{ keyword: string; tokens: string[]; intent: SearchIntent }>>();
+  for (const keyword of keywords) {
+    const normalized = normalizeKeyword(keyword);
+    if (!normalized || exact.has(normalized)) continue;
+    exact.set(normalized, keyword);
+    const entry = { keyword, tokens: keywordTokens(keyword), intent: searchIntent(keyword) };
+    for (const token of entry.tokens) byToken.set(token, [...(byToken.get(token) ?? []), entry]);
+  }
+  return (phrase) => {
+    const same = exact.get(normalizeKeyword(phrase));
+    if (same) return same;
+    const tokens = new Set(keywordTokens(phrase));
+    const intent = searchIntent(phrase);
+    for (const token of tokens) {
+      for (const entry of byToken.get(token) ?? []) {
+        if (entry.intent !== intent) continue;
+        const shared = entry.tokens.filter((t) => tokens.has(t)).length;
+        if (shared / (tokens.size + entry.tokens.length - shared) >= 0.6) return entry.keyword;
+      }
+    }
+    return null;
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Trends
 // ---------------------------------------------------------------------------

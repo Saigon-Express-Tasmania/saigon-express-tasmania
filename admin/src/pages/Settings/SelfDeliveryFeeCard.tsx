@@ -1,10 +1,3 @@
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
@@ -12,8 +5,10 @@ import {
   fetchDeliveryCityOptions,
   type DeliveryCityOption,
 } from '@/lib/delivery-cities';
+import { Truck } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { DeliveryCitySelect } from './DeliveryCitySelect';
+import { SettingsSection } from './SettingsSection';
 import {
   calculateSelfDeliveryFee,
   clampStep,
@@ -26,6 +21,7 @@ type SelfDeliveryFeeCardProps = {
   value: SelfDeliveryFee;
   onChange: (next: SelfDeliveryFee) => void;
   disabled?: boolean;
+  unsaved?: boolean;
 };
 
 type SliderNumberFieldProps = {
@@ -115,6 +111,7 @@ export function SelfDeliveryFeeCard({
   value,
   onChange,
   disabled = false,
+  unsaved = false,
 }: SelfDeliveryFeeCardProps) {
   const gasPriceId = useId();
   const minFeeId = useId();
@@ -189,16 +186,17 @@ export function SelfDeliveryFeeCard({
   };
 
   return (
-    <Card size="sm" className="flex-shrink-0">
-      <CardHeader className="pb-0">
-        <CardTitle>Self Delivery Fee</CardTitle>
-        <CardDescription className="text-xs">
-          <code>self_delivery_fee</code> — in-house delivery pricing inputs.
-          Every delivery is charged at least the minimum fee; pickup is always
-          free.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="pt-4">
+    <SettingsSection
+      id="delivery"
+      title="Delivery fee"
+      summary="What our own deliveries cost: fuel, maintenance and margin, with a minimum fee. Pickup is always free."
+      icon={Truck}
+      tone="emerald"
+      status={[
+        { text: `From ${formatAudAmount(minFee)}`, kind: 'off' },
+        unsaved && { text: 'Unsaved changes', kind: 'warn' },
+      ]}
+    >
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           <div className="grid gap-1.5">
             <Label htmlFor={gasPriceId} className="text-xs font-medium">
@@ -376,7 +374,6 @@ export function SelfDeliveryFeeCard({
             </div>
           </dl>
         ) : null}
-      </CardContent>
-    </Card>
+    </SettingsSection>
   );
 }

@@ -7,7 +7,8 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2.107.0";
 
 export type InteractionRow = {
   conversation_id?: string | null;
-  user_id: string;
+  /** null for the automation, which no admin started. */
+  user_id: string | null;
   kind: "chat" | "image" | "config" | "task";
   scope?: string | null;
   provider: "anthropic" | "gemini" | "pexels" | "unsplash" | "pixabay" | "youtube" | "pinterest" | "google" | "seo";

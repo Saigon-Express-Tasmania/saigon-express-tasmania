@@ -2,7 +2,6 @@ import { useEffect, useId, useState } from 'react';
 import { Loader2, Newspaper } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -19,6 +18,7 @@ import {
 } from '../../../../supabase/functions/_shared/seo/config.ts';
 import { PROVIDER_LABEL } from '../../../../supabase/functions/_shared/seo/stock-photos.ts';
 import { keyStatusText } from './aiKeyStatus';
+import { SettingsSection, SettingsSubsection, type SectionStatus } from './SettingsSection';
 
 const KEY_HELP: Record<SeoKeyName, { use: string; placeholder: string; multiline?: boolean }> = {
   pexels: { use: 'Stock photos for blog posts. Free key at pexels.com/api.', placeholder: 'Pexels API key' },
@@ -77,7 +77,7 @@ function SecretField({
     <div className="space-y-2">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <Label htmlFor={id}>{status?.label ?? name}</Label>
-        <span className={status?.set ? 'text-xs text-emerald-700' : 'text-xs text-muted-foreground'}>
+        <span className={status?.set ? 'text-xs text-emerald-700 dark:text-emerald-400' : 'text-xs text-muted-foreground'}>
           {keyStatusText(status)}
         </span>
       </div>
@@ -219,21 +219,33 @@ export function BlogSeoSettingsCard() {
     void save('options', { seoConfig }, 'Blog & SEO options saved.');
   };
 
+  const keysSet = seo ? KEY_ORDER.filter((name) => seo.keys[name]?.set).length : 0;
+  const unsavedOptions = !!seo && JSON.stringify(draft) !== JSON.stringify(toDraft(seo.config));
+  const status: SectionStatus[] = loading
+    ? []
+    : loadError || !seo
+      ? [{ text: 'Could not load', kind: 'error' }]
+      : [
+          { text: `${keysSet} of ${KEY_ORDER.length} keys`, kind: keysSet ? 'ok' : 'off' },
+          unsavedOptions && { text: 'Unsaved options', kind: 'warn' },
+        ];
+
   return (
-    <Card className="flex-shrink-0">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Newspaper className="h-5 w-5" />
-          Blog &amp; SEO
-        </CardTitle>
-        <CardDescription>
-          Photo libraries, trend sources and Google, used by the AI assistant&apos;s Blog scope, the SEO keywords page
-          and the command-line blog generator. Keys are tested before they are saved, kept on the server and never sent
-          back to the browser. Sources without a key are skipped; Openverse, Wikimedia, Google Trends, the suggestions
-          and Wikipedia need none.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-8">
+    <SettingsSection
+      id="blog"
+      title="Blog & SEO"
+      summary="Photo libraries, trend sources and Google, for the blog writer and the keyword list."
+      icon={Newspaper}
+      tone="blue"
+      status={status}
+    >
+      <div className="space-y-4">
+        <p className="max-w-3xl text-sm text-muted-foreground">
+          Used by the automation, the AI assistant&apos;s Blog scope, the SEO keywords page and the command-line blog
+          generator. Keys are tested before they are saved, kept on the server and never sent back to the browser.
+          Sources without a key are skipped; Openverse, Wikimedia, Google Trends, the suggestions and Wikipedia need
+          none.
+        </p>
         {loading ? (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" /> Loading…
@@ -245,8 +257,7 @@ export function BlogSeoSettingsCard() {
           </p>
         ) : (
           <>
-            <section className="space-y-5">
-              <h3 className="text-sm font-semibold">Keys</h3>
+            <SettingsSubsection id="blog.keys" title="Keys" note={`${keysSet} of ${KEY_ORDER.length} saved`}>
               {KEY_ORDER.map((name) => (
                 <SecretField
                   key={name}
@@ -261,14 +272,13 @@ export function BlogSeoSettingsCard() {
                   }}
                 />
               ))}
-            </section>
+            </SettingsSubsection>
 
-            <section className="space-y-5">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="text-sm font-semibold">Options</h3>
-                {!seo.configSaved && <span className="text-xs text-muted-foreground">Defaults until saved</span>}
-              </div>
-
+            <SettingsSubsection
+              id="blog.options"
+              title="Options"
+              note={unsavedOptions ? 'Unsaved changes' : seo.configSaved ? undefined : 'Defaults until saved'}
+            >
               <fieldset className="space-y-2">
                 <legend className="text-sm font-medium">Photo sources</legend>
                 <div className="grid gap-2 sm:grid-cols-3">
@@ -417,10 +427,10 @@ export function BlogSeoSettingsCard() {
                   Save options
                 </Button>
               </div>
-            </section>
+            </SettingsSubsection>
           </>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </SettingsSection>
   );
 }

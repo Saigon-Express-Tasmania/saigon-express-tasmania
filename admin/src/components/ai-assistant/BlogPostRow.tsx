@@ -4,7 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { postColumns, withPreviewPhotos, type PostAfter, type PostPhoto } from '@/lib/ai/blog-apply';
 import type { ChangeRow } from '@/lib/ai/types';
-import { wordCount } from '../../../../scripts/lib/blog/article.ts';
+import { wordCount } from '../../../../supabase/functions/_shared/blog/article.ts';
 import { BlogPostPreviewDialog, type PreviewPost } from './BlogPostPreviewDialog';
 import { fieldLabel, formatValue, isLongText } from './format';
 

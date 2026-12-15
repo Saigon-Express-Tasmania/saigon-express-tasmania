@@ -1,7 +1,7 @@
 <!--
   How blog posts are written. Read by the command-line generator (scripts/lib/blog-ai.mjs) and by the
   admin AI assistant's Blog scope (admin/src/lib/ai/scopes/blog/). Code checks many of these rules
-  after writing (scripts/lib/blog/checks.ts): keep the two in step.
+  after writing (supabase/functions/_shared/blog/checks.ts): keep the two in step.
 -->
 
 <writing_rules>

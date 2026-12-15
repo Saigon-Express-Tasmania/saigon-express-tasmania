@@ -14,12 +14,13 @@
     "admin:build": "npm exec -- tsc -b admin/tsconfig.json && npm exec -- vite build admin",
     "admin:lint": "eslint admin",
     "admin:preview": "npm exec -- vite preview admin",
-    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/lib/google-ads.test.mjs scripts/lib/trend-sources.test.mjs && npm run test:seo && npm run test:ai && npm run test:thank-you && npm run test:catering && npm run test:e2e && npm run test:e2e:orders",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/lib/google-ads.test.mjs scripts/lib/trend-sources.test.mjs && npm run test:seo && npm run test:ai && npm run test:automation && npm run test:thank-you && npm run test:catering && npm run test:e2e && npm run test:e2e:orders",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:orders": "playwright test -c playwright.orders.config.ts",
     "test:catering": "vitest run tests/catering-orders.test.ts",
     "test:ai": "vitest run tests/ai-assistant.test.ts tests/blog-assistant.test.ts tests/facebook-posts.test.ts tests/facebook-page.test.ts",
+    "test:automation": "vitest run tests/automation.test.ts",
     "test:thank-you": "vitest run tests/order-thank-you.test.ts",
     "test:seo": "vitest run tests/seo.test.ts",
     "supabase:push": "node scripts/push-supabase-migrations.mjs",
@@ -28,6 +29,8 @@
     "deploy:netlify:draft": "node scripts/deploy-netlify.mjs --draft",
     "seo:keywords": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/seo-keywords.mjs",
     "blog:generate": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/generate-blog-post.mjs",
+    "blog:rules": "node scripts/sync-blog-rules.mjs",
+    "automation:secrets": "node scripts/set-automation-secrets.mjs",
     "cache:revalidate": "node scripts/revalidate-cache.mjs"
   },
   "dependencies": {

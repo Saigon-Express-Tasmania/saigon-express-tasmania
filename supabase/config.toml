@@ -428,6 +428,10 @@ verify_jwt = false
 [functions.marketing-trends]
 verify_jwt = false
 
+# Called by pg_cron every minute with its own secret (supabase/migrations/20261215120000_automation.sql).
+[functions.automation]
+verify_jwt = false
+
 [edge_runtime]
 enabled = true
 # Supported request policies: `oneshot`, `per_worker`.

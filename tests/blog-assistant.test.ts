@@ -18,9 +18,9 @@ import {
   uniqueSlug,
   wordCount,
   type ArticlePhoto,
-} from '../scripts/lib/blog/article.ts';
-import { checkArticle, keywordInText, type ArticleDraft } from '../scripts/lib/blog/checks.ts';
-import { buildInternalPages, internalPathSet, relevantPages } from '../scripts/lib/blog/internal-pages.ts';
+} from '../supabase/functions/_shared/blog/article.ts';
+import { checkArticle, keywordInText, type ArticleDraft } from '../supabase/functions/_shared/blog/checks.ts';
+import { buildInternalPages, internalPathSet, relevantPages } from '../supabase/functions/_shared/blog/internal-pages.ts';
 import { parseSeoConfig, seoSetupFrom, DEFAULT_SEO_CONFIG } from '../supabase/functions/_shared/seo/config.ts';
 import {
   inSeason,

@@ -9,7 +9,7 @@ import {
   isQuestionKeyword,
   keywordTokens,
   normalizeKeyword,
-} from "../../../supabase/functions/_shared/seo/keywords.ts";
+} from "../seo/keywords.ts";
 import { articleHeadings, htmlToText, type RenderResult, wordCount } from "./article.ts";
 
 export const BLOG_CATEGORIES = ["FOOD GUIDE", "RECIPES", "FOOD NEWS", "CATERING TIPS"] as const;

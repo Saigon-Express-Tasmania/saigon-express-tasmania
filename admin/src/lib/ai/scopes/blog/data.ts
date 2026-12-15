@@ -11,7 +11,7 @@ import {
   buildInternalPages,
   productPage,
   type InternalPage,
-} from '../../../../../../scripts/lib/blog/internal-pages.ts';
+} from '../../../../../../supabase/functions/_shared/blog/internal-pages.ts';
 import { DEFAULT_SEO_CONFIG, type SeoConfig } from '../../../../../../supabase/functions/_shared/seo/config.ts';
 import { normalizeKeyword, type KeywordRow } from '../../../../../../supabase/functions/_shared/seo/keywords.ts';
 import {
