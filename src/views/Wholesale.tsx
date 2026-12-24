@@ -37,6 +37,24 @@ const ICON_MAP: Record<string, React.ElementType> = {
   Users,
 };
 
+/** Tints for the "who we supply" tiles. */
+const SUPPLY_TINTS = [
+  "bg-brand-amber/20",
+  "bg-brand-green/12",
+  "bg-brand-red/10",
+  "bg-brand-teal/12",
+  "bg-brand-plum/10",
+  "bg-brand-lime/40",
+] as const;
+
+/** Icon chip colours for the benefit cards. */
+const BENEFIT_ICON_STYLES = [
+  "bg-brand-red text-white",
+  "bg-brand-amber text-brand-dark",
+  "bg-brand-green text-white",
+  "bg-brand-teal text-white",
+] as const;
+
 export default function Wholesale({
   products = [],
   pricingTiers = [],
@@ -163,7 +181,7 @@ export default function Wholesale({
   return (
     <div className="min-h-screen bg-brand-cream font-sans">
       {/* Hero Section - on mobile screen, make sure it has enough height to display the content */}
-      <section className="relative w-full aspect-5/2 overflow-hidden lg:aspect-5/2 min-h-[500px]">
+      <section className="relative w-full aspect-5/2 overflow-hidden lg:aspect-5/2 min-h-[520px] bg-brand-teal-deep">
         <Image
           src="/manus-storage/wholesale__hero.webp"
           alt={t("hero.heading")}
@@ -171,29 +189,27 @@ export default function Wholesale({
           priority
           className="absolute inset-0 object-cover w-full h-full"
         />
-        <div className="absolute inset-0 bg-black/55" />
+        <div className="absolute inset-0 bg-gradient-to-r from-brand-teal-deep/95 via-brand-teal-deep/70 to-transparent" />
         <div className="relative z-10 h-full flex flex-col items-start justify-center px-6 md:px-20 max-w-[1280px] mx-auto">
-          <p className="text-xs font-bold tracking-[0.2em] uppercase text-brand-amber mb-4">
-            {t("hero.tag")}
-          </p>
-          <h1 className="font-serif text-white text-5xl md:text-7xl leading-tight max-w-2xl mb-6">
+          <p className="hero-eyebrow mb-5">{t("hero.tag")}</p>
+          <h1 className="font-serif text-white text-5xl md:text-7xl leading-[1.04] max-w-2xl mb-6">
             {t.rich("hero.title", {
               br: () => <br />,
             })}
           </h1>
-          <p className="text-white/65 text-lg max-w-xl leading-relaxed mb-8">
+          <p className="text-white/85 text-lg max-w-xl leading-relaxed mb-8">
             {t("hero.desc")}
           </p>
           <div className="flex flex-wrap gap-3">
             <a
               href="#partner-form"
-              className="bg-brand-red text-white px-6 py-3 font-semibold text-sm hover:bg-brand-red/90 transition-colors inline-flex items-center gap-2"
+              className="btn-amber"
             >
               {t("hero.ctaPrimary")} <ChevronRight size={15} />
             </a>
             <Link
               href="/wholesale/landing-shop"
-              className="border border-white text-white px-6 py-3 font-semibold text-sm hover:bg-white hover:text-brand-dark transition-colors cursor-pointer"
+              className="btn-outline-white"
             >
               {t("hero.ctaSecondary")}
             </Link>
@@ -202,19 +218,19 @@ export default function Wholesale({
       </section>
 
       {/* Who We Supply */}
-      <section className="bg-white py-12">
+      <section className="bg-white py-14">
         <div className="max-w-[1280px] mx-auto px-6">
-          <p className="text-center text-xs font-bold tracking-[0.2em] uppercase text-brand-red mb-8">
-            {t("supplyTitle")}
-          </p>
+          <div className="mb-8 text-center">
+            <p className="section-label">{t("supplyTitle")}</p>
+          </div>
           <div className="grid grid-cols-3 md:grid-cols-6 gap-4">
             {supplyList.map((w, i) => (
               <div
                 key={i}
-                className="flex flex-col items-center gap-2 p-4 bg-brand-cream text-center"
+                className={`flex flex-col items-center gap-2 rounded-2xl p-5 text-center ${SUPPLY_TINTS[i % SUPPLY_TINTS.length]}`}
               >
                 <span className="text-3xl">{w.emoji}</span>
-                <span className="text-xs font-semibold text-brand-dark/70 leading-tight">
+                <span className="text-xs font-bold text-brand-dark/80 leading-tight">
                   {w.label}
                 </span>
               </div>
@@ -224,13 +240,13 @@ export default function Wholesale({
       </section>
 
       {/* Benefits */}
-      <section className="py-16 bg-brand-cream">
+      <section className="py-20 bg-brand-cream">
         <div className="max-w-[1280px] mx-auto px-6">
           <div className="text-center mb-12">
-            <p className="text-xs font-bold tracking-[0.2em] uppercase text-brand-red mb-3">
+            <p className="section-label mb-3">
               {t("benefitsHeading.tag")}
             </p>
-            <h2 className="font-serif text-brand-dark text-4xl">
+            <h2 className="font-serif text-brand-dark text-4xl md:text-5xl">
               {t("benefitsHeading.title")}
             </h2>
           </div>
@@ -240,12 +256,14 @@ export default function Wholesale({
               return (
                 <div
                   key={i}
-                  className="bg-white p-6 hover:shadow-md transition-shadow duration-300"
+                  className="rounded-3xl border border-brand-dark/8 bg-white p-7 card-lift"
                 >
-                  <div className="w-10 h-10 bg-brand-red flex items-center justify-center mb-4">
-                    <Icon size={18} className="text-white" />
+                  <div
+                    className={`w-12 h-12 rounded-2xl flex items-center justify-center mb-5 ${BENEFIT_ICON_STYLES[i % BENEFIT_ICON_STYLES.length]}`}
+                  >
+                    <Icon size={20} />
                   </div>
-                  <h3 className="font-serif text-brand-dark text-lg mb-2">
+                  <h3 className="font-serif text-brand-dark text-xl mb-2">
                     {b.title}
                   </h3>
                   <p className="text-brand-dark/55 text-sm leading-relaxed">
@@ -259,16 +277,17 @@ export default function Wholesale({
       </section>
 
       {/* Pricing Tiers */}
-      <section className="bg-brand-dark py-16">
-        <div className="max-w-[1280px] mx-auto px-6">
+      <section className="relative overflow-hidden bg-brand-teal-deep py-20">
+        <div className="tile-pattern text-brand-lime" />
+        <div className="relative max-w-[1280px] mx-auto px-6">
           <div className="text-center mb-12">
-            <p className="text-xs font-bold tracking-[0.2em] uppercase text-brand-amber mb-3">
+            <p className="section-label !text-brand-lime mb-3">
               {t("pricingHeading.tag")}
             </p>
-            <h2 className="font-serif text-white text-4xl">
+            <h2 className="font-serif text-white text-4xl md:text-5xl">
               {t("pricingHeading.title")}
             </h2>
-            <p className="text-white/50 mt-3 text-sm">
+            <p className="text-white/70 mt-3 text-sm md:text-base">
               {t("pricingHeading.desc")}
             </p>
           </div>
@@ -276,35 +295,35 @@ export default function Wholesale({
             {pricingTiers.map((tier) => (
               <div
                 key={tier.id}
-                className={`relative flex w-full flex-[1_1_100%] flex-col items-center justify-center p-5 text-center sm:flex-[0_1_calc(33.333%-0.5rem)] lg:flex-[0_1_calc(20%-0.6rem)] ${tier.popular ? "bg-brand-red" : "bg-white/5 border border-white/10"}`}
+                className={`relative flex w-full flex-[1_1_100%] flex-col items-center justify-center p-5 text-center sm:flex-[0_1_calc(33.333%-0.5rem)] lg:flex-[0_1_calc(20%-0.6rem)] rounded-2xl ${tier.popular ? "bg-brand-amber text-brand-dark shadow-[0_18px_40px_-18px_rgba(245,166,35,0.9)]" : "bg-white/8 border border-white/15 text-white"}`}
               >
                 {tier.popular && (
-                  <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 bg-brand-amber text-brand-dark text-[9px] font-bold px-2 py-0.5 uppercase tracking-widest whitespace-nowrap">
+                  <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 rounded-full bg-brand-red text-white text-[9px] font-bold px-2.5 py-0.5 uppercase tracking-widest whitespace-nowrap">
                     {tier.label}
                   </span>
                 )}
-                <div className="font-serif text-white text-3xl font-bold mb-1">
+                <div className="font-serif text-3xl font-semibold mb-1">
                   {formatTierDiscountValue(tier.discountValue)}
                 </div>
-                <div className="text-white/50 text-xs uppercase tracking-wider mb-2">
+                <div className="opacity-70 text-xs font-semibold uppercase tracking-wider mb-2">
                   {t("pricingHeading.off")}
                 </div>
-                <div className="text-white text-sm font-semibold">
+                <div className="text-sm font-bold">
                   {formatTierMinValue(tier.minValue)}
                 </div>
               </div>
             ))}
           </div>
-          <p className="text-center text-white/30 text-xs mt-6">
+          <p className="text-center text-white/55 text-xs mt-8">
             {t("pricingHeading.disclaimer")}
           </p>
         </div>
       </section>
 
       {/* Process Flow */}
-      <section className="bg-white">
-        <div className="max-w-[1280px] mx-auto grid lg:grid-cols-2 items-center">
-          <div className="relative h-72 lg:min-h-[420px] overflow-hidden">
+      <section className="bg-white py-16 lg:py-20">
+        <div className="max-w-[1280px] mx-auto px-6 grid lg:grid-cols-2 gap-8 lg:gap-12 items-center">
+          <div className="relative h-72 lg:min-h-[460px] overflow-hidden rounded-[2rem] bg-brand-sand">
             {splitImage ? (
               <AppImage
                 src={splitImage}
@@ -313,26 +332,26 @@ export default function Wholesale({
                 className="object-cover"
               />
             ) : (
-              <div className="absolute inset-0 bg-black" />
+              <div className="absolute inset-0 bg-gradient-to-br from-brand-teal to-brand-teal-deep" />
             )}
           </div>
-          <div className="p-10 lg:p-16 flex flex-col justify-center">
-            <p className="text-xs font-bold tracking-[0.2em] uppercase text-brand-red mb-4">
+          <div className="py-4 lg:px-6 flex flex-col justify-center">
+            <p className="section-label mb-4">
               {t("processHeading.tag")}
             </p>
-            <h2 className="font-serif text-brand-dark text-4xl mb-6 whitespace-pre">
+            <h2 className="font-serif text-brand-dark text-4xl md:text-5xl mb-8 whitespace-pre">
               {t.rich("processHeading.title", {
                 br: () => <br />,
               })}
             </h2>
-            <div className="space-y-4">
+            <div className="space-y-5">
               {howItWorks.map((s, i) => (
                 <div key={i} className="flex gap-4">
-                  <div className="text-brand-red font-bold text-sm font-mono flex-shrink-0 w-6">
+                  <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-brand-teal text-white font-bold text-sm">
                     {s.step}
                   </div>
                   <div>
-                    <div className="font-semibold text-brand-dark text-sm mb-0.5">
+                    <div className="font-bold text-brand-dark text-base mb-0.5">
                       {s.title}
                     </div>
                     <div className="text-brand-dark/55 text-sm leading-relaxed">
@@ -351,10 +370,10 @@ export default function Wholesale({
         <div className="max-w-[1280px] mx-auto px-6">
           <div className="grid lg:grid-cols-2 gap-12 items-start">
             <div>
-              <p className="text-xs font-bold tracking-[0.2em] uppercase text-brand-red mb-3">
+              <p className="section-label mb-3">
                 {t("partnerForm.tag")}
               </p>
-              <h2 className="font-serif text-brand-dark text-4xl mb-4">
+              <h2 className="font-serif text-brand-dark text-4xl md:text-5xl mb-4">
                 {t("partnerForm.title")}
               </h2>
               <p className="text-brand-dark/55 leading-relaxed mb-6 text-sm">
@@ -367,7 +386,7 @@ export default function Wholesale({
                   </div>
                 ))}
               </div>
-              <div className="mt-8 p-5 bg-white border-l-4 border-brand-red">
+              <div className="mt-8 rounded-2xl border border-brand-dark/8 border-l-4 border-l-brand-teal bg-white p-6">
                 <p className="font-semibold text-brand-dark text-sm mb-2">
                   {t("partnerForm.contactInfo.title")}
                 </p>
@@ -393,7 +412,7 @@ export default function Wholesale({
               </div>
             </div>
 
-            <div className="bg-white p-8">
+            <div className="rounded-3xl border border-brand-dark/8 bg-white p-8 shadow-[0_24px_50px_-30px_rgba(9,62,69,0.5)]">
               {submitted ? (
                 <div className="text-center py-8">
                   <CheckCircle
@@ -424,7 +443,7 @@ export default function Wholesale({
                             businessName: e.target.value,
                           }))
                         }
-                        className="w-full border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:border-brand-red transition-colors"
+                        className="rounded-xl w-full border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:border-brand-red transition-colors"
                       />
                     </div>
                     <div>
@@ -441,7 +460,7 @@ export default function Wholesale({
                             contactName: e.target.value,
                           }))
                         }
-                        className="w-full border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:border-brand-red transition-colors"
+                        className="rounded-xl w-full border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:border-brand-red transition-colors"
                       />
                     </div>
                   </div>
@@ -457,7 +476,7 @@ export default function Wholesale({
                         onChange={(e) =>
                           setForm((p) => ({ ...p, email: e.target.value }))
                         }
-                        className="w-full border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:border-brand-red transition-colors"
+                        className="rounded-xl w-full border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:border-brand-red transition-colors"
                       />
                     </div>
                     <div>
@@ -470,7 +489,7 @@ export default function Wholesale({
                         onChange={(e) =>
                           setForm((p) => ({ ...p, phone: e.target.value }))
                         }
-                        className="w-full border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:border-brand-red transition-colors"
+                        className="rounded-xl w-full border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:border-brand-red transition-colors"
                       />
                     </div>
                   </div>
@@ -487,7 +506,7 @@ export default function Wholesale({
                             businessType: e.target.value,
                           }))
                         }
-                        className="w-full border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:border-brand-red transition-colors bg-white"
+                        className="rounded-xl w-full border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:border-brand-red transition-colors bg-white"
                       >
                         <option value="">
                           {t("partnerForm.fields.businessType.placeholder")}
@@ -511,7 +530,7 @@ export default function Wholesale({
                             estimatedWeeklyVolume: e.target.value,
                           }))
                         }
-                        className="w-full border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:border-brand-red transition-colors bg-white"
+                        className="rounded-xl w-full border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:border-brand-red transition-colors bg-white"
                       >
                         <option value="">
                           {t("partnerForm.fields.weeklyVolume.placeholder")}
@@ -535,13 +554,13 @@ export default function Wholesale({
                         setForm((p) => ({ ...p, message: e.target.value }))
                       }
                       placeholder={t("partnerForm.fields.notesPlaceholder")}
-                      className="w-full border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:border-brand-red transition-colors resize-none"
+                      className="rounded-xl w-full border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:border-brand-red transition-colors resize-none"
                     />
                   </div>
                   <button
                     type="submit"
                     disabled={isSubmitting || cooldownSeconds > 0}
-                    className="w-full bg-brand-red text-white py-4 font-semibold text-sm hover:bg-brand-red/90 transition-colors disabled:opacity-50"
+                    className="w-full rounded-full bg-brand-red text-white py-4 font-semibold text-sm hover:bg-brand-red/90 transition-colors disabled:opacity-50"
                   >
                     {isSubmitting
                       ? t("partnerForm.submit.pending")

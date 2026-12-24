@@ -154,7 +154,7 @@ export default function AddOnSuggestionModal({
                       disabled={
                         inCart || !item.isAvailable || addingId !== null
                       }
-                      className={`flex items-center gap-1 text-[11px] font-semibold px-2 py-1 transition-all duration-200 ${
+                      className={`rounded-full flex items-center gap-1 text-[11px] font-semibold px-2 py-1 transition-all duration-200 ${
                         isAnimating
                           ? "bg-green-500 text-white scale-95"
                           : inCart

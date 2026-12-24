@@ -54,7 +54,7 @@ export default function NutritionInformationPage({
 }) {
   return (
     <div className="bg-brand-cream font-sans text-brand-dark">
-      <section className="relative overflow-hidden bg-gradient-to-br from-brand-dark via-[#a50d25] to-brand-red px-0 pb-[74px] pt-8 text-white md:pt-[34px]">
+      <section className="relative overflow-hidden bg-gradient-to-br from-brand-plum-deep via-brand-red-deep to-brand-red px-0 pb-[74px] pt-8 text-white md:pt-[34px]">
         <div
           className="pointer-events-none absolute inset-0 opacity-50"
           style={{
@@ -132,7 +132,7 @@ export default function NutritionInformationPage({
 
       <NutritionDishFinder />
 
-      <section className="bg-gradient-to-br from-brand-dark to-[#a50d25] py-16 text-white md:py-[66px]">
+      <section className="bg-gradient-to-br from-brand-green-deep to-brand-teal-deep py-16 text-white md:py-[66px]">
         <div className="mx-auto max-w-[1120px] px-6">
           <SectionEyebrow variant="dark">The good oil</SectionEyebrow>
           <h2 className="mt-3 font-serif text-[clamp(1.9rem,3.6vw,2.9rem)] font-black leading-tight text-white">

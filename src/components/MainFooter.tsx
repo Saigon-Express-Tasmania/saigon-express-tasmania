@@ -52,11 +52,14 @@ export default function MainFooter({ storeLocations = [] }: MainFooterProps) {
   ] as const;
 
   return (
-    <footer className="relative z-10 bg-brand-dark text-white/70">
+    <footer className="relative z-10 overflow-hidden bg-brand-plum-deep text-white/75">
+      <div className="brand-ribbon h-1.5" />
+      <div className="tile-pattern text-brand-gold !opacity-[0.045]" />
+      <div className="pointer-events-none absolute -left-40 -top-40 h-96 w-96 rounded-full bg-brand-red/25 blur-3xl" />
       <div
-        className={`max-w-[1280px] mx-auto px-4 pt-16 ${cartCount > 0 ? "pb-32" : "pb-8"}`}
+        className={`relative max-w-[1280px] mx-auto px-4 pt-16 ${cartCount > 0 ? "pb-32" : "pb-8"}`}
       >
-        <div className="grid md:grid-cols-[2fr_1fr_1fr_1fr] gap-10 mb-12">
+        <div className="grid gap-10 mb-12 sm:grid-cols-2 lg:grid-cols-[1.7fr_1fr_1.25fr_1fr_1.25fr]">
           {/* Brand col */}
           <div>
             <AppImage
@@ -66,7 +69,7 @@ export default function MainFooter({ storeLocations = [] }: MainFooterProps) {
               height={LOGO_INTRINSIC.height}
               className={`h-12 ${LOGO_IMG_CLASS} mb-5`}
             />
-            <p className="text-sm leading-relaxed text-white/55 mb-5 max-w-xs">
+            <p className="text-sm leading-relaxed text-white/65 mb-5 max-w-xs">
               {t("footer.brandDescription")}
             </p>
             <div className="flex gap-3">
@@ -76,7 +79,7 @@ export default function MainFooter({ storeLocations = [] }: MainFooterProps) {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Facebook"
-                  className="w-9 h-9 rounded-full border border-white/20 flex items-center justify-center hover:bg-brand-red hover:border-brand-red transition-colors"
+                  className="w-10 h-10 rounded-full bg-white/10 text-white flex items-center justify-center hover:bg-brand-amber hover:text-brand-dark transition-colors"
                 >
                   <FacebookIcon size={15} />
                 </a>
@@ -87,7 +90,7 @@ export default function MainFooter({ storeLocations = [] }: MainFooterProps) {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Instagram"
-                  className="w-9 h-9 rounded-full border border-white/20 flex items-center justify-center hover:bg-brand-red hover:border-brand-red transition-colors"
+                  className="w-10 h-10 rounded-full bg-white/10 text-white flex items-center justify-center hover:bg-brand-amber hover:text-brand-dark transition-colors"
                 >
                   <InstagramIcon size={15} />
                 </a>
@@ -103,7 +106,7 @@ export default function MainFooter({ storeLocations = [] }: MainFooterProps) {
 
           {/* Quick links */}
           <div>
-            <h3 className="text-white font-semibold text-sm mb-4 uppercase tracking-wider">
+            <h3 className="font-sans text-brand-gold font-bold text-xs mb-4 uppercase tracking-[0.16em]">
               {t("footer.quickLinksTitle")}
             </h3>
             <ul className="space-y-2.5 text-sm">
@@ -111,7 +114,7 @@ export default function MainFooter({ storeLocations = [] }: MainFooterProps) {
                 <li key={l.href}>
                   <Link
                     href={l.href}
-                    className="hover:text-white transition-colors"
+                    className="hover:text-brand-gold transition-colors"
                   >
                     {l.label}
                   </Link>
@@ -121,7 +124,7 @@ export default function MainFooter({ storeLocations = [] }: MainFooterProps) {
           </div>
 
           <div>
-            <h3 className="text-white font-semibold text-sm mb-4 uppercase tracking-wider">
+            <h3 className="font-sans text-brand-gold font-bold text-xs mb-4 uppercase tracking-[0.16em]">
               Nutrition, Dietary and Allergen
             </h3>
             <ul className="space-y-2.5 text-sm">
@@ -129,7 +132,7 @@ export default function MainFooter({ storeLocations = [] }: MainFooterProps) {
                 <li key={l.href}>
                   <Link
                     href={l.href}
-                    className="hover:text-white transition-colors"
+                    className="hover:text-brand-gold transition-colors"
                   >
                     {l.label}
                   </Link>
@@ -139,7 +142,7 @@ export default function MainFooter({ storeLocations = [] }: MainFooterProps) {
 
             {footerStores.length > 0 ? (
               <>
-                <h3 className="text-white font-semibold text-sm mt-8 mb-4 uppercase tracking-wider">
+                <h3 className="font-sans text-brand-gold font-bold text-xs mt-8 mb-4 uppercase tracking-[0.16em]">
                   {t("footer.storesTitle")}
                 </h3>
                 <ul className="space-y-2.5 text-sm">
@@ -147,7 +150,7 @@ export default function MainFooter({ storeLocations = [] }: MainFooterProps) {
                     <li key={store.href}>
                       <Link
                         href={store.href}
-                        className="hover:text-white transition-colors"
+                        className="hover:text-brand-gold transition-colors"
                       >
                         {store.label}
                       </Link>
@@ -160,7 +163,7 @@ export default function MainFooter({ storeLocations = [] }: MainFooterProps) {
 
           {/* Portals */}
           <div>
-            <h3 className="text-white font-semibold text-sm mb-4 uppercase tracking-wider">
+            <h3 className="font-sans text-brand-gold font-bold text-xs mb-4 uppercase tracking-[0.16em]">
               {t("footer.portalsTitle")}
             </h3>
             <ul className="space-y-2.5 text-sm">
@@ -168,7 +171,7 @@ export default function MainFooter({ storeLocations = [] }: MainFooterProps) {
                 <li key={p.href}>
                   <Link
                     href={p.href}
-                    className="hover:text-white transition-colors"
+                    className="hover:text-brand-gold transition-colors"
                   >
                     {t(`portals.${p.id}`)}
                   </Link>
@@ -177,7 +180,7 @@ export default function MainFooter({ storeLocations = [] }: MainFooterProps) {
               <li>
                 <Link
                   href="/news"
-                  className="hover:text-white transition-colors"
+                  className="hover:text-brand-gold transition-colors"
                 >
                   {t("footer.news")}
                 </Link>
@@ -185,7 +188,7 @@ export default function MainFooter({ storeLocations = [] }: MainFooterProps) {
               {/* <li>
                 <Link
                   href="/get-the-app"
-                  className="hover:text-white transition-colors"
+                  className="hover:text-brand-gold transition-colors"
                 >
                   {t("footer.getTheApp")}
                 </Link>
@@ -195,7 +198,7 @@ export default function MainFooter({ storeLocations = [] }: MainFooterProps) {
               <li>
                 <Link
                   href="/privacy-policy"
-                  className="hover:text-white transition-colors"
+                  className="hover:text-brand-gold transition-colors"
                 >
                   {t("footer.privacyPolicy")}
                 </Link>
@@ -203,7 +206,7 @@ export default function MainFooter({ storeLocations = [] }: MainFooterProps) {
               <li>
                 <Link
                   href="/terms-of-service"
-                  className="hover:text-white transition-colors"
+                  className="hover:text-brand-gold transition-colors"
                 >
                   {t("footer.termsOfService")}
                 </Link>
@@ -212,7 +215,7 @@ export default function MainFooter({ storeLocations = [] }: MainFooterProps) {
                 <button
                   type="button"
                   onClick={openCookieSettings}
-                  className="hover:text-white transition-colors text-left"
+                  className="hover:text-brand-gold transition-colors text-left"
                 >
                   {t("footer.cookieSettings")}
                 </button>
@@ -227,16 +230,16 @@ export default function MainFooter({ storeLocations = [] }: MainFooterProps) {
         <div className="border-t border-white/10 pt-6 flex flex-col md:flex-row items-center justify-between gap-3 text-xs text-white/60">
           <p>{t("footer.copyright", { year: new Date().getFullYear() })}</p>
           <div className="flex flex-wrap items-center justify-center gap-4">
-            <Link href="/stores" className="hover:text-white transition-colors">
+            <Link href="/stores" className="hover:text-brand-gold transition-colors">
               {t("footer.findStore")}
             </Link>
             <Link
               href="/careers"
-              className="hover:text-white transition-colors"
+              className="hover:text-brand-gold transition-colors"
             >
               {t("footer.careers")}
             </Link>
-            <Link href="/faq" className="hover:text-white transition-colors">
+            <Link href="/faq" className="hover:text-brand-gold transition-colors">
               {t("footer.faq")}
             </Link>
           </div>

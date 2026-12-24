@@ -50,7 +50,7 @@ export default function CateringPackOrderButton({
       type="button"
       onClick={onAdd}
       disabled={disabled}
-      className="inline-flex w-full items-center justify-center gap-2 bg-brand-red px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-red/90 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
+      className="rounded-2xl inline-flex w-full items-center justify-center gap-2 bg-brand-red px-3 py-2.5 text-sm font-semibold leading-tight text-white transition-colors hover:bg-brand-red/90 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
     >
       <Plus size={14} className="shrink-0" />
       <span>

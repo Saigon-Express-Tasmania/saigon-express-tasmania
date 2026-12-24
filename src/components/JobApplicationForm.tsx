@@ -380,7 +380,7 @@ export default function JobApplicationForm({ jobs }: JobApplicationFormProps) {
       <div className="container">
         <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-start">
           <div>
-            <p className="text-xs font-bold tracking-[0.2em] uppercase text-primary mb-3">
+            <p className="section-label mb-3">
               {t("tag")}
             </p>
             <h2 className="font-serif text-4xl font-bold text-foreground mb-4">

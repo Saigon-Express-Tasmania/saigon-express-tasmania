@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
-import { dmSans, notoSans, notoSerif } from "@/app/fonts";
+import { displaySerif, dmSans, notoSans } from "@/app/fonts";
 import MarketingTags from "@/components/MarketingTags";
 import NavigationProgress from "@/components/NavigationProgress";
 import SiteChromeProvidersLoader from "@/components/SiteChromeProvidersLoader";
@@ -49,7 +49,7 @@ export default async function LocaleLayout({
   return (
     <html
       lang={locale}
-      className={`${dmSans.variable} ${notoSerif.variable} ${notoSans.variable} h-full antialiased`}
+      className={`${dmSans.variable} ${displaySerif.variable} ${notoSans.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <body className="min-h-full bg-background text-foreground">

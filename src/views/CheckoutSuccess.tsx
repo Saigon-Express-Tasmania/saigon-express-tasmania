@@ -99,13 +99,13 @@ export default function CheckoutSuccess({ orderId, sessionId }: CheckoutSuccessP
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <Link
               href="/menu"
-              className="inline-flex items-center justify-center gap-2 bg-brand-red text-white px-6 py-3 font-semibold text-sm hover:bg-brand-red/90 transition-colors"
+              className="rounded-full inline-flex items-center justify-center gap-2 bg-brand-red text-white px-6 py-3 font-semibold text-sm hover:bg-brand-red/90 transition-colors"
             >
               <ShoppingCart size={16} /> {t("ctas.btnOrderMore")}
             </Link>
             <Link
               href="/stores"
-              className="inline-flex items-center justify-center gap-2 border border-brand-red text-brand-red px-6 py-3 font-semibold text-sm hover:bg-brand-red/5 transition-colors"
+              className="rounded-full inline-flex items-center justify-center gap-2 border border-brand-red text-brand-red px-6 py-3 font-semibold text-sm hover:bg-brand-red/5 transition-colors"
             >
               <MapPin size={16} /> {t("ctas.btnFindStore")}
             </Link>

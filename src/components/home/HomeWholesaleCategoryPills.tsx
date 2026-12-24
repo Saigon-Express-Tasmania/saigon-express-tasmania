@@ -9,11 +9,11 @@ export default async function HomeWholesaleCategoryPills() {
   }
 
   return (
-    <div className="flex flex-wrap gap-3 mb-8">
+    <div className="flex flex-wrap gap-2.5 mb-9">
       {wholesaleContents.map((content) => (
         <Link
           key={`wholesale-category-${content.id}`}
-          className="inline-flex items-center px-3 py-1.5 rounded-full border border-white/20 text-white/70 text-xs font-medium"
+          className="inline-flex items-center px-4 py-2 rounded-full border border-white/20 bg-white/10 text-white/90 text-xs font-semibold transition-colors hover:border-brand-gold hover:bg-brand-gold hover:text-brand-dark"
           href={`/wholesale/landing-shop?category=${encodeURIComponent(content.alias)}`}
         >
           {content.name}

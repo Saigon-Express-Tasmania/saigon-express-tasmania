@@ -677,7 +677,7 @@ export default function FranchisePage() {
               className="text-center mb-16 max-w-4xl mx-auto"
               data-aos="fade-up"
             >
-              <p className="text-xs font-bold tracking-[0.2em] uppercase text-brand-red mb-4">
+              <p className="section-label mb-4">
                 Existing Store Opportunities
               </p>
               <h2 className="font-serif text-brand-dark text-4xl lg:text-5xl leading-tight mb-6">
@@ -722,7 +722,7 @@ export default function FranchisePage() {
                     </p>
 
                     <div className="mt-auto">
-                      <p className="text-xs font-bold tracking-[0.18em] uppercase text-brand-red mb-3">
+                      <p className="section-label mb-3">
                         {location.highlightLabel}
                       </p>
                       <ul className="space-y-2 mb-6">
@@ -767,7 +767,7 @@ export default function FranchisePage() {
               className="text-center mb-16 max-w-4xl mx-auto"
               data-aos="fade-up"
             >
-              <p className="text-xs font-bold tracking-[0.2em] uppercase text-brand-red mb-4">
+              <p className="section-label mb-4">
                 New Growth Areas
               </p>
               <h2 className="font-serif text-brand-dark text-4xl lg:text-5xl leading-tight mb-6">
@@ -867,7 +867,7 @@ export default function FranchisePage() {
         {/* Tailored Franchise Models */}
         <section
           id="models"
-          className="relative py-24 lg:py-32 bg-brand-dark overflow-hidden"
+          className="relative py-24 lg:py-32 bg-brand-plum-deep overflow-hidden"
         >
           <div aria-hidden className="pointer-events-none absolute inset-0">
             <div className="absolute top-0 right-0 h-[520px] w-[520px] rounded-full bg-brand-amber/10 blur-[120px] translate-x-1/4 -translate-y-1/4" />
@@ -1077,7 +1077,7 @@ export default function FranchisePage() {
             <div data-aos="fade-left" className="flex flex-col justify-center">
               <div className="inline-flex items-center gap-3 mb-6">
                 <span className="h-px w-10 bg-brand-red" />
-                <p className="text-xs font-bold tracking-[0.2em] uppercase text-brand-red">
+                <p className="section-label">
                   Why Saigon Express?
                 </p>
               </div>
@@ -1288,7 +1288,7 @@ export default function FranchisePage() {
         </section>
 
         {/* Franchise Process */}
-        <section className="py-24 lg:py-32 bg-[#0a0a0a] relative overflow-hidden border-t border-white/10">
+        <section className="py-24 lg:py-32 bg-brand-teal-deep relative overflow-hidden border-t border-white/10">
           <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-brand-red/10 rounded-full blur-[120px] -translate-y-1/2 translate-x-1/3 pointer-events-none" />
           <div className="absolute bottom-0 left-0 w-[600px] h-[600px] bg-brand-amber/10 rounded-full blur-[120px] translate-y-1/3 -translate-x-1/4 pointer-events-none" />
 
@@ -1321,7 +1321,7 @@ export default function FranchisePage() {
                   key={s.num}
                   data-aos="fade-up"
                   data-aos-delay={i * 100}
-                  className="group relative bg-[#141414]/80 backdrop-blur-md rounded-3xl p-8 border border-white/5 hover:border-brand-amber/40 transition-all duration-500 hover:-translate-y-2 hover:shadow-[0_20px_40px_-15px_rgba(245,158,11,0.15)] overflow-hidden"
+                  className="group relative bg-black/25 backdrop-blur-md rounded-3xl p-8 border border-white/5 hover:border-brand-amber/40 transition-all duration-500 hover:-translate-y-2 hover:shadow-[0_20px_40px_-15px_rgba(245,158,11,0.15)] overflow-hidden"
                 >
                   <div className="absolute inset-0 bg-gradient-to-br from-brand-amber/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
 
@@ -1353,12 +1353,12 @@ export default function FranchisePage() {
 
             <div className="bg-white rounded-[2.5rem] shadow-[0_20px_60px_-15px_rgba(0,0,0,0.05)] overflow-hidden flex flex-col lg:flex-row">
               {/* Info Column */}
-              <div className="lg:w-5/12 p-10 lg:p-16 bg-gradient-to-br from-brand-dark to-black text-white relative overflow-hidden">
+              <div className="lg:w-5/12 p-10 lg:p-16 bg-gradient-to-br from-brand-plum to-brand-plum-deep text-white relative overflow-hidden">
                 <div className="absolute -top-24 -left-24 w-64 h-64 bg-brand-red/20 rounded-full blur-3xl" />
                 <div className="absolute -bottom-24 -right-24 w-64 h-64 bg-brand-amber/10 rounded-full blur-3xl" />
 
                 <div className="relative z-10" data-aos="fade-right">
-                  <p className="text-xs font-bold tracking-[0.2em] uppercase text-brand-red mb-4">
+                  <p className="section-label mb-4">
                     Franchise Enquiry
                   </p>
                   <h2 className="font-serif text-4xl lg:text-5xl mb-6">
@@ -1632,7 +1632,7 @@ export default function FranchisePage() {
               className="text-center mb-14 max-w-3xl mx-auto"
               data-aos="fade-up"
             >
-              <p className="text-xs font-bold tracking-[0.2em] uppercase text-brand-red mb-4">
+              <p className="section-label mb-4">
                 Frequently Asked Questions
               </p>
               <h2 className="font-serif text-brand-dark text-4xl lg:text-5xl leading-tight">

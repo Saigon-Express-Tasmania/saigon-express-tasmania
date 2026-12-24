@@ -34,13 +34,12 @@ export default function Jobs({ jobs }: { jobs: JobListing[] }) {
       : jobs.filter((j) => j.department === filterDept);
 
   return (
-    <section id="positions" className="py-20 bg-[#F5F0E8]">
+    <section id="positions" className="py-20 bg-brand-sand/60">
       <div className="container">
         {/* Section heading */}
         <div className="text-center mb-10">
           <div
-            className="text-xs font-bold tracking-[0.2em] uppercase mb-3"
-            style={{ color: "oklch(71% 0.155 62)" }}
+            className="section-label mb-3"
           >
             {t("sectionLabel")}
           </div>

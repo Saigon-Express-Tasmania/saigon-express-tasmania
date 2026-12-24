@@ -511,7 +511,7 @@ export default function OrderTrackingDetails({
                 type="button"
                 onClick={() => void handlePayNow()}
                 disabled={isPaying}
-                className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-500/90 disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-full bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-500/90 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isPaying ? (
                   <>
@@ -762,7 +762,7 @@ export default function OrderTrackingDetails({
         <div className="mt-8 flex justify-flex-start">
           <Link
             href={backHref}
-            className={`inline-flex items-center justify-center rounded-lg border border-gray-300 px-5 py-2.5 text-sm font-medium text-gray-900 shadow-sm transition-colors hover:border-gray-400 hover:bg-gray-100 bg-gray-100 backdrop-blur-sm`}
+            className={`inline-flex items-center justify-center rounded-full border border-gray-300 px-5 py-2.5 text-sm font-medium text-gray-900 shadow-sm transition-colors hover:border-gray-400 hover:bg-gray-100 bg-gray-100 backdrop-blur-sm`}
           >
             {canViewWholesaleOrders || canViewCateringOrders
               ? t("backToOrders")

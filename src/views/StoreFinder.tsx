@@ -90,16 +90,15 @@ export default function StoreFinder({ stores }: StoreFinderProps) {
   return (
     <div className="min-h-screen bg-brand-cream font-sans">
       {/* Hero */}
-      <section className="relative h-48 md:h-64 overflow-hidden">
-        <div className="absolute inset-0 bg-brand-dark" />
-        <div className="relative z-10 h-full flex flex-col items-start justify-end px-6 md:px-16 pb-10 max-w-[1280px] mx-auto">
-          <p className="text-xs font-bold tracking-[0.2em] uppercase text-brand-amber mb-2">
-            {t("hero.eyebrow")}
-          </p>
-          <h1 className="font-serif text-white text-4xl md:text-5xl leading-tight">
+      <section className="relative min-h-56 md:min-h-72 overflow-hidden bg-brand-teal-deep text-white">
+        <div className="tile-pattern text-brand-lime" />
+        <div className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-brand-teal/60 blur-3xl" />
+        <div className="relative z-10 flex min-h-56 md:min-h-72 flex-col items-start justify-end px-6 md:px-16 pt-12 pb-10 max-w-[1280px] mx-auto">
+          <p className="hero-eyebrow mb-4">{t("hero.eyebrow")}</p>
+          <h1 className="font-serif text-white text-4xl md:text-5xl lg:text-6xl leading-[1.05]">
             {t("hero.heading")}
           </h1>
-          <p className="text-white/60 text-sm mt-2">{t("hero.subheading")}</p>
+          <p className="text-white/75 text-sm md:text-base mt-3">{t("hero.subheading")}</p>
         </div>
       </section>
 
@@ -109,7 +108,7 @@ export default function StoreFinder({ stores }: StoreFinderProps) {
           {/* Store list */}
           <div className="lg:col-span-2 space-y-2 max-h-[calc(100vh-220px)] overflow-y-auto pr-1">
             {sortedStores.length === 0 ? (
-              <div className="p-6 bg-white border border-gray-200 rounded">
+              <div className="p-6 bg-white border border-gray-200 rounded-2xl">
                 {t("list.empty")}
               </div>
             ) : (
@@ -122,10 +121,10 @@ export default function StoreFinder({ stores }: StoreFinderProps) {
                     key={store.id}
                     id={storeAnchorId(store.id)}
                     onClick={() => handleStoreClick(store.id)}
-                    className={`cursor-pointer transition-all duration-200 border ${
+                    className={`cursor-pointer overflow-hidden rounded-2xl transition-all duration-200 border ${
                       isSelected
-                        ? "border-brand-red bg-white shadow-md"
-                        : "border-gray-200 bg-white hover:border-brand-red/40 hover:shadow-sm"
+                        ? "border-brand-teal bg-white shadow-[0_18px_36px_-22px_rgba(9,62,69,0.6)] ring-2 ring-brand-teal/20"
+                        : "border-brand-dark/10 bg-white hover:border-brand-teal/50 hover:shadow-sm"
                     }`}
                   >
                     {/* Card header — always visible */}
@@ -217,7 +216,7 @@ export default function StoreFinder({ stores }: StoreFinderProps) {
                           <Link
                             href={storePagePath(store)}
                             onClick={(e) => e.stopPropagation()}
-                            className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-dark border border-brand-dark/30 px-3 py-1.5 hover:border-brand-dark transition-colors"
+                            className="rounded-full inline-flex items-center gap-1.5 text-xs font-bold text-brand-dark border border-brand-dark/30 px-3 py-1.5 hover:border-brand-dark transition-colors"
                           >
                             {t("card.storeDetails")}
                           </Link>
@@ -226,7 +225,7 @@ export default function StoreFinder({ stores }: StoreFinderProps) {
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={(e) => e.stopPropagation()}
-                            className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-red border border-brand-red px-3 py-1.5 hover:bg-brand-red hover:text-white transition-colors"
+                            className="rounded-full inline-flex items-center gap-1.5 text-xs font-bold text-brand-red border border-brand-red px-3 py-1.5 hover:bg-brand-red hover:text-white transition-colors"
                           >
                             {t("card.getDirections")} <ExternalLink size={11} />
                           </a>
@@ -236,7 +235,7 @@ export default function StoreFinder({ stores }: StoreFinderProps) {
                               target="_blank"
                               rel="noopener noreferrer"
                               onClick={(e) => e.stopPropagation()}
-                              className="inline-flex items-center gap-1.5 text-xs font-bold bg-brand-red text-white px-3 py-1.5 hover:bg-brand-red/90 transition-colors"
+                              className="rounded-full inline-flex items-center gap-1.5 text-xs font-bold bg-brand-red text-white px-3 py-1.5 hover:bg-brand-red/90 transition-colors"
                             >
                               {t("card.orderDelivery")}
                             </a>
@@ -247,7 +246,7 @@ export default function StoreFinder({ stores }: StoreFinderProps) {
                               target="_blank"
                               rel="noopener noreferrer"
                               onClick={(e) => e.stopPropagation()}
-                              className="inline-flex items-center gap-1.5 text-xs font-bold bg-brand-dark text-white px-3 py-1.5 hover:bg-brand-dark/80 transition-colors cursor-pointer"
+                              className="rounded-full inline-flex items-center gap-1.5 text-xs font-bold bg-brand-dark text-white px-3 py-1.5 hover:bg-brand-dark/80 transition-colors cursor-pointer"
                             >
                               {t("card.orderPickup")}
                             </a>
@@ -263,7 +262,7 @@ export default function StoreFinder({ stores }: StoreFinderProps) {
 
           {/* Map */}
           <div
-            className="lg:col-span-3 overflow-hidden border border-gray-200 shadow-lg"
+            className="rounded-2xl lg:col-span-3 overflow-hidden border border-gray-200 shadow-lg"
             style={{ height: "calc(100vh - 220px)", minHeight: "500px" }}
           >
             <iframe
@@ -289,14 +288,15 @@ export default function StoreFinder({ stores }: StoreFinderProps) {
       </div>
 
       {/* Footer strip */}
-      <div className="bg-brand-dark text-white py-8 mt-8">
-        <div className="max-w-[1280px] mx-auto px-6 flex flex-col md:flex-row items-center justify-between gap-4">
+      <div className="relative overflow-hidden bg-brand-plum-deep text-white py-10 mt-8">
+        <div className="absolute inset-0 tile-pattern text-white" aria-hidden />
+        <div className="relative max-w-[1280px] mx-auto px-6 flex flex-col md:flex-row items-center justify-between gap-4">
           <div>
-            <p className="font-serif text-xl mb-1">{t("footer.heading")}</p>
-            <p className="text-white/50 text-sm">{t("footer.body")}</p>
+            <p className="font-serif text-2xl mb-1">{t("footer.heading")}</p>
+            <p className="text-white/70 text-sm">{t("footer.body")}</p>
           </div>
           <Link href="/franchise">
-            <span className="inline-flex items-center gap-2 bg-brand-red text-white px-6 py-3 font-semibold text-sm hover:bg-brand-red/90 transition-colors cursor-pointer">
+            <span className="btn-amber !text-sm">
               {t("footer.cta")}
             </span>
           </Link>

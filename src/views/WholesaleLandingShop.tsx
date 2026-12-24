@@ -153,7 +153,7 @@ export default function WholesaleLandingShop({
       {/* Page header */}
       <section className="py-16 border-b border-border/40 bg-background">
         <div className="container">
-          <h1 className="font-serif text-5xl lg:text-6xl font-bold text-foreground mb-3">
+          <h1 className="font-serif text-5xl lg:text-6xl text-foreground mb-3">
             {t("header.title")}
           </h1>
           <p className="text-muted-foreground text-lg">{t("header.desc")}</p>
@@ -164,7 +164,8 @@ export default function WholesaleLandingShop({
       <section className="py-0">
         <div className="container py-5">
           <div className="relative rounded-2xl overflow-hidden">
-            <div className="absolute inset-0 bg-black" />
+            <div className="absolute inset-0 bg-brand-teal-deep" />
+            <div className="absolute inset-0 tile-pattern text-white" aria-hidden />
             <div className="relative flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5 p-7">
               <div className="flex items-start gap-4">
                 <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0 mt-0.5">
@@ -180,7 +181,7 @@ export default function WholesaleLandingShop({
                   <div className="flex flex-wrap gap-4 mt-3 text-xs text-white/55">
                     {bannerPerks.map((perk, idx) => (
                       <span key={idx} className="flex items-center gap-1.5">
-                        <CheckCircle className="w-3.5 h-3.5 text-green-400" />{" "}
+                        <CheckCircle className="w-3.5 h-3.5 text-brand-lime" />{" "}
                         {perk}
                       </span>
                     ))}
@@ -188,7 +189,7 @@ export default function WholesaleLandingShop({
                 </div>
               </div>
               <Link href="/member">
-                <button className="shrink-0 flex items-center gap-2 px-6 py-3 bg-primary text-white font-semibold rounded-xl hover:bg-primary/90 transition-colors whitespace-nowrap">
+                <button className="btn-amber shrink-0 whitespace-nowrap">
                   {t("banner.cta")} <ChevronRight className="w-4 h-4" />
                 </button>
               </Link>
@@ -467,19 +468,19 @@ export default function WholesaleLandingShop({
       </section>
 
       {/* Pricing tiers */}
-      <section className="py-20" style={{ background: "oklch(13% 0.008 30)" }}>
-        <div className="container">
+      <section className="relative overflow-hidden bg-brand-teal-deep py-20">
+        <div className="absolute inset-0 tile-pattern text-white" aria-hidden />
+        <div className="container relative">
           <div className="text-center mb-12">
             <div
-              className="text-xs font-bold tracking-[0.2em] uppercase mb-3"
-              style={{ color: "oklch(71% 0.155 62)" }}
+              className="section-label mb-3"
             >
               {t("pricingHeading.tag")}
             </div>
-            <h2 className="font-serif text-4xl lg:text-5xl font-bold text-white mb-4">
+            <h2 className="font-serif text-4xl lg:text-5xl text-white mb-4">
               {t("pricingHeading.title")}
             </h2>
-            <p className="text-white/45 max-w-md mx-auto">
+            <p className="text-white/70 max-w-md mx-auto">
               {t("pricingHeading.desc")}
             </p>
           </div>
@@ -515,7 +516,7 @@ export default function WholesaleLandingShop({
               </motion.div>
             ))}
           </div>
-          <p className="text-center text-white/25 text-xs mt-8">
+          <p className="text-center text-white/50 text-xs mt-8">
             {t("pricingHeading.disclaimer")}
           </p>
           <div className="text-center mt-8">

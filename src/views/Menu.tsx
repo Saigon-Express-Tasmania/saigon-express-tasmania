@@ -260,7 +260,7 @@ export default function Menu({
   return (
     <div className="min-h-screen bg-brand-cream font-sans">
       {/* Hero */}
-      <section className="relative aspect-[5/1] overflow-hidden min-h-[500px] w-full xl:min-h-[400px] flex justify-start items-end">
+      <section className="relative aspect-[5/1] overflow-hidden min-h-[540px] w-full xl:min-h-[480px] flex justify-start items-end bg-brand-plum-deep">
         {/* use Next/Image for this */}
         <Image
           src="/manus-storage/menu__hero.webp"
@@ -269,34 +269,32 @@ export default function Menu({
           priority
           className="absolute inset-0 object-cover w-full h-full object-[70%_35%]"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/50 to-black/80" />
+        <div className="hero-wash absolute inset-0" />
         <div className="w-full mx-auto px-6 lg:px-16 gap-10 pb-8 md:pb-12 lg:pb-16">
-          <div className="relative z-10 h-full flex flex-col items-start justify-center px-6 lg:px-20 max-w-[1280px] md:max-w-2xl mx-auto md: ml-4 lg:ml-12 xl:ml-20">
-            <p className="text-xs font-bold tracking-[0.2em] uppercase text-brand-amber mb-3">
-              {t("hero.eyebrow")}
-            </p>
-            <h1 className="font-serif text-white text-4xl lg:text-5xl leading-tight mb-4">
+          <div className="relative z-10 h-full flex flex-col items-start justify-center px-6 lg:px-20 max-w-[1280px] md:max-w-3xl mx-auto md: ml-4 lg:ml-12 xl:ml-20">
+            <p className="hero-eyebrow mb-4">{t("hero.eyebrow")}</p>
+            <h1 className="font-serif text-white text-4xl md:text-5xl lg:text-6xl leading-[1.05] mb-4">
               {t("hero.heading")}
             </h1>
-            <p className="text-white/60 text-base leading-relaxed mb-8">
+            <p className="text-white/85 text-base md:text-lg leading-relaxed mb-8">
               {t("hero.subheading")}
             </p>
             <div className="flex flex-wrap gap-3">
               <Link
                 href="/menu#categories"
-                className="inline-flex items-center gap-2 bg-brand-red hover:bg-brand-red/90 text-white font-semibold px-6 py-3 transition-colors text-sm"
+                className="btn-red"
               >
                 {t("hero.ctaMenu")}
               </Link>
               <Link
                 href="/contact"
-                className="inline-flex items-center gap-2 border border-white/30 hover:border-white/60 text-white font-semibold px-6 py-3 transition-colors text-sm"
+                className="btn-outline-white"
               >
                 {t("hero.ctaStore")}
               </Link>
               <Link
                 href="/stores"
-                className="inline-flex items-center gap-2 bg-brand-amber hover:bg-brand-amber/90 text-brand-dark font-semibold px-6 py-3 transition-colors text-sm"
+                className="btn-amber"
               >
                 {t("hero.ctaDelivery")}
               </Link>
@@ -373,7 +371,7 @@ export default function Menu({
             placeholder={t("search.placeholder")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-11 pr-10 py-3 border border-gray-200 bg-white text-brand-dark text-sm focus:outline-none focus:ring-2 focus:ring-brand-red/20 focus:border-brand-red/40 transition-colors shadow-sm"
+            className="rounded-xl w-full pl-11 pr-10 py-3 border border-gray-200 bg-white text-brand-dark text-sm focus:outline-none focus:ring-2 focus:ring-brand-red/20 focus:border-brand-red/40 transition-colors shadow-sm"
           />
           {search && (
             <button
@@ -392,7 +390,7 @@ export default function Menu({
             id={getCategorySectionId(displayCategoryId)}
             className="scroll-mt-24 mb-6"
           >
-            <h2 className="font-serif text-brand-dark text-2xl mb-3 pb-2 border-b border-brand-cream">
+            <h2 className="font-serif text-brand-dark text-3xl mb-3 pb-3 border-b border-brand-dark/10">
               {displayCategoryLabel}
             </h2>
             {activeCategoryDescription ? (
@@ -435,7 +433,7 @@ export default function Menu({
               return (
                 <div
                   key={item.id}
-                  className={`flex flex-direction-column group overflow-hidden bg-white card-lift ${!item.isAvailable ? "opacity-60" : ""}`}
+                  className={`flex flex-direction-column group overflow-hidden rounded-2xl border border-brand-dark/8 bg-white card-lift ${!item.isAvailable ? "opacity-60" : ""}`}
                 >
                   <div className="relative aspect-[4/3] overflow-hidden bg-gray-100">
                     <Link
@@ -462,19 +460,19 @@ export default function Menu({
                     </Link>
                     <div className="pointer-events-none absolute top-2 right-2 z-10 flex w-max flex-col items-stretch gap-1">
                       {item.isPopular ? (
-                        <span className="block w-full bg-brand-red text-center text-white text-[10px] font-bold uppercase tracking-wider px-2 py-1 shadow-md">
+                        <span className="block w-full rounded-full bg-brand-red text-center text-white text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 shadow-md">
                           {t("card.popularBadge")}
                         </span>
                       ) : null}
                       {item.energy != null && item.energy > 0 ? (
-                        <span className="block w-full bg-brand-dark text-center text-white text-[10px] font-bold uppercase tracking-wider px-2 py-1 shadow-md">
+                        <span className="block w-full rounded-full bg-brand-dark text-center text-white text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 shadow-md">
                           {t("card.energyBadge", { value: item.energy })}
                         </span>
                       ) : null}
                     </div>
                     {!item.isAvailable ? (
                       <div className="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center bg-black/50">
-                        <span className="bg-white text-brand-dark text-xs font-bold px-3 py-1.5 flex items-center gap-1.5">
+                        <span className="rounded-full bg-white text-brand-dark text-xs font-bold px-3 py-1.5 flex items-center gap-1.5">
                           <AlertCircle size={12} className="text-brand-red" />{" "}
                           {t("card.unavailableBadge")}
                         </span>
@@ -489,7 +487,7 @@ export default function Menu({
                       }`}
                     />
                     {item.isAvailable && totalQtyInCart > 0 && lastEntry ? (
-                      <div className="absolute bottom-2 right-2 z-10 flex items-center gap-0 overflow-hidden bg-white shadow-lg">
+                      <div className="absolute bottom-2 right-2 z-10 flex items-center gap-0 overflow-hidden rounded-full bg-white shadow-lg">
                         <button
                           type="button"
                           onClick={() => removeFromCart(lastEntry.cartLineId)}
@@ -507,7 +505,7 @@ export default function Menu({
                     href={detailHref}
                     className="block p-4 pb-3 transition-colors hover:bg-brand-cream/50"
                   >
-                    <p className="text-[10px] font-bold text-brand-red uppercase tracking-widest mb-1">
+                    <p className="text-[10px] font-bold text-brand-green uppercase tracking-widest mb-1">
                       {item.category}
                     </p>
                     <h3 className="font-serif text-brand-dark text-lg leading-snug mb-1 group-hover:text-brand-red transition-colors">
@@ -547,7 +545,7 @@ export default function Menu({
                             disabled={!item.isAvailable}
                             className={`flex-1 flex items-center justify-center gap-1.5 text-sm font-bold py-2 rounded-full transition-all duration-300 ${
                               item.isAvailable
-                                ? "bg-brand-amber text-white hover:bg-brand-amber/90"
+                                ? "bg-brand-amber text-brand-dark shadow-[0_8px_16px_-10px_rgba(245,166,35,0.9)] hover:bg-brand-gold"
                                 : "bg-gray-100 text-gray-400 cursor-not-allowed"
                             }`}
                           >
@@ -574,7 +572,7 @@ export default function Menu({
 
         {/* Find a store strip */}
         <Link href="/stores">
-          <div className="mt-12 flex items-center justify-between bg-brand-dark text-white px-8 py-5 hover:bg-brand-dark/90 transition-colors cursor-pointer">
+          <div className="mt-12 flex items-center justify-between rounded-3xl bg-brand-teal-deep text-white px-8 py-6 hover:bg-brand-teal transition-colors cursor-pointer">
             <div className="flex items-center gap-3">
               <MapPin size={18} className="text-brand-amber" />
               <div>

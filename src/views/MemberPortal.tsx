@@ -427,12 +427,12 @@ function MemberPortalContent() {
   const inputClass =
     "h-11 border-gray-200 focus:border-red-400 focus:ring-red-400";
   const inputClassSm =
-    "h-10 border-gray-200 focus:border-red-400 focus:ring-red-400 text-sm";
+    "h-10 rounded-xl border-gray-200 focus:border-red-400 focus:ring-red-400 text-sm";
 
   if (!isLoading && isSignedIn && !isPasswordRecovery) {
     return (
-      <div className="min-h-screen bg-[#f5f5f5] flex flex-col items-center justify-center px-4 py-12">
-        <div className="w-full max-w-md bg-white rounded-2xl shadow-xl border border-gray-100 px-8 py-10 text-center">
+      <div className="min-h-screen bg-gradient-to-br from-brand-blush via-brand-cream to-brand-sand flex flex-col items-center justify-center px-4 py-12">
+        <div className="w-full max-w-md bg-white rounded-3xl shadow-xl border border-gray-100 px-8 py-10 text-center">
           <div className="flex justify-center mb-6">
             <AppImage
               src={LOGO_URL}
@@ -442,7 +442,7 @@ function MemberPortalContent() {
               className={`h-10 sm:h-11 max-w-full ${LOGO_IMG_CLASS}`}
             />
           </div>
-          <h1 className="text-2xl font-bold text-gray-900 mb-2">
+          <h1 className="font-serif text-3xl text-gray-900 mb-2">
             You&apos;re already signed in
           </h1>
           <p className="text-sm text-gray-500 mb-8">
@@ -470,12 +470,12 @@ function MemberPortalContent() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f5f5f5] flex flex-col items-center justify-start pt-24 pb-12 px-4 relative">
+    <div className="min-h-screen bg-gradient-to-br from-brand-blush via-brand-cream to-brand-sand flex flex-col items-center justify-start pt-24 pb-12 px-4 relative">
       <div
         className="absolute inset-0 pointer-events-none"
         style={{
           backgroundImage:
-            "radial-gradient(circle, #d0d0d0 1px, transparent 1px)",
+            "radial-gradient(circle, rgba(200,16,46,0.16) 1px, transparent 1px)",
           backgroundSize: "24px 24px",
         }}
       />
@@ -489,7 +489,7 @@ function MemberPortalContent() {
         Back to site
       </button> */}
 
-      <div className="relative z-10 w-full max-w-xl bg-white rounded-2xl shadow-xl border border-gray-100 px-8 py-10">
+      <div className="relative z-10 w-full max-w-xl bg-white rounded-3xl shadow-xl border border-gray-100 px-8 py-10">
         <div className="flex justify-center mb-6 px-2">
           <AppImage
             src={LOGO_URL}
@@ -502,7 +502,7 @@ function MemberPortalContent() {
         </div>
 
         <div className="text-center mb-6">
-          <h1 className="text-2xl font-bold text-gray-900 mb-1">
+          <h1 className="font-serif text-3xl text-gray-900 mb-1">
             Business Portal
           </h1>
           <p className="text-sm text-gray-500">
@@ -539,7 +539,7 @@ function MemberPortalContent() {
         )}
 
         {(mode === "login" || mode === "register") && (
-          <div className="flex rounded-xl bg-gray-100 p-1 mb-7">
+          <div className="flex rounded-full bg-gray-100 p-1 mb-7">
             {(["login", "register"] as const).map((tab) => (
               <button
                 key={tab}
@@ -549,7 +549,7 @@ function MemberPortalContent() {
                   setLoginErrors({});
                   setRegisterErrors({});
                 }}
-                className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all ${
+                className={`flex-1 py-2 rounded-full text-sm font-medium transition-all ${
                   mode === tab
                     ? "bg-white text-gray-900 shadow-sm"
                     : "text-gray-500 hover:text-gray-700"
@@ -621,7 +621,7 @@ function MemberPortalContent() {
             <Button
               type="submit"
               disabled={isSendingResetEmail}
-              className="w-full h-11 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-xl mt-2 flex items-center justify-center gap-2"
+              className="w-full h-11 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-full mt-2 flex items-center justify-center gap-2"
             >
               {isSendingResetEmail ? "Sending..." : "Send Reset Link"}
             </Button>
@@ -740,7 +740,7 @@ function MemberPortalContent() {
             <Button
               type="submit"
               disabled={isUpdatingPassword}
-              className="w-full h-11 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-xl mt-2 flex items-center justify-center gap-2"
+              className="w-full h-11 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-full mt-2 flex items-center justify-center gap-2"
             >
               {isUpdatingPassword ? "Updating..." : "Update Password"}
             </Button>
@@ -858,7 +858,7 @@ function MemberPortalContent() {
             <Button
               type="submit"
               disabled={isSigningIn}
-              className="w-full h-11 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-xl mt-2 flex items-center justify-center gap-2"
+              className="w-full h-11 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-full mt-2 flex items-center justify-center gap-2"
             >
               {isSigningIn ? (
                 "Signing in..."
@@ -1004,7 +1004,7 @@ function MemberPortalContent() {
                   onChange={(e) =>
                     setRegBusinessType(e.target.value as typeof regBusinessType)
                   }
-                  className="w-full h-10 px-4 rounded-md border border-gray-200 bg-white text-gray-900 text-sm focus:outline-none focus:border-red-400 focus:ring-red-400 appearance-none cursor-pointer"
+                  className="w-full h-10 px-4 rounded-xl border border-gray-200 bg-white text-gray-900 text-sm focus:outline-none focus:border-red-400 focus:ring-red-400 appearance-none cursor-pointer"
                 >
                   <option value="">Select business type (optional)</option>
                   <option value="restaurant">Restaurant</option>
@@ -1192,7 +1192,7 @@ function MemberPortalContent() {
             <Button
               type="submit"
               disabled={isSubmitting}
-              className="w-full h-11 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-xl flex items-center justify-center gap-2"
+              className="w-full h-11 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-full flex items-center justify-center gap-2"
             >
               {isSubmitting ? (
                 "Submitting..."

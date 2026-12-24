@@ -50,7 +50,7 @@ function PromotionCard({ promo }: { promo: Promotion }) {
   return (
     <Card
       id={slug}
-      className="overflow-hidden border-0 bg-white/5 backdrop-blur-sm hover:bg-white/10 transition-colors group"
+      className="overflow-hidden rounded-3xl border border-white/10 bg-white/8 backdrop-blur-sm hover:bg-white/10 transition-colors group"
     >
       <div className="relative h-48 overflow-hidden">
         <AppImage
@@ -62,7 +62,7 @@ function PromotionCard({ promo }: { promo: Promotion }) {
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
         {promo.discountLabel && (
-          <div className="absolute top-3 right-3 bg-yellow-400 text-black font-black text-sm px-3 py-1 rounded-full shadow-lg">
+          <div className="absolute top-3 right-3 bg-brand-gold text-black font-black text-sm px-3 py-1 rounded-full shadow-lg">
             {promo.discountLabel}
           </div>
         )}
@@ -85,7 +85,7 @@ function PromotionCard({ promo }: { promo: Promotion }) {
           </p>
         )}
         {expiresLabel && (
-          <div className="flex items-center gap-1.5 text-yellow-400/80 text-xs">
+          <div className="flex items-center gap-1.5 text-brand-gold/90 text-xs">
             <Clock className="w-3.5 h-3.5" />
             {expiresLabel}
           </div>
@@ -117,7 +117,7 @@ export default function Promotions({
   const t = useTranslations("Promotions");
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#6b1010] via-[#4a0c0c] to-[#2d0808]">
+    <div className="min-h-screen bg-gradient-to-b from-brand-red-deep via-brand-plum to-brand-plum-deep">
       {/* Navbar spacer */}
       <div className="h-16" />
 
@@ -127,12 +127,12 @@ export default function Promotions({
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,_white_1px,_transparent_1px)] bg-[length:32px_32px]" />
         </div>
         <div className="relative max-w-2xl mx-auto space-y-4">
-          <div className="flex items-center justify-center gap-2 text-yellow-400 text-sm font-semibold tracking-widest uppercase">
+          <div className="flex items-center justify-center gap-2 text-brand-gold text-sm font-semibold tracking-widest uppercase">
             <Sparkles className="w-4 h-4" />
             {t("hero.eyebrow")}
             <Sparkles className="w-4 h-4" />
           </div>
-          <h1 className="text-4xl sm:text-5xl font-black text-white leading-tight">
+          <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl text-white leading-tight">
             {t("hero.heading")}
           </h1>
           <p className="text-white/70 text-lg">{t("hero.subheading")}</p>
@@ -180,7 +180,7 @@ export default function Promotions({
         <p className="text-white/60 text-sm mb-4">{t("bottomCta.nudge")}</p>
         <div className="flex flex-col sm:flex-row gap-3 justify-center">
           <Link href="/#get-the-sg-app">
-            <Button className="bg-yellow-400 hover:bg-yellow-300 text-black font-bold gap-2">
+            <Button className="bg-brand-gold hover:bg-brand-amber text-black font-bold gap-2">
               <Sparkles className="w-4 h-4" />
               {t("bottomCta.getApp")}
             </Button>

@@ -274,11 +274,11 @@ export default function CateringItemView({ item, packs }: CateringItemViewProps)
         <div className="mb-10 flex flex-col gap-10 lg:flex-row lg:items-start lg:gap-12">
           <div className="flex-[1.2] lg:sticky lg:top-20 lg:self-start">
             <Link href={backHref} className="mb-4 inline-block">
-              <div className="flex items-center justify-between rounded bg-brand-dark px-8 py-2 text-white transition-colors hover:bg-brand-dark/90">
-                <ChevronLeft size={18} className="mr-2 text-white/50" />
+              <div className="flex items-center justify-between rounded-full border border-brand-dark/15 bg-white py-2 pl-4 pr-6 text-brand-dark transition-colors hover:border-brand-red hover:text-brand-red">
+                <ChevronLeft size={18} className="mr-2 text-brand-red" />
                 <div>
-                  <p className="font-serif text-lg">{t("backToCatering")}</p>
-                  <p className="text-xs text-white/60">{t("backToCateringHint")}</p>
+                  <p className="text-sm font-semibold leading-tight">{t("backToCatering")}</p>
+                  <p className="text-xs text-brand-dark/55">{t("backToCateringHint")}</p>
                 </div>
               </div>
             </Link>

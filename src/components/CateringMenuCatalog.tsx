@@ -226,7 +226,7 @@ export default function CateringMenuCatalog({
               placeholder={t("menu.search.placeholder")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-11 pr-10 py-3 border border-gray-200 bg-white text-brand-dark text-sm focus:outline-none focus:ring-2 focus:ring-brand-red/20 focus:border-brand-red/40 transition-colors shadow-sm"
+              className="rounded-xl w-full pl-11 pr-10 py-3 border border-gray-200 bg-white text-brand-dark text-sm focus:outline-none focus:ring-2 focus:ring-brand-red/20 focus:border-brand-red/40 transition-colors shadow-sm"
             />
             {search ? (
               <button
@@ -246,7 +246,7 @@ export default function CateringMenuCatalog({
               id={getCategorySectionId(displayCategoryId)}
               className="scroll-mt-24 mb-6"
             >
-              <h3 className="font-serif text-brand-dark text-2xl mb-3 pb-2 border-b border-brand-cream">
+              <h3 className="font-serif text-brand-dark text-3xl mb-3 pb-3 border-b border-brand-dark/10">
                 {displayCategoryLabel}
               </h3>
               {activeCategoryDescription ? (
@@ -308,7 +308,7 @@ export default function CateringMenuCatalog({
                 return (
                   <div
                     key={item.id}
-                    className="bg-brand-cream overflow-hidden hover:shadow-md transition-shadow duration-300 group flex flex-col h-full"
+                    className="rounded-2xl border border-brand-dark/8 bg-brand-cream overflow-hidden card-lift group flex flex-col h-full"
                   >
                     {itemHref ? (
                       <Link href={itemHref} className="block">
@@ -323,7 +323,7 @@ export default function CateringMenuCatalog({
                           />
                           {cardPriceLabel ? (
                             <div
-                              className={`pointer-events-none absolute top-3 right-3 z-10 max-w-[calc(100%-1.5rem)] bg-brand-red px-2.5 py-1 text-right font-bold text-white shadow-sm ${
+                              className={`pointer-events-none absolute top-3 right-3 z-10 max-w-[calc(100%-1.5rem)] rounded-full bg-brand-red px-3 py-1 text-right font-bold text-white shadow-sm ${
                                 item.prices.length > 1 ? "text-xs" : "text-sm"
                               }`}
                             >
@@ -350,7 +350,7 @@ export default function CateringMenuCatalog({
                           />
                           {cardPriceLabel ? (
                             <div
-                              className={`pointer-events-none absolute top-3 right-3 z-10 max-w-[calc(100%-1.5rem)] bg-brand-red px-2.5 py-1 text-right font-bold text-white shadow-sm ${
+                              className={`pointer-events-none absolute top-3 right-3 z-10 max-w-[calc(100%-1.5rem)] rounded-full bg-brand-red px-3 py-1 text-right font-bold text-white shadow-sm ${
                                 item.prices.length > 1 ? "text-xs" : "text-sm"
                               }`}
                             >
@@ -384,7 +384,7 @@ export default function CateringMenuCatalog({
                               key={j}
                               className="text-xs text-brand-dark/65 flex items-start gap-1.5"
                             >
-                              <span className="w-1 h-1 rounded-full bg-brand-red mt-1.5 flex-shrink-0" />
+                              <span className="w-1.5 h-1.5 rounded-full bg-brand-green mt-1.5 flex-shrink-0" />
                               {inc}
                             </li>
                           ))}
@@ -426,7 +426,7 @@ export default function CateringMenuCatalog({
                                   t("menu.customPrice"),
                               )
                             }
-                            className="w-full bg-brand-red text-white text-xs font-bold py-2.5 px-4 hover:bg-brand-red/90 transition-colors flex items-center justify-center gap-1.5"
+                            className="rounded-full w-full bg-brand-red text-white text-xs font-bold py-2.5 px-4 hover:bg-brand-red/90 transition-colors flex items-center justify-center gap-1.5"
                           >
                             {t("menu.enquire")} <ChevronRight size={13} />
                           </button>
@@ -458,7 +458,7 @@ export default function CateringMenuCatalog({
           />
 
           {showProteinNote ? (
-            <div className="bg-brand-dark text-white p-6 text-center">
+            <div className="rounded-3xl bg-brand-green-deep text-white p-8 text-center">
               <p className="text-xs font-bold tracking-[0.2em] uppercase text-brand-amber mb-2">
                 {t("menu.proteinLabel")}
               </p>

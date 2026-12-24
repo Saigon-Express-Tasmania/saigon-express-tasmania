@@ -410,7 +410,7 @@ export default function Checkout({
                         key={store.id}
                         type="button"
                         onClick={() => setSelectedStoreId(store.id)}
-                        className={`text-left p-3 border transition-all ${
+                        className={`rounded-xl text-left p-3 border transition-all ${
                           selectedStoreId === store.id
                             ? "border-brand-red bg-red-50/40"
                             : "border-gray-200 hover:border-brand-red/40"
@@ -441,7 +441,7 @@ export default function Checkout({
                     <select
                       value={pickupDate}
                       onChange={(e) => setPickupDate(e.target.value)}
-                      className="w-full border border-gray-200 px-3 py-2.5 text-sm focus:outline-none focus:border-brand-red bg-white"
+                      className="rounded-xl w-full border border-gray-200 px-3 py-2.5 text-sm focus:outline-none focus:border-brand-red bg-white"
                     >
                       {pickupDates.map((d) => (
                         <option key={d.value} value={d.value}>
@@ -457,7 +457,7 @@ export default function Checkout({
                     <select
                       value={pickupTime}
                       onChange={(e) => setPickupTime(e.target.value)}
-                      className="w-full border border-gray-200 px-3 py-2.5 text-sm focus:outline-none focus:border-brand-red bg-white"
+                      className="rounded-xl w-full border border-gray-200 px-3 py-2.5 text-sm focus:outline-none focus:border-brand-red bg-white"
                     >
                       {TIME_SLOTS.map((tSlot) => (
                         <option key={tSlot} value={tSlot}>
@@ -522,7 +522,7 @@ export default function Checkout({
                   type="button"
                   onClick={handleProceedToDetails}
                   disabled={cart.length === 0}
-                  className="w-full bg-brand-red text-white py-3 font-semibold text-sm hover:bg-brand-red/90 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="rounded-full w-full bg-brand-red text-white py-3 font-semibold text-sm hover:bg-brand-red/90 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
                 >
                   {t("summarySection.btnContinue")} <ChevronRight size={15} />
                 </button>
@@ -561,7 +561,7 @@ export default function Checkout({
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder={t("detailsSection.placeholderName")}
-                    className="w-full border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:border-brand-red transition-colors bg-white"
+                    className="rounded-xl w-full border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:border-brand-red transition-colors bg-white"
                   />
                 </div>
                 <div>
@@ -574,7 +574,7 @@ export default function Checkout({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder={t("detailsSection.placeholderEmail")}
-                    className="w-full border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:border-brand-red transition-colors bg-white"
+                    className="rounded-xl w-full border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:border-brand-red transition-colors bg-white"
                   />
                 </div>
                 <div>
@@ -587,7 +587,7 @@ export default function Checkout({
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder={t("detailsSection.placeholderPhone")}
-                    className="w-full border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:border-brand-red transition-colors bg-white"
+                    className="rounded-xl w-full border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:border-brand-red transition-colors bg-white"
                   />
                 </div>
                 <div>
@@ -599,7 +599,7 @@ export default function Checkout({
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder={t("detailsSection.placeholderNotes")}
                     rows={3}
-                    className="w-full border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:border-brand-red transition-colors resize-none bg-white"
+                    className="rounded-xl w-full border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:border-brand-red transition-colors resize-none bg-white"
                   />
                 </div>
               </div>
@@ -649,7 +649,7 @@ export default function Checkout({
                 <button
                   type="button"
                   onClick={handleProceedToConfirm}
-                  className="w-full bg-brand-red text-white py-3 font-semibold text-sm hover:bg-brand-red/90 transition-colors flex items-center justify-center gap-2"
+                  className="rounded-full w-full bg-brand-red text-white py-3 font-semibold text-sm hover:bg-brand-red/90 transition-colors flex items-center justify-center gap-2"
                 >
                   {t("detailsSection.btnReview")} <ChevronRight size={15} />
                 </button>
@@ -810,7 +810,7 @@ export default function Checkout({
                   type="button"
                   onClick={handlePlaceOrder}
                   disabled={isPlacing}
-                  className="w-full bg-brand-red text-white py-4 font-bold text-base hover:bg-brand-red/90 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="rounded-full w-full bg-brand-red text-white py-4 font-bold text-base hover:bg-brand-red/90 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
                 >
                   {isPlacing ? (
                     <span className="flex items-center gap-2">
