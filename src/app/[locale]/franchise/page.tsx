@@ -4,5 +4,5 @@ import FranchisePage from "@/views/FranchisePage";
 
 export const generateMetadata = staticPageMetadata("franchise");
 
-export default createPage(FranchisePage);
+export default createPage(FranchisePage, { messages: ["Franchise"] });
 

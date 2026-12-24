@@ -335,6 +335,7 @@ export default function MemberHeader({
                 alt="Saigon Express"
                 width={LOGO_INTRINSIC.width}
                 height={LOGO_INTRINSIC.height}
+                sizes="116px"
                 className={`h-9 ${LOGO_IMG_CLASS}`}
               />
             </Link>

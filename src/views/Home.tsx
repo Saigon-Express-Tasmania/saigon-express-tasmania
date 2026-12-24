@@ -14,7 +14,7 @@ import Link from "@/components/link";
 
 import { getTranslations } from "next-intl/server";
 import { ArrowDown, ChevronRight, MapPin, ShoppingCart } from "lucide-react";
-import { Suspense, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 
 // ── Food photography ──────────────────────────────────────────────────────────
 const IMGS = {
@@ -59,34 +59,47 @@ const CATEGORY_ACCENTS = [
   },
 ] as const;
 
+/** `width` × `height` is each file's own size: it reserves the logo's space before it loads. */
 const FEATURED_IN_LOGOS: Array<{
   src: string;
   alt: string;
+  width: number;
+  height: number;
   className: string;
 }> = [
   {
     src: "/images/themercury.png",
     alt: "The Mercury",
+    width: 512,
+    height: 129,
     className: "h-9 md:h-11",
   },
   {
     src: "/images/pulse-tasmania-blue.png",
     alt: "Pulse Tasmania",
+    width: 160,
+    height: 160,
     className: "h-12 md:h-18",
   },
   {
     src: "/images/urban-list.svg",
     alt: "Urban List",
+    width: 221,
+    height: 108,
     className: "h-9 md:h-12",
   },
   {
     src: "/images/delicious-100-runner.png",
     alt: "delicious.",
+    width: 245,
+    height: 200,
     className: "h-12 md:h-18",
   },
   {
     src: "/images/agfg-recommended.png",
     alt: "Australian Good Food Guide",
+    width: 273,
+    height: 200,
     className: "h-12 md:h-18",
   },
 ];
@@ -102,6 +115,8 @@ export default async function Home() {
   const heroLine1 = t("hero.titleLine1");
   const heroLine2 = t("hero.titleLine2");
   const marqueeItems = t.raw("marquee.items") as string[];
+  // One description per mosaic photo, in the order of GALLERY_IMAGES.
+  const mosaicAlts = t.raw("ourFood.mosaicAlts") as string[];
   const categoryItems = t.raw("categories.items") as Array<{
     title: string;
     desc: string;
@@ -232,9 +247,7 @@ export default async function Home() {
       </div>
 
       {/* ── CATERING ─────────────────────────────────── */}
-      <Suspense fallback={null}>
-        <HomeCateringSection />
-      </Suspense>
+      <HomeCateringSection />
 
       {/* ── OUR FOOD ─────────────────────────────────── */}
       <section className="bg-brand-glow py-20 lg:py-28 relative overflow-hidden">
@@ -298,9 +311,7 @@ export default async function Home() {
               {t("ourFood.description")}
             </p>
             <div data-anim="up" style={delay(350)}>
-              <Suspense fallback={null}>
-                <HomeOurFoodCategoryPills />
-              </Suspense>
+              <HomeOurFoodCategoryPills />
               <Link href="/menu" className="btn-red">
                 {t("ourFood.cta")} <ChevronRight size={16} />
               </Link>
@@ -323,7 +334,7 @@ export default async function Home() {
             >
               <LazyImage
                 src={src}
-                alt={t("ourFood.mosaicAlt")}
+                alt={mosaicAlts[i] ?? t("ourFood.mosaicAlt")}
                 wrapperClassName="w-full h-full"
                 sizes={
                   i === 0
@@ -472,9 +483,7 @@ export default async function Home() {
         </div>
       </section>
 
-      <Suspense fallback={null}>
-        <HomeBestSellersSection />
-      </Suspense>
+      <HomeBestSellersSection />
 
       {/* ── WHOLESALE ─────────────────────────────── */}
       <section className="relative overflow-hidden bg-brand-teal-deep py-20 lg:py-28 text-white">
@@ -525,9 +534,7 @@ export default async function Home() {
               {t("wholesale.description")}
             </p>
             <div data-anim="up" style={delay(350)}>
-              <Suspense fallback={null}>
-                <HomeWholesaleCategoryPills />
-              </Suspense>
+              <HomeWholesaleCategoryPills />
               <Link href="/wholesale/landing-shop" className="btn-amber">
                 {t("wholesale.cta")} <ChevronRight size={16} />
               </Link>
@@ -584,6 +591,8 @@ export default async function Home() {
                 <img
                   src={logo.src}
                   alt={logo.alt}
+                  width={logo.width}
+                  height={logo.height}
                   loading="lazy"
                   decoding="async"
                   className={`w-auto object-contain ${logo.className}`}
@@ -595,9 +604,7 @@ export default async function Home() {
       </section>
 
       {/* ── NEWS ────────────────────────────────────────────────────────── */}
-      <Suspense fallback={null}>
-        <HomeNewsSection />
-      </Suspense>
+      <HomeNewsSection />
 
       {/* ── BECOME A PARTNER CTA ────────────────────────────────────────── */}
       <section className="bg-white px-4 pb-20 pt-4">
@@ -648,9 +655,7 @@ export default async function Home() {
       </section>
 
       {/* <GetApp /> */}
-      <Suspense fallback={null}>
-        <HomeFeaturedReviewsSection />
-      </Suspense>
+      <HomeFeaturedReviewsSection />
     </div>
   );
 }

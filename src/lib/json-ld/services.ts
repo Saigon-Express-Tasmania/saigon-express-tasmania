@@ -1,5 +1,5 @@
 import { absoluteUrl } from "@/lib/seo-metadata";
-import { ORGANIZATION_REF, schemaLanguage } from "./shared";
+import { publisherNode, schemaLanguage } from "./shared";
 
 type ServiceNodeInput = {
   /** Locale-less path of the service's landing page. */
@@ -29,7 +29,9 @@ export function buildServiceNode(input: ServiceNodeInput) {
     description: input.description,
     url,
     inLanguage: schemaLanguage(input.locale),
-    provider: ORGANIZATION_REF,
+    // A whole node, not a bare `@id`: the Organization is only described in
+    // full on the homepage, and a reference to it would not resolve here.
+    provider: publisherNode(),
     areaServed: [
       { "@type": "City", name: "Hobart" },
       { "@type": "State", name: "Tasmania" },

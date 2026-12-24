@@ -53,7 +53,7 @@ function PostCardBody({
             </span>
           )}
           {publishedLabel && post.publishedAt && (
-            <p className="text-xs font-semibold uppercase leading-snug tracking-wide text-brand-dark/55">
+            <p className="text-xs font-semibold uppercase leading-snug tracking-wide text-brand-dark/70">
               <time dateTime={post.publishedAt}>{publishedLabel}</time>
             </p>
           )}

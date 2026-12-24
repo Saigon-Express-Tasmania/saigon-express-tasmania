@@ -374,6 +374,7 @@ export default function Catering({
           alt={t("hero.titleLine1")}
           fill
           priority
+          fetchPriority="high"
           className="absolute inset-0 object-cover object-[75%] w-full h-full"
         />
         <div className="hero-wash absolute inset-0" />
@@ -455,7 +456,7 @@ export default function Catering({
                   <h3 className="font-serif text-brand-dark text-lg mb-1">
                     {item.title}
                   </h3>
-                  <p className="text-brand-dark/55 text-sm leading-relaxed">
+                  <p className="text-brand-dark/70 text-sm leading-relaxed">
                     {item.desc}
                   </p>
                 </div>
@@ -485,13 +486,13 @@ export default function Catering({
               <h2 className="font-serif text-brand-dark text-4xl">
                 {t("packs.title")}
               </h2>
-              <p className="text-brand-dark/55 mt-3 max-w-xl mx-auto text-sm">
+              <p className="text-brand-dark/70 mt-3 max-w-xl mx-auto text-sm">
                 {t("packs.description")}
               </p>
             </div>
             <div className="grid md:grid-cols-2 gap-6">
               {featuredPacks.length === 0 ? (
-                <div className="md:col-span-2 text-center text-sm text-brand-dark/55 py-8">
+                <div className="md:col-span-2 text-center text-sm text-brand-dark/70 py-8">
                   {t("packs.empty")}
                 </div>
               ) : (
@@ -587,7 +588,7 @@ export default function Catering({
             <h2 className="font-serif text-brand-dark text-4xl">
               {t("menu.title")}
             </h2>
-            <p className="text-brand-dark/55 mt-3 max-w-2xl mx-auto text-sm">
+            <p className="text-brand-dark/70 mt-3 max-w-2xl mx-auto text-sm">
               {t("menu.description")}
               {contactEmail ? (
                 <a
@@ -649,7 +650,7 @@ export default function Catering({
               <h2 className="font-serif text-brand-dark text-4xl md:text-5xl mb-4">
                 {t("form.title")}
               </h2>
-              <p className="text-brand-dark/55 leading-relaxed mb-6 text-sm">
+              <p className="text-brand-dark/70 leading-relaxed mb-6 text-sm">
                 {t("form.description")}
               </p>
               <div className="space-y-3 text-sm text-brand-dark/60">
@@ -706,7 +707,7 @@ export default function Catering({
                   <h3 className="font-serif text-2xl text-brand-dark mb-2">
                     {t("form.successTitle")}
                   </h3>
-                  <p className="text-brand-dark/55 text-sm">
+                  <p className="text-brand-dark/70 text-sm">
                     {t("form.successText")}
                   </p>
                 </div>
@@ -714,10 +715,15 @@ export default function Catering({
                 <form onSubmit={handleSubmit} className="space-y-4">
                   <div className="grid sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-bold text-brand-dark/60 uppercase tracking-wider mb-1.5">
+                      <label
+                        htmlFor="catering-enquiry-name"
+                        className="block text-xs font-bold text-brand-dark/70 uppercase tracking-wider mb-1.5"
+                      >
                         {t("form.inputName")}
                       </label>
                       <input
+                        id="catering-enquiry-name"
+                        autoComplete="name"
                         type="text"
                         required
                         value={form.contactName}
@@ -731,10 +737,15 @@ export default function Catering({
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-brand-dark/60 uppercase tracking-wider mb-1.5">
+                      <label
+                        htmlFor="catering-enquiry-org"
+                        className="block text-xs font-bold text-brand-dark/70 uppercase tracking-wider mb-1.5"
+                      >
                         {t("form.inputOrg")}
                       </label>
                       <input
+                        id="catering-enquiry-org"
+                        autoComplete="organization"
                         type="text"
                         value={form.businessName}
                         onChange={(e) =>
@@ -749,10 +760,15 @@ export default function Catering({
                   </div>
                   <div className="grid sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-bold text-brand-dark/60 uppercase tracking-wider mb-1.5">
+                      <label
+                        htmlFor="catering-enquiry-email"
+                        className="block text-xs font-bold text-brand-dark/70 uppercase tracking-wider mb-1.5"
+                      >
                         {t("form.inputEmail")}
                       </label>
                       <input
+                        id="catering-enquiry-email"
+                        autoComplete="email"
                         type="email"
                         required
                         value={form.email}
@@ -763,10 +779,15 @@ export default function Catering({
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-brand-dark/60 uppercase tracking-wider mb-1.5">
+                      <label
+                        htmlFor="catering-enquiry-phone"
+                        className="block text-xs font-bold text-brand-dark/70 uppercase tracking-wider mb-1.5"
+                      >
                         {t("form.inputPhone")}
                       </label>
                       <input
+                        id="catering-enquiry-phone"
+                        autoComplete="tel"
                         type="tel"
                         value={form.phone}
                         onChange={(e) =>
@@ -778,13 +799,17 @@ export default function Catering({
                   </div>
                   <div className="grid sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-bold text-brand-dark/60 uppercase tracking-wider mb-1.5">
+                      <label
+                        htmlFor="catering-enquiry-date"
+                        className="block text-xs font-bold text-brand-dark/70 uppercase tracking-wider mb-1.5"
+                      >
                         {t("form.inputDate")}
                         <span className="text-brand-red font-normal normal-case text-[10px]">
                           {t("form.inputDateNote")}
                         </span>
                       </label>
                       <input
+                        id="catering-enquiry-date"
                         type="date"
                         value={form.eventDate}
                         onChange={(e) =>
@@ -799,10 +824,14 @@ export default function Catering({
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-brand-dark/60 uppercase tracking-wider mb-1.5">
+                      <label
+                        htmlFor="catering-enquiry-guests"
+                        className="block text-xs font-bold text-brand-dark/70 uppercase tracking-wider mb-1.5"
+                      >
                         {t("form.inputGuests")}
                       </label>
                       <input
+                        id="catering-enquiry-guests"
                         type="number"
                         min="10"
                         value={form.guestCount}
@@ -814,10 +843,14 @@ export default function Catering({
                     </div>
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-brand-dark/60 uppercase tracking-wider mb-1.5">
+                    <label
+                      htmlFor="catering-enquiry-message"
+                      className="block text-xs font-bold text-brand-dark/70 uppercase tracking-wider mb-1.5"
+                    >
                       {t("form.inputMessage")}
                     </label>
                     <textarea
+                      id="catering-enquiry-message"
                       rows={4}
                       value={form.message}
                       onChange={(e) =>

@@ -1,4 +1,5 @@
 import JsonLd from "@/components/JsonLd";
+import PageMessages from "@/components/PageMessages";
 import { buildJobPostingNode } from "@/lib/json-ld/jobs";
 import { schemaGraph } from "@/lib/json-ld/shared";
 import { staticPageMetadata } from "@/lib/seo-metadata";
@@ -20,7 +21,9 @@ export default async function LocaleCareersPage({ params }: PageProps) {
   return (
     <>
       <JsonLd data={jobPostings.length > 0 ? schemaGraph(...jobPostings) : null} />
-      <Careers jobs={jobs} />
+      <PageMessages locale={locale} namespaces={["Careers", "Jobs"]}>
+        <Careers jobs={jobs} />
+      </PageMessages>
     </>
   );
 }

@@ -65,6 +65,7 @@ export default function CategorySelect({
 }: CategorySelectProps) {
   const styles = getCategoryNavVariantStyles(variant);
   const listboxId = useId();
+  const labelId = useId();
   const [open, setOpen] = useState(false);
 
   const barItems = useMemo(
@@ -102,6 +103,7 @@ export default function CategorySelect({
   return (
     <div className={cn("space-y-2", className)}>
       <span
+        id={labelId}
         className={cn(
           "block text-xs font-bold uppercase tracking-wider",
           styles.label,
@@ -114,6 +116,7 @@ export default function CategorySelect({
           <button
             type="button"
             role="combobox"
+            aria-labelledby={labelId}
             aria-expanded={open}
             aria-controls={listboxId}
             className={cn(

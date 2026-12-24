@@ -1,30 +1,93 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+} from "react";
 import type { FeaturedReview } from "@/types";
 import { useTranslations } from "next-intl";
+
+// ─── Shared icons ─────────────────────────────────────────────────────────────
+const STAR_ID = "review-star";
+const GOOGLE_ID = "review-google";
+
+/**
+ * The star and the Google "G" are drawn once here and reused with `<use>`.
+ * Every card shows five stars and a badge: inlining the paths in each card
+ * made this one section a third of the home page's HTML.
+ */
+function ReviewIconSprite() {
+  return (
+    <svg aria-hidden="true" className="absolute h-0 w-0 overflow-hidden">
+      <symbol id={STAR_ID} viewBox="0 0 20 20">
+        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+      </symbol>
+      <symbol id={GOOGLE_ID} viewBox="0 0 24 24">
+        <path
+          fill="#4285F4"
+          d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+        />
+        <path
+          fill="#34A853"
+          d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+        />
+        <path
+          fill="#FBBC05"
+          d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+        />
+        <path
+          fill="#EA4335"
+          d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+        />
+      </symbol>
+    </svg>
+  );
+}
+
+function GoogleIcon({
+  className,
+  label,
+}: {
+  className: string;
+  label?: string;
+}) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}
+    >
+      <use href={`#${GOOGLE_ID}`} />
+    </svg>
+  );
+}
 
 // ─── Star Rating ──────────────────────────────────────────────────────────────
 function StarRating({ rating, max = 5 }: { rating: number; max?: number }) {
   return (
-    <div
-      className="flex gap-0.5"
+    <svg
+      viewBox={`0 0 ${max * 18 - 2} 16`}
+      className="h-4 w-auto"
       role="img"
       aria-label={`${rating} out of ${max} stars`}
     >
       {Array.from({ length: max }).map((_, i) => (
-        <svg
+        <use
           key={i}
-          viewBox="0 0 20 20"
+          href={`#${STAR_ID}`}
+          x={i * 18}
+          width={16}
+          height={16}
           fill={i < rating ? "currentColor" : "none"}
           stroke="currentColor"
           strokeWidth={i < rating ? 0 : 1.5}
-          className={`w-4 h-4 ${i < rating ? "text-brand-amber" : "text-brand-dark/25"}`}
-        >
-          <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-        </svg>
+          className={i < rating ? "text-brand-amber" : "text-brand-dark/25"}
+        />
       ))}
-    </div>
+    </svg>
   );
 }
 
@@ -108,34 +171,14 @@ function ReviewCard({
             {reviewerName}
           </p>
           {location && (
-            <p className="text-brand-dark/55 text-xs mt-0.5 truncate">{location}</p>
+            <p className="text-brand-dark/70 text-xs mt-0.5 truncate">{location}</p>
           )}
         </div>
         {/* Google G badge */}
-        <div className="ml-auto flex-shrink-0">
-          <svg
-            viewBox="0 0 24 24"
-            className="w-5 h-5"
-            aria-label="Google Review"
-          >
-            <path
-              fill="#4285F4"
-              d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-            />
-            <path
-              fill="#34A853"
-              d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-            />
-            <path
-              fill="#FBBC05"
-              d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-            />
-            <path
-              fill="#EA4335"
-              d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-            />
-          </svg>
-        </div>
+        <GoogleIcon
+          className="ml-auto h-5 w-5 flex-shrink-0"
+          label="Google Review"
+        />
       </div>
 
       {/* Star rating */}
@@ -154,58 +197,84 @@ type ReviewsSectionProps = {
   reviews: FeaturedReview[];
 };
 
+const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+
+function subscribeToReducedMotion(onChange: () => void) {
+  const query = window.matchMedia(REDUCED_MOTION_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
 export default function ReviewsSection({ reviews }: ReviewsSectionProps) {
   const t = useTranslations("ReviewCard");
 
+  const sectionRef = useRef<HTMLElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
-  const animRef = useRef<number>(0);
-  const posRef = useRef<number>(0);
-  const [isPaused, setIsPaused] = useState(false);
+  const pausedRef = useRef(false);
+  // The OS "reduce motion" setting leaves the track static.
+  const motionAllowed = useSyncExternalStore(
+    subscribeToReducedMotion,
+    () => !window.matchMedia(REDUCED_MOTION_QUERY).matches,
+    () => true,
+  );
+  // The server sends each review once. The second copy that makes the strip
+  // loop is added in the browser, and only once the strip is about to scroll
+  // into view: it sits at the bottom of the page, and building it while the
+  // page loads kept the browser busy for nothing.
+  const [isNearViewport, setIsNearViewport] = useState(false);
+  const isLooping = motionAllowed && isNearViewport && reviews.length > 0;
 
-  // Duplicate reviews for seamless infinite scroll
-  const displayReviews =
-    reviews && reviews.length > 0 ? [...reviews, ...reviews] : [];
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section || isNearViewport) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) setIsNearViewport(true);
+      },
+      { rootMargin: "600px 0px" },
+    );
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, [isNearViewport]);
 
   useEffect(() => {
     const track = trackRef.current;
-    if (!track || displayReviews.length === 0) return;
+    if (!track || !isLooping) return;
 
     const SPEED = 0.4; // px per frame
+    let position = 0;
+    let frame = 0;
 
-    // Respect the OS "reduce motion" setting: leave the track static.
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-    // ✅ FIX: Calculate width ONCE outside of the loop
+    // Read the width once, not on every frame.
     let halfWidth = track.scrollWidth / 2;
 
     // Only animate while the carousel is on screen, so the loop does not
     // run every frame for the whole time the page is open.
     let isVisible = false;
-    const visibilityObserver = new IntersectionObserver(([entry]) => {
-      const nowVisible = entry.isIntersecting;
-      if (nowVisible && !isVisible) {
-        animRef.current = requestAnimationFrame(animate);
-      }
-      isVisible = nowVisible;
-    });
 
     const animate = () => {
       if (!isVisible) return;
-      if (!isPaused) {
-        posRef.current += SPEED;
-
-        // ✅ FIX: Use the cached variable instead of reading the DOM
-        if (posRef.current >= halfWidth) {
-          posRef.current = 0;
+      if (!pausedRef.current) {
+        position += SPEED;
+        if (position >= halfWidth) {
+          position = 0;
         }
-        track.style.transform = `translateX(-${posRef.current}px)`;
+        track.style.transform = `translateX(-${position}px)`;
       }
-      animRef.current = requestAnimationFrame(animate);
+      frame = requestAnimationFrame(animate);
     };
 
+    const visibilityObserver = new IntersectionObserver(([entry]) => {
+      const nowVisible = entry.isIntersecting;
+      if (nowVisible && !isVisible) {
+        isVisible = true;
+        frame = requestAnimationFrame(animate);
+      }
+      isVisible = nowVisible;
+    });
     visibilityObserver.observe(track);
 
-    // ✅ FIX: Update the cached width only if the browser window resizes
     const handleResize = () => {
       halfWidth = track.scrollWidth / 2;
     };
@@ -213,23 +282,41 @@ export default function ReviewsSection({ reviews }: ReviewsSectionProps) {
 
     return () => {
       visibilityObserver.disconnect();
-      cancelAnimationFrame(animRef.current);
+      cancelAnimationFrame(frame);
       window.removeEventListener("resize", handleResize);
     };
-  }, [displayReviews.length, isPaused]);
+  }, [isLooping, reviews.length]);
+
+  const setPaused = (paused: boolean) => {
+    pausedRef.current = paused;
+  };
 
   const avgRating =
-    reviews && reviews.length > 0
+    reviews.length > 0
       ? (
-          reviews.reduce(
-            (s: number, r: { rating: number }) => s + r.rating,
-            0,
-          ) / reviews.length
+          reviews.reduce((sum, review) => sum + review.rating, 0) /
+          reviews.length
         ).toFixed(1)
       : "5.0";
 
+  const renderCards = (copy: "first" | "repeat") =>
+    reviews.map((review) => (
+      <ReviewCard
+        key={`${copy}-${review.id}`}
+        reviewerName={review.reviewerName}
+        reviewerPicture={review.reviewerPicture}
+        rating={review.rating}
+        reviewText={review.reviewText}
+        location={review.location ?? null}
+      />
+    ));
+
   return (
-    <section className="relative py-20 lg:py-24 bg-brand-blush overflow-hidden">
+    <section
+      ref={sectionRef}
+      className="relative py-20 lg:py-24 bg-brand-blush overflow-hidden"
+    >
+      <ReviewIconSprite />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-12 text-center">
         {/* Eyebrow */}
         <p data-anim="up" className="section-label mb-4">
@@ -253,20 +340,20 @@ export default function ReviewsSection({ reviews }: ReviewsSectionProps) {
         >
           <StarRating rating={5} />
           <span className="text-brand-dark font-bold text-lg">{avgRating}</span>
-          <span className="text-brand-dark/60 text-sm">
-            · {reviews?.length ?? 0} verified reviews
+          <span className="text-brand-dark/70 text-sm">
+            · {reviews.length} verified reviews
           </span>
         </div>
       </div>
 
       {/* Scrolling carousel */}
-      {displayReviews.length > 0 ? (
+      {reviews.length > 0 ? (
         <div
           className="relative"
-          onMouseEnter={() => setIsPaused(true)}
-          onMouseLeave={() => setIsPaused(false)}
-          onTouchStart={() => setIsPaused(true)}
-          onTouchEnd={() => setIsPaused(false)}
+          onMouseEnter={() => setPaused(true)}
+          onMouseLeave={() => setPaused(false)}
+          onTouchStart={() => setPaused(true)}
+          onTouchEnd={() => setPaused(false)}
         >
           {/* Left fade */}
           <div className="absolute left-0 top-0 bottom-0 w-24 bg-gradient-to-r from-brand-blush to-transparent z-10 pointer-events-none" />
@@ -279,41 +366,21 @@ export default function ReviewsSection({ reviews }: ReviewsSectionProps) {
               className="flex will-change-transform"
               style={{ width: "max-content" }}
             >
-              {displayReviews.map((review, idx) => (
-                <ReviewCard
-                  key={`${review.id}-${idx}`}
-                  reviewerName={review.reviewerName}
-                  reviewerPicture={review.reviewerPicture}
-                  rating={review.rating}
-                  reviewText={review.reviewText}
-                  location={review.location ?? null}
-                />
-              ))}
+              {renderCards("first")}
+              {isLooping ? (
+                // Decoration: the same reviews again, so screen readers skip it.
+                <div className="flex" aria-hidden="true">
+                  {renderCards("repeat")}
+                </div>
+              ) : null}
             </div>
           </div>
         </div>
       ) : null}
 
       {/* Trust badge */}
-      <div className="flex items-center justify-center gap-2 mt-10 text-brand-dark/55 text-xs">
-        <svg viewBox="0 0 24 24" className="w-4 h-4" aria-hidden="true">
-          <path
-            fill="#4285F4"
-            d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-          />
-          <path
-            fill="#34A853"
-            d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-          />
-          <path
-            fill="#FBBC05"
-            d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-          />
-          <path
-            fill="#EA4335"
-            d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-          />
-        </svg>
+      <div className="flex items-center justify-center gap-2 mt-10 text-brand-dark/70 text-xs">
+        <GoogleIcon className="w-4 h-4" />
         <span>{t("powered")}</span>
       </div>
     </section>

@@ -1,5 +1,6 @@
 import type { MenuItem } from "@/contexts/CartContext";
 import { menuItemDetailPath } from "@/lib/menu-item-routes";
+import { buildProductCatalogQuery } from "@/lib/product-catalog-page";
 import { absoluteUrl, toMetaDescription } from "@/lib/seo-metadata";
 import type { FoodContent } from "@/types/FoodContent";
 import type { SiteCategory } from "@/types";
@@ -89,29 +90,64 @@ export function buildMenuItemNode(
   };
 }
 
+type MenuSectionCategory = Pick<SiteCategory, "id" | "name" | "description">;
+
+/** One category and its dishes; `null` when the category has none. */
+function buildMenuSectionNode(
+  items: MenuItem[],
+  category: MenuSectionCategory,
+  locale: string,
+) {
+  const sectionItems = items.filter(
+    (item) =>
+      item.categoryId === category.id ||
+      (item.categoryIds ?? []).includes(category.id),
+  );
+  if (sectionItems.length === 0) return null;
+
+  const description = category.description?.trim();
+  return {
+    "@type": "MenuSection",
+    name: category.name,
+    ...(description ? { description } : {}),
+    hasMenuItem: sectionItems.map((item) => buildMenuItemNode(item, locale)),
+  };
+}
+
+/**
+ * One category on its own page (`/menu?category=Pho`): the section with every
+ * dish in it, as part of the menu. The address is the page's canonical one.
+ */
+export function buildMenuCategoryNode(
+  items: MenuItem[],
+  category: MenuSectionCategory & Pick<SiteCategory, "alias">,
+  locale: string,
+) {
+  const section = buildMenuSectionNode(items, category, locale);
+  if (!section) return null;
+
+  const url = absoluteUrl(
+    "/menu",
+    locale,
+    `?${buildProductCatalogQuery({ categoryAlias: category.alias })}`,
+  );
+  return {
+    ...section,
+    "@id": `${url}#menu-section`,
+    url,
+    inLanguage: schemaLanguage(locale),
+    isPartOf: menuReference(locale),
+  };
+}
+
 /** The whole menu, grouped by category, for the `/menu` page. */
 export function buildMenuNode(
   items: MenuItem[],
-  categories: Pick<SiteCategory, "id" | "name" | "description">[],
+  categories: MenuSectionCategory[],
   locale: string,
 ) {
   const sections = categories
-    .map((category) => {
-      const sectionItems = items.filter(
-        (item) =>
-          item.categoryId === category.id ||
-          (item.categoryIds ?? []).includes(category.id),
-      );
-      if (sectionItems.length === 0) return null;
-
-      const description = category.description?.trim();
-      return {
-        "@type": "MenuSection",
-        name: category.name,
-        ...(description ? { description } : {}),
-        hasMenuItem: sectionItems.map((item) => buildMenuItemNode(item, locale)),
-      };
-    })
+    .map((category) => buildMenuSectionNode(items, category, locale))
     .filter((section) => section !== null);
 
   return {

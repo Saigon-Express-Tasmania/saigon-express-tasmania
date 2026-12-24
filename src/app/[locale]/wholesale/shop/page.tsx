@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import PageMessages from "@/components/PageMessages";
 import WholesaleShop from "@/views/WholesaleShop";
 import { getPopulatedCategoryIdsByProductType } from "@/lib/supabase/product-categories";
 import { loadWholesaleCatalogPageData } from "@/lib/wholesale-page";
@@ -48,21 +49,23 @@ export default async function LocaleWholesaleShopPage({
       PRODUCT_CATALOG_PAGE_SIZE,
     );
     return (
-      <Suspense fallback={null}>
-        <WholesaleShop
-          products={[]}
-          inventory={[]}
-          categoriesContent={categoriesContent}
-          categoryGroups={categoryGroups}
-          barCategories={resolved.barCategories}
-          activeCategoryId={null}
-          page={empty.page}
-          pageSize={empty.pageSize}
-          totalCount={empty.totalCount}
-          totalPages={empty.totalPages}
-          initialSearch={resolved.search}
-        />
-      </Suspense>
+      <PageMessages locale={locale} namespaces={["WholesaleShop"]}>
+        <Suspense fallback={null}>
+          <WholesaleShop
+            products={[]}
+            inventory={[]}
+            categoriesContent={categoriesContent}
+            categoryGroups={categoryGroups}
+            barCategories={resolved.barCategories}
+            activeCategoryId={null}
+            page={empty.page}
+            pageSize={empty.pageSize}
+            totalCount={empty.totalCount}
+            totalPages={empty.totalPages}
+            initialSearch={resolved.search}
+          />
+        </Suspense>
+      </PageMessages>
     );
   }
 
@@ -72,20 +75,22 @@ export default async function LocaleWholesaleShopPage({
   });
 
   return (
-    <Suspense fallback={null}>
-      <WholesaleShop
-        products={data.products}
-        inventory={data.inventory}
-        categoriesContent={data.categoriesContent}
-        categoryGroups={data.categoryGroups}
-        barCategories={resolved.barCategories}
-        activeCategoryId={resolved.category?.id ?? null}
-        page={data.page}
-        pageSize={data.pageSize}
-        totalCount={data.totalCount}
-        totalPages={data.totalPages}
-        initialSearch={resolved.search}
-      />
-    </Suspense>
+    <PageMessages locale={locale} namespaces={["WholesaleShop"]}>
+      <Suspense fallback={null}>
+        <WholesaleShop
+          products={data.products}
+          inventory={data.inventory}
+          categoriesContent={data.categoriesContent}
+          categoryGroups={data.categoryGroups}
+          barCategories={resolved.barCategories}
+          activeCategoryId={resolved.category?.id ?? null}
+          page={data.page}
+          pageSize={data.pageSize}
+          totalCount={data.totalCount}
+          totalPages={data.totalPages}
+          initialSearch={resolved.search}
+        />
+      </Suspense>
+    </PageMessages>
   );
 }

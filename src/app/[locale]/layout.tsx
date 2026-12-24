@@ -10,6 +10,7 @@ import NavigationProgress from "@/components/NavigationProgress";
 import SiteChromeProvidersLoader from "@/components/SiteChromeProvidersLoader";
 import VisitAttribution from "@/components/VisitAttribution";
 import { DEFAULT_TIME_ZONE } from "@/config/localize";
+import { sharedClientMessages } from "@/i18n/client-messages";
 import { routing } from "@/i18n/routing";
 import { siteMetadata } from "@/lib/seo-metadata";
 
@@ -44,7 +45,8 @@ export default async function LocaleLayout({
   }
 
   setRequestLocale(locale);
-  const messages = await getMessages();
+  // Page-specific copy is added by each page: see i18n/client-messages.ts.
+  const messages = sharedClientMessages(await getMessages());
 
   return (
     <html

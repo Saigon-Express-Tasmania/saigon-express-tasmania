@@ -423,6 +423,22 @@ export default function CategorySidebar({
                       })}
                     </ul>
                   </AccordionContent>
+                  {getCategoryHref && openGroup !== groupKey ? (
+                    // A closed group's content is not in the page at all
+                    // (Radix only mounts the open one), which left search
+                    // engines without a link to most categories. This keeps
+                    // the same links in the HTML, hidden like the group is.
+                    <ul hidden>
+                      {item.categories.map((category) => {
+                        const href = getCategoryHref(category.id);
+                        return href ? (
+                          <li key={category.id}>
+                            <a href={href}>{category.name}</a>
+                          </li>
+                        ) : null;
+                      })}
+                    </ul>
+                  ) : null}
                 </AccordionItem>
               );
             })}

@@ -251,6 +251,8 @@ function InteractiveTimeline() {
             <button
               onClick={() => handleSelect(Math.max(0, activeIdx - 1))}
               disabled={activeIdx === 0}
+              // Empty at the first year: nothing to announce.
+              aria-hidden={activeIdx === 0}
               className="flex items-center gap-2 text-sm font-medium text-brand-dark/60 hover:text-brand-red disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
             >
               <ArrowRight size={16} className="rotate-180" />
@@ -259,10 +261,12 @@ function InteractiveTimeline() {
 
             {/* Dot indicators */}
             <div className="flex gap-2">
-              {timelineItems.map((_, i) => (
+              {timelineItems.map((item, i) => (
                 <button
                   key={i}
                   onClick={() => handleSelect(i)}
+                  aria-label={`${item.year}: ${item.title}`}
+                  aria-current={i === activeIdx}
                   className={`w-2 h-2 rounded-full transition-all duration-300 ${
                     i === activeIdx
                       ? "bg-brand-red w-6"
@@ -277,6 +281,7 @@ function InteractiveTimeline() {
                 handleSelect(Math.min(timelineItems.length - 1, activeIdx + 1))
               }
               disabled={activeIdx === timelineItems.length - 1}
+              aria-hidden={activeIdx === timelineItems.length - 1}
               className="flex items-center gap-2 text-sm font-medium text-brand-dark/60 hover:text-brand-red disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
             >
               {activeIdx < timelineItems.length - 1

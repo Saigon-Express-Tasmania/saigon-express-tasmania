@@ -1,5 +1,24 @@
-@import "tailwindcss";
+/*
+ * Tailwind only reads the website's own code (`src/`). Left to detect sources
+ * by itself it scans the whole repository, and every class used by the admin
+ * app, the scripts and the SQL migrations ended up in the stylesheet that each
+ * visitor downloads.
+ */
+@import "tailwindcss" source("../");
 @import "tw-animate-css";
+
+/* A few translations carry class names (the wholesale pricing tiers' colours). */
+@source "../../messages";
+
+/*
+ * Badge colours are typed into the admin as class names and stored in the
+ * database (`products.tag_bg`, `job_listings.badge_color`), so they appear in
+ * no source file. These are the ones in use, plus the brand colours and the
+ * usual palette for new badges.
+ */
+@source inline("bg-primary bg-black bg-brand-dark/70");
+@source inline("bg-brand-{red,red-deep,amber,gold,green,green-deep,lime,teal,teal-deep,plum,plum-deep,dark}");
+@source inline("bg-{red,orange,amber,yellow,lime,green,emerald,teal,cyan,sky,blue,indigo,violet,purple,fuchsia,pink,rose,slate,gray,zinc,neutral,stone}-{500,600,700,800}");
 
 @custom-variant dark (&:is(.dark *));
 

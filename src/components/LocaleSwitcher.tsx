@@ -54,7 +54,9 @@ export default function LocaleSwitcher({
                 href={getPathname({ locale, href: pathname })}
                 hrefLang={locale}
                 lang={locale}
-                aria-label={t("switchTo", { language: t(locale) })}
+                // Starts with the visible text ("VI"), so voice control and
+                // screen readers agree on what the link is called.
+                aria-label={`${locale.toUpperCase()}: ${t("switchTo", { language: t(locale) })}`}
                 title={t(locale)}
                 className={cn(
                   "opacity-70 transition-opacity hover:opacity-100",

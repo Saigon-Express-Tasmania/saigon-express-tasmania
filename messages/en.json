@@ -298,7 +298,14 @@
         "Broken Rice"
       ],
       "cta": "Want to Try Our Food?",
-      "mosaicAlt": "Saigon Express food"
+      "mosaicAlt": "Saigon Express food",
+      "mosaicAlts": [
+        "Chef tossing a flaming wok in the Saigon Express kitchen",
+        "Bánh mì with pork, pickled carrot, cucumber and coriander",
+        "Bowl of beef pho with rice noodles and fresh herbs",
+        "Bún vermicelli noodle salad with grilled meat, herbs and lime",
+        "Vietnamese chicken and prawn salad with prawn crackers"
+      ]
     },
     "catering": {
       "label": "CATERING",

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import PageMessages from "@/components/PageMessages";
 import {
   fetchOrderByTrackingToken,
   formatTrackedOrderId,
@@ -53,14 +54,16 @@ export default async function LocaleOrderTrackingDetailsPage({
   const customizationsCatalog = await getProductCustomizationsCatalog();
 
   return (
-    <Suspense fallback={null}>
-      <OrderTrackingDetails
-        order={order}
-        trackingToken={trackingToken}
-        pickupStore={pickupStore}
-        invoiceCreatorStore={invoiceCreatorStore}
-        customizationsCatalog={customizationsCatalog}
-      />
-    </Suspense>
+    <PageMessages locale={locale} namespaces={["OrderTrackingDetails"]}>
+      <Suspense fallback={null}>
+        <OrderTrackingDetails
+          order={order}
+          trackingToken={trackingToken}
+          pickupStore={pickupStore}
+          invoiceCreatorStore={invoiceCreatorStore}
+          customizationsCatalog={customizationsCatalog}
+        />
+      </Suspense>
+    </PageMessages>
   );
 }

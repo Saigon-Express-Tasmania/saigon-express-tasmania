@@ -207,6 +207,10 @@ export default function Menu({
     allLabel,
     categoriesContent,
   );
+  // On a category page ("/menu?category=Pho") the category name is the main
+  // heading, so each of those pages has its own <h1>; the hero line above it
+  // is then a paragraph styled the same. Dish names are <h2> either way.
+  const HeroHeading = displayCategoryId != null ? "p" : "h1";
 
   const filtered = useMemo(
     () => moveZeroSortOrderToEnd(menuItems ?? [], (item) => item.sortOrder),
@@ -267,15 +271,16 @@ export default function Menu({
           alt={t("hero.heading")}
           fill
           priority
+          fetchPriority="high"
           className="absolute inset-0 object-cover w-full h-full object-[70%_35%]"
         />
         <div className="hero-wash absolute inset-0" />
         <div className="w-full mx-auto px-6 lg:px-16 gap-10 pb-8 md:pb-12 lg:pb-16">
           <div className="relative z-10 h-full flex flex-col items-start justify-center px-6 lg:px-20 max-w-[1280px] md:max-w-3xl mx-auto md: ml-4 lg:ml-12 xl:ml-20">
             <p className="hero-eyebrow mb-4">{t("hero.eyebrow")}</p>
-            <h1 className="font-serif text-white text-4xl md:text-5xl lg:text-6xl leading-[1.05] mb-4">
+            <HeroHeading className="font-serif font-medium tracking-[-0.02em] text-balance text-white text-4xl md:text-5xl lg:text-6xl leading-[1.05] mb-4">
               {t("hero.heading")}
-            </h1>
+            </HeroHeading>
             <p className="text-white/85 text-base md:text-lg leading-relaxed mb-8">
               {t("hero.subheading")}
             </p>
@@ -390,11 +395,11 @@ export default function Menu({
             id={getCategorySectionId(displayCategoryId)}
             className="scroll-mt-24 mb-6"
           >
-            <h2 className="font-serif text-brand-dark text-3xl mb-3 pb-3 border-b border-brand-dark/10">
+            <h1 className="font-serif text-brand-dark text-3xl mb-3 pb-3 border-b border-brand-dark/10">
               {displayCategoryLabel}
-            </h2>
+            </h1>
             {activeCategoryDescription ? (
-              <p className="text-sm leading-relaxed text-brand-dark/55">
+              <p className="text-sm leading-relaxed text-brand-dark/70">
                 {activeCategoryDescription}
               </p>
             ) : null}
@@ -508,11 +513,11 @@ export default function Menu({
                     <p className="text-[10px] font-bold text-brand-green uppercase tracking-widest mb-1">
                       {item.category}
                     </p>
-                    <h3 className="font-serif text-brand-dark text-lg leading-snug mb-1 group-hover:text-brand-red transition-colors">
+                    <h2 className="font-serif text-brand-dark text-lg leading-snug mb-1 group-hover:text-brand-red transition-colors">
                       {item.name}
-                    </h3>
+                    </h2>
                     {item.description && (
-                      <p className="text-xs text-brand-dark/50 line-clamp-2 leading-relaxed">
+                      <p className="text-xs text-brand-dark/70 line-clamp-2 leading-relaxed">
                         {item.description}
                       </p>
                     )}

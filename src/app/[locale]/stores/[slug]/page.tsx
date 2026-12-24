@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import JsonLd from "@/components/JsonLd";
 import OpenGraphTags from "@/components/OpenGraphTags";
+import PageMessages from "@/components/PageMessages";
 import { resolvePickupStoreMapEmbedUrl } from "@/lib/google-maps-embed";
 import {
   buildPostalAddress,
@@ -133,15 +134,17 @@ export default async function LocaleStorePage({ params }: PageProps) {
           "business:contact_data:website": absoluteUrl(info.path, locale),
         }}
       />
-      <StoreDetail
-        store={store}
-        info={info}
-        hours={storeWeeklyHours(store.hours)}
-        mapEmbedUrl={resolvePickupStoreMapEmbedUrl(store)}
-        directionsUrl={storeDirectionsUrl(store)}
-        menuCategories={menuCategories}
-        otherStores={otherStores}
-      />
+      <PageMessages locale={locale} namespaces={["StorePage"]}>
+        <StoreDetail
+          store={store}
+          info={info}
+          hours={storeWeeklyHours(store.hours)}
+          mapEmbedUrl={resolvePickupStoreMapEmbedUrl(store)}
+          directionsUrl={storeDirectionsUrl(store)}
+          menuCategories={menuCategories}
+          otherStores={otherStores}
+        />
+      </PageMessages>
     </>
   );
 }

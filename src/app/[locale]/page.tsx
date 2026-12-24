@@ -1,4 +1,3 @@
-import { Suspense } from "react";
 import { setRequestLocale } from "next-intl/server";
 import HomeJsonLdLoader from "@/components/home/HomeJsonLdLoader";
 import Home from "@/views/Home";
@@ -19,9 +18,7 @@ export default async function LocaleHomePage({ params }: LocaleHomePageProps) {
 
   return (
     <>
-      <Suspense fallback={null}>
-        <HomeJsonLdLoader locale={locale} />
-      </Suspense>
+      <HomeJsonLdLoader locale={locale} />
       <Home />
     </>
   );

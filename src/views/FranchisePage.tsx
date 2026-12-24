@@ -564,6 +564,7 @@ export default function FranchisePage() {
             alt="Franchise with Saigon Express Tasmania"
             fill
             priority
+            fetchPriority="high"
             className="absolute inset-0 object-cover w-full h-full"
           />
           <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/50 to-black/80" />

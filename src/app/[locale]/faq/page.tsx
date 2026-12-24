@@ -1,5 +1,6 @@
 import { getMessages } from "next-intl/server";
 import JsonLd from "@/components/JsonLd";
+import PageMessages from "@/components/PageMessages";
 import { buildFaqPageNode, type FaqCategoryMessages } from "@/lib/json-ld/faq";
 import { SCHEMA_CONTEXT, schemaLanguage } from "@/lib/json-ld/shared";
 import { absoluteUrl, staticPageMetadata } from "@/lib/seo-metadata";
@@ -26,7 +27,9 @@ export default async function LocaleFaqPage({ params }: PageProps) {
   return (
     <>
       <JsonLd data={faqPage ? { "@context": SCHEMA_CONTEXT, ...faqPage } : null} />
-      <FAQ />
+      <PageMessages locale={locale} namespaces={["FAQ"]}>
+        <FAQ />
+      </PageMessages>
     </>
   );
 }

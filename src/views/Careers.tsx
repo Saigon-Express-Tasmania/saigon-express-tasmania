@@ -42,6 +42,7 @@ export default function Careers({ jobs }: { jobs: JobListing[] }) {
             alt={t("hero.titleLine1")}
             fill
             priority
+            fetchPriority="high"
             className="absolute inset-0 object-cover object-[50%_45%] w-full h-full"
           />
         <div className="absolute inset-0 bg-gradient-to-t from-brand-plum-deep/90 via-brand-plum/55 to-brand-plum-deep/35" />

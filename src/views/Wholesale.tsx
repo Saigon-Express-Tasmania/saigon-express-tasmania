@@ -187,6 +187,7 @@ export default function Wholesale({
           alt={t("hero.heading")}
           fill
           priority
+          fetchPriority="high"
           className="absolute inset-0 object-cover w-full h-full"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-brand-teal-deep/95 via-brand-teal-deep/70 to-transparent" />

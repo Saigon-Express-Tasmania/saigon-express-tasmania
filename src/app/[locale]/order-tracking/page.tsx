@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import PageMessages from "@/components/PageMessages";
 import { getSeoTranslations } from "@/lib/seo-metadata";
 import OrderTrackingFront from "@/views/OrderTrackingFront";
 
@@ -16,10 +17,17 @@ export async function generateMetadata({
   };
 }
 
-export default function LocaleOrderTrackingPage() {
+export default async function LocaleOrderTrackingPage({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
   return (
-    <Suspense fallback={null}>
-      <OrderTrackingFront />
-    </Suspense>
+    <PageMessages locale={locale} namespaces={["OrderTrackingFront"]}>
+      <Suspense fallback={null}>
+        <OrderTrackingFront />
+      </Suspense>
+    </PageMessages>
   );
 }

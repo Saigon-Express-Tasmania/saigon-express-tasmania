@@ -1,4 +1,3 @@
-import { Suspense } from "react";
 import JsonLd from "@/components/JsonLd";
 import { ProductCustomizationsProvider } from "@/contexts/ProductCustomizationsContext";
 import { getCategoryCatalogByKind } from "@/lib/supabase/categories";
@@ -16,7 +15,7 @@ import {
   type ShopCatalogSearchParams,
 } from "@/lib/shop-catalog-page";
 import { catalogPageMetadata } from "@/lib/seo-catalog-metadata";
-import { buildMenuNode } from "@/lib/json-ld/menu";
+import { buildMenuCategoryNode, buildMenuNode } from "@/lib/json-ld/menu";
 import { SCHEMA_CONTEXT } from "@/lib/json-ld/shared";
 import Menu from "@/views/Menu";
 
@@ -65,19 +64,15 @@ export default async function LocaleMenuPage({
     locale,
   });
 
-  // The complete menu as structured data, on the canonical `/menu` URL only
-  // (not on category, paginated or search variants).
-  const isCanonicalMenu =
-    !resolved.empty &&
-    resolved.category == null &&
-    productPage.page === 1 &&
-    !resolved.search;
-  const menuJsonLd = isCanonicalMenu
-    ? {
-        "@context": SCHEMA_CONTEXT,
-        ...buildMenuNode(await getMenuItems(), resolved.barCategories, locale),
-      }
-    : null;
+  // Structured data on first, unsearched pages only: the complete menu on
+  // `/menu`, and one category with all its dishes on `/menu?category=…`.
+  let menuJsonLd: object | null = null;
+  if (!resolved.empty && productPage.page === 1 && !resolved.search) {
+    const node = resolved.category
+      ? buildMenuCategoryNode(await getMenuItems(), resolved.category, locale)
+      : buildMenuNode(await getMenuItems(), resolved.barCategories, locale);
+    menuJsonLd = node ? { "@context": SCHEMA_CONTEXT, ...node } : null;
+  }
 
   return (
     <ProductCustomizationsProvider
@@ -85,23 +80,21 @@ export default async function LocaleMenuPage({
       categories={categoriesContent}
     >
       <JsonLd data={menuJsonLd} />
-      <Suspense fallback={null}>
-        <Menu
-          menuItems={productPage.items}
-          storeLocations={storeLocations}
-          categoriesContent={categoriesContent}
-          categoryGroups={categoryGroups}
-          barCategories={resolved.barCategories}
-          activeCategoryId={
-            resolved.empty ? null : (resolved.category?.id ?? null)
-          }
-          page={productPage.page}
-          pageSize={productPage.pageSize}
-          totalCount={productPage.totalCount}
-          totalPages={productPage.totalPages}
-          initialSearch={resolved.search}
-        />
-      </Suspense>
+      <Menu
+        menuItems={productPage.items}
+        storeLocations={storeLocations}
+        categoriesContent={categoriesContent}
+        categoryGroups={categoryGroups}
+        barCategories={resolved.barCategories}
+        activeCategoryId={
+          resolved.empty ? null : (resolved.category?.id ?? null)
+        }
+        page={productPage.page}
+        pageSize={productPage.pageSize}
+        totalCount={productPage.totalCount}
+        totalPages={productPage.totalPages}
+        initialSearch={resolved.search}
+      />
     </ProductCustomizationsProvider>
   );
 }

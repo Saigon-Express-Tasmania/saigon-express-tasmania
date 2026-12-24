@@ -11,8 +11,9 @@ import {
   storeDirectionsUrl,
   storePageInfo,
 } from "@/lib/store-pages";
+import type { MenuItem } from "@/contexts/CartContext";
 import type { StoreLocation } from "@/types";
-import { menuReference } from "./menu";
+import { buildMenuItemNode, menuReference } from "./menu";
 import {
   ORG_ID,
   WEBSITE_ID,
@@ -31,6 +32,8 @@ export type HomeJsonLdOptions = {
   locale?: string;
   /** Admin-editable site settings (`settings` table). */
   settings?: Record<string, string>;
+  /** The best sellers section as the page shows it: its heading and dishes. */
+  bestSellers?: { name: string; items: MenuItem[] };
 };
 
 function setting(
@@ -353,13 +356,39 @@ export function buildRestaurantNode(location: StoreLocation, locale = "en") {
   };
 }
 
+/**
+ * The homepage's best sellers as a list of dishes, each with its own page,
+ * photo and description: the signature dishes, named for search engines.
+ */
+function buildBestSellersNode(
+  bestSellers: HomeJsonLdOptions["bestSellers"],
+  locale: string,
+) {
+  if (!bestSellers || bestSellers.items.length === 0) return null;
+
+  // "https://…/#best-sellers" in English, "https://…/vi#best-sellers" in Vietnamese.
+  const home = absoluteUrl("/", locale);
+  return {
+    "@type": "ItemList",
+    "@id": `${home === SITE_ORIGIN ? `${home}/` : home}#best-sellers`,
+    name: `${SEO_SITE_NAME}: ${bestSellers.name}`,
+    numberOfItems: bestSellers.items.length,
+    itemListElement: bestSellers.items.map((item, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      item: buildMenuItemNode(item, locale),
+    })),
+  };
+}
+
 export function buildHomeJsonLd(
   storeLocations: StoreLocation[],
-  { locale = "en", settings }: HomeJsonLdOptions = {},
+  { locale = "en", settings, bestSellers }: HomeJsonLdOptions = {},
 ) {
   const restaurants = storeLocations
     .filter((location) => location.isActive)
     .map((location) => buildRestaurantNode(location, locale));
+  const bestSellersNode = buildBestSellersNode(bestSellers, locale);
 
   return {
     "@context": "https://schema.org",
@@ -367,6 +396,7 @@ export function buildHomeJsonLd(
       buildOrganizationNode(settings),
       buildWebsiteNode(locale),
       ...restaurants,
+      ...(bestSellersNode ? [bestSellersNode] : []),
     ],
   };
 }

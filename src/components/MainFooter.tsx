@@ -67,6 +67,7 @@ export default function MainFooter({ storeLocations = [] }: MainFooterProps) {
               alt="Saigon Express Tasmania"
               width={LOGO_INTRINSIC.width}
               height={LOGO_INTRINSIC.height}
+              sizes="154px"
               className={`h-12 ${LOGO_IMG_CLASS} mb-5`}
             />
             <p className="text-sm leading-relaxed text-white/65 mb-5 max-w-xs">

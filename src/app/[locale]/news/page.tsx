@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import JsonLd from "@/components/JsonLd";
+import PageMessages from "@/components/PageMessages";
 import { buildBlogListNode } from "@/lib/json-ld/blog";
 import { buildBreadcrumbList, schemaGraph } from "@/lib/json-ld/shared";
 import { getStaticPageSeo, staticPageMetadata } from "@/lib/seo-metadata";
@@ -38,7 +39,9 @@ export default async function LocaleNewsPage({ params }: PageProps) {
   return (
     <>
       <JsonLd data={jsonLd} />
-      <News posts={posts} />
+      <PageMessages locale={locale} namespaces={["News"]}>
+        <News posts={posts} />
+      </PageMessages>
     </>
   );
 }

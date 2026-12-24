@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import PageMessages from "@/components/PageMessages";
 import { getCategoryCatalogByKind } from "@/lib/supabase/categories";
 import { getCateringPacksPage } from "@/lib/supabase/catering-packs";
 import { getPopulatedCategoryIdsByProductType } from "@/lib/supabase/product-categories";
@@ -44,19 +45,21 @@ export default async function LocaleMemberCateringShopPage({
     : await getCateringPacksPage(resolved.pageParams, categoriesContent);
 
   return (
-    <Suspense fallback={null}>
-      <MemberCateringShop
-        packs={productPage.items}
-        categoriesContent={categoriesContent}
-        categoryGroups={categoryGroups}
-        barCategories={resolved.barCategories}
-        activeCategoryId={resolved.empty ? null : (resolved.category?.id ?? null)}
-        page={productPage.page}
-        pageSize={productPage.pageSize}
-        totalCount={productPage.totalCount}
-        totalPages={productPage.totalPages}
-        initialSearch={resolved.search}
-      />
-    </Suspense>
+    <PageMessages locale={locale} namespaces={["Catering"]}>
+      <Suspense fallback={null}>
+        <MemberCateringShop
+          packs={productPage.items}
+          categoriesContent={categoriesContent}
+          categoryGroups={categoryGroups}
+          barCategories={resolved.barCategories}
+          activeCategoryId={resolved.empty ? null : (resolved.category?.id ?? null)}
+          page={productPage.page}
+          pageSize={productPage.pageSize}
+          totalCount={productPage.totalCount}
+          totalPages={productPage.totalPages}
+          initialSearch={resolved.search}
+        />
+      </Suspense>
+    </PageMessages>
   );
 }

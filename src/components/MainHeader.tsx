@@ -237,7 +237,8 @@ export default function MainHeader({ storeLocations }: MainHeaderProps) {
               alt="Saigon Express Tasmania"
               width={LOGO_INTRINSIC.width}
               height={LOGO_INTRINSIC.height}
-              preload
+              loading="eager"
+              sizes="141px"
               className={`h-11 ${LOGO_IMG_CLASS}`}
             />
           </Link>
@@ -322,6 +323,7 @@ export default function MainHeader({ storeLocations }: MainHeaderProps) {
               <button
                 type="button"
                 onClick={() => setLastOrderOpen(true)}
+                aria-label="Last order"
                 className="flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-sm font-semibold text-emerald-700 transition-colors hover:bg-emerald-500/20"
               >
                 <ClipboardList size={15} />
@@ -329,7 +331,13 @@ export default function MainHeader({ storeLocations }: MainHeaderProps) {
               </button>
             ) : activeCartCount > 0 ? (
               <button
+                type="button"
                 onClick={openActiveCart}
+                aria-label={
+                  showCateringCart
+                    ? `Catering (${activeCartCount})`
+                    : tLinks("order", { count: activeCartCount })
+                }
                 className={`text-sm flex items-center gap-1.5 ${
                   showCateringCart
                     ? "py-2.5 px-4 rounded-full border border-emerald-500/40 bg-emerald-500/10 font-semibold text-emerald-700 hover:bg-emerald-500/20"
@@ -345,6 +353,7 @@ export default function MainHeader({ storeLocations }: MainHeaderProps) {
               <button
                 type="button"
                 onClick={openActiveCart}
+                aria-label="Catering cart"
                 className="flex items-center gap-1.5 rounded-full border border-brand-dark/15 px-4 py-2.5 text-sm font-medium text-brand-dark/70 transition-colors hover:border-emerald-500/40 hover:text-emerald-700"
               >
                 <ShoppingCart size={15} />
@@ -354,6 +363,7 @@ export default function MainHeader({ storeLocations }: MainHeaderProps) {
               <button
                 type="button"
                 onClick={handleOrderOnlineClick}
+                aria-label={tLinks("order_online")}
                 className="btn-red !py-2.5 !px-5 !text-sm"
               >
                 <ShoppingCart size={15} />

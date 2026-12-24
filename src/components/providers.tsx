@@ -1,9 +1,9 @@
 "use client";
 
 import AppChrome from "@/components/AppChrome";
-import CateringGuestLastOrderPanel from "@/components/CateringGuestLastOrderPanel";
 import ClientOnly from "@/components/ClientOnly";
 import CookieConsent from "@/components/CookieConsent";
+import DeferredGuestLastOrderPanel from "@/components/DeferredGuestLastOrderPanel";
 import DeferredShoppingCarts from "@/components/DeferredShoppingCarts";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -58,7 +58,7 @@ export function Providers({
                               />
                             </ClientOnly>
                             <ClientOnly>
-                              <CateringGuestLastOrderPanel />
+                              <DeferredGuestLastOrderPanel />
                             </ClientOnly>
                             <ClientOnly>
                               <CookieConsent />

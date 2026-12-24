@@ -139,7 +139,8 @@ export default function GetApp() {
             alt={t("brandName")}
             width={LOGO_INTRINSIC.width}
             height={LOGO_INTRINSIC.height}
-            priority
+            loading="eager"
+            sizes="359px"
             className={`h-28 ${LOGO_IMG_CLASS}`}
           />
         </div>

@@ -274,7 +274,14 @@
         "Cơm Tấm"
       ],
       "cta": "Muốn Thử Món Ăn Của Chúng Tôi?",
-      "mosaicAlt": "Món ăn Saigon Express"
+      "mosaicAlt": "Món ăn Saigon Express",
+      "mosaicAlts": [
+        "Đầu bếp đảo chảo lửa trong bếp Saigon Express",
+        "Bánh mì thịt heo với đồ chua, dưa leo và ngò",
+        "Tô phở bò với bánh phở và rau thơm",
+        "Bún thịt nướng với rau thơm và chanh",
+        "Gỏi gà tôm ăn kèm bánh phồng tôm"
+      ]
     },
     "catering": {
       "label": "TIỆC & SỰ KIỆN",

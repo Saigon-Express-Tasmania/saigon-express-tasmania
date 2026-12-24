@@ -2,9 +2,14 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import JsonLd from "@/components/JsonLd";
+import PageMessages from "@/components/PageMessages";
 import { permanentRedirect } from "@/i18n/navigation";
 import { safeDecodeSegment } from "@/lib/route-segment";
-import { articleSection, buildBlogArticleNode } from "@/lib/json-ld/article";
+import {
+  articleModifiedDate,
+  articleSection,
+  buildBlogArticleNode,
+} from "@/lib/json-ld/article";
 import { buildRecipeNode } from "@/lib/json-ld/recipe";
 import { buildBreadcrumbList, schemaGraph } from "@/lib/json-ld/shared";
 import {
@@ -70,7 +75,7 @@ export async function generateMetadata({
       : undefined,
     article: {
       publishedTime: post.publishedAt,
-      modifiedTime: post.updatedAt ?? post.publishedAt,
+      modifiedTime: articleModifiedDate(post.publishedAt, post.updatedAt),
       section: articleSection(post.category),
       tags: post.tags,
     },
@@ -108,7 +113,9 @@ export default async function LocaleNewsItemPage({ params }: PageProps) {
   return (
     <>
       <JsonLd data={jsonLd} />
-      <NewsItem post={toPublicBlogPostDetail(post)} />
+      <PageMessages locale={locale} namespaces={["News"]}>
+        <NewsItem post={toPublicBlogPostDetail(post)} />
+      </PageMessages>
     </>
   );
 }

@@ -1,5 +1,7 @@
 import LazyImage from "@/components/LazyImage";
 import Link from "@/components/link";
+import { pickHomeBestSellers } from "@/lib/home-best-sellers";
+import { menuItemDetailPath } from "@/lib/menu-item-routes";
 import { getMenuItems } from "@/lib/supabase/menu";
 import { getTranslations } from "next-intl/server";
 import SplitWords from "@/components/home/SplitWords";
@@ -27,9 +29,7 @@ export default async function HomeBestSellersSection() {
     getMenuItems(),
   ]);
 
-  const bestSellers = menuItems
-    .filter((item) => Boolean(item.isAvailable) && Boolean(item.isPopular))
-    .slice(0, 4);
+  const bestSellers = pickHomeBestSellers(menuItems);
 
   if (bestSellers.length === 0) {
     return null;
@@ -65,8 +65,10 @@ export default async function HomeBestSellersSection() {
               style={{ "--d": i * 110 } as CSSProperties}
               className="flex"
             >
+              {/* Each card opens its own dish page, so the homepage links
+                  straight to the dishes people search for by name. */}
               <Link
-                href="/menu"
+                href={menuItemDetailPath(item)}
                 data-tilt
                 className="group flex w-full flex-col overflow-hidden rounded-3xl border border-brand-dark/8 bg-brand-cream hover:shadow-[0_26px_50px_-20px_rgba(74,22,56,0.32)]"
               >

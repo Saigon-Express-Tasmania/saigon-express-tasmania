@@ -142,7 +142,8 @@ export default function Promotions({
               alt={t("hero.logoAlt")}
               width={180}
               height={40}
-              priority
+              loading="eager"
+              sizes="128px"
               className="h-10 w-auto object-contain opacity-80"
             />
           </div>

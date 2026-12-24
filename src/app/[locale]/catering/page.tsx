@@ -1,5 +1,5 @@
-import { Suspense } from "react";
 import JsonLd from "@/components/JsonLd";
+import PageMessages from "@/components/PageMessages";
 import { ProductCustomizationsProvider } from "@/contexts/ProductCustomizationsContext";
 import { getCategoryCatalogByKind } from "@/lib/supabase/categories";
 import { getCateringPacksPage } from "@/lib/supabase/catering-packs";
@@ -8,6 +8,7 @@ import { getProductCustomizationsCatalog } from "@/lib/supabase/product-customiz
 import {
   PRODUCT_CATALOG_PAGE_SIZE,
   buildProductCatalogPageResult,
+  buildProductCatalogQuery,
 } from "@/lib/product-catalog-page";
 import {
   redirectIfCatalogPageOutOfRange,
@@ -15,10 +16,11 @@ import {
   type ShopCatalogSearchParams,
 } from "@/lib/shop-catalog-page";
 import { resolveCateringCategoryFromUrlParam } from "@/lib/catering-category-url";
+import { cateringItemDetailPath } from "@/lib/catering-item-routes";
 import { buildServiceNode } from "@/lib/json-ld/services";
-import { schemaGraph } from "@/lib/json-ld/shared";
+import { buildItemListNode, schemaGraph } from "@/lib/json-ld/shared";
 import { catalogPageMetadata } from "@/lib/seo-catalog-metadata";
-import { getStaticPageSeo } from "@/lib/seo-metadata";
+import { absoluteUrl, getStaticPageSeo } from "@/lib/seo-metadata";
 import Catering from "@/views/Catering";
 
 export const generateMetadata = catalogPageMetadata("catering", "catering");
@@ -66,6 +68,11 @@ export default async function LocalizedCateringPage({
     locale,
   });
 
+  // The same query string as the page's canonical address.
+  const catalogQuery = buildProductCatalogQuery({
+    categoryAlias: resolved.empty ? null : resolved.category?.alias,
+    page: productPage.page,
+  });
   const jsonLd = schemaGraph(
     buildServiceNode({
       path: "/catering",
@@ -75,6 +82,25 @@ export default async function LocalizedCateringPage({
       description: seo.description,
       audience: "Offices, corporate events, parties and private functions",
     }),
+    // The catering items this page lists, each linking to its own page,
+    // where the Product (photos, price) is described. Not on search results.
+    resolved.search
+      ? null
+      : buildItemListNode({
+          pageUrl: absoluteUrl(
+            "/catering",
+            locale,
+            catalogQuery ? `?${catalogQuery}` : "",
+          ),
+          name:
+            resolved.empty || !resolved.category
+              ? seo.title
+              : `${resolved.category.name} – ${seo.title}`,
+          items: productPage.items.map((pack) => ({
+            name: pack.name,
+            url: absoluteUrl(cateringItemDetailPath(pack), locale),
+          })),
+        }),
   );
 
   return (
@@ -85,7 +111,7 @@ export default async function LocalizedCateringPage({
       kind="catering"
     >
       <JsonLd data={jsonLd} />
-      <Suspense fallback={null}>
+      <PageMessages locale={locale} namespaces={["Catering"]}>
         <Catering
           packs={productPage.items}
           categoriesContent={categoriesContent}
@@ -98,7 +124,7 @@ export default async function LocalizedCateringPage({
           totalPages={productPage.totalPages}
           initialSearch={resolved.search}
         />
-      </Suspense>
+      </PageMessages>
     </ProductCustomizationsProvider>
   );
 }

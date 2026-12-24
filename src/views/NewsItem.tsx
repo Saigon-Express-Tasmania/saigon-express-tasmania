@@ -150,12 +150,12 @@ export default function NewsItem({ post }: { post: BlogPostDetail }) {
             <span className="news-badge">{post.category}</span>
           )}
           {publishedLabel && post.publishedAt && (
-            <span className="inline-flex items-center gap-1 text-xs text-brand-dark/50">
+            <span className="inline-flex items-center gap-1 text-xs text-brand-dark/70">
               <Calendar className="h-3.5 w-3.5" />
               <time dateTime={post.publishedAt}>{publishedLabel}</time>
             </span>
           )}
-          <span className="inline-flex items-center gap-1 text-xs text-brand-dark/50">
+          <span className="inline-flex items-center gap-1 text-xs text-brand-dark/70">
             <Eye className="h-3.5 w-3.5" />
             {viewsLabel}
           </span>
@@ -193,7 +193,7 @@ export default function NewsItem({ post }: { post: BlogPostDetail }) {
 
         {/* make text paragraphs wrap word-wrap and align  */}
         <div
-          className="break-words hyphens-auto article-prose mb-12 space-y-4 text-brand-dark/80 leading-relaxed [&_a]:text-brand-red [&_a]:no-underline hover:[&_a]:underline [&_h2]:font-serif [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:text-brand-dark [&_h3]:font-serif [&_h3]:text-xl [&_h3]:font-bold [&_h3]:text-brand-dark [&_li]:ml-4 [&_strong]:font-bold [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-4 [&_ol]:list-decimal [&_ol]:space-y-2 [&_ol]:pl-4 [&_img]:rounded-xl"
+          className="break-words hyphens-auto article-prose mb-12 space-y-4 text-brand-dark/80 leading-relaxed [&_a]:text-brand-red [&_a]:underline [&_a]:decoration-brand-red/40 [&_a]:underline-offset-2 hover:[&_a]:decoration-brand-red [&_h2]:font-serif [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:text-brand-dark [&_h3]:font-serif [&_h3]:text-xl [&_h3]:font-bold [&_h3]:text-brand-dark [&_li]:ml-4 [&_strong]:font-bold [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-4 [&_ol]:list-decimal [&_ol]:space-y-2 [&_ol]:pl-4 [&_img]:rounded-xl"
           dangerouslySetInnerHTML={{ __html: post.content.replaceAll('&nbsp;', ' ') }}
         />
 

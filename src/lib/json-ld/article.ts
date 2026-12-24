@@ -12,6 +12,21 @@ export function articleSection(category: string | null | undefined): string | un
   return text.toLowerCase().replace(/(^|[\s/-])\p{L}/gu, (c) => c.toUpperCase());
 }
 
+/**
+ * When a post last changed, never earlier than its publication: a post
+ * written ahead and scheduled was last edited before it went live, and a
+ * "modified" date before the "published" date reads as an error.
+ */
+export function articleModifiedDate(
+  publishedAt: string | null | undefined,
+  updatedAt: string | null | undefined,
+): string | null {
+  if (!publishedAt || !updatedAt) return updatedAt ?? publishedAt ?? null;
+  return Date.parse(updatedAt) > Date.parse(publishedAt)
+    ? updatedAt
+    : publishedAt;
+}
+
 /** Canonical URL of a post: always the English page (posts are written in English only). */
 export function blogPostUrl(slug: string): string {
   return absoluteUrl(`/news/${slug}`, "en");
@@ -85,7 +100,7 @@ export function buildBlogArticleNode(post: BlogPost & { tags?: string[]; content
     ...(images.length ? { image: images } : {}),
     ...(post.publishedAt ? { datePublished: post.publishedAt } : {}),
     ...(post.updatedAt || post.publishedAt
-      ? { dateModified: post.updatedAt ?? post.publishedAt }
+      ? { dateModified: articleModifiedDate(post.publishedAt, post.updatedAt) }
       : {}),
     ...(post.tags?.length ? { keywords: post.tags.join(", ") } : {}),
     ...(words ? { wordCount: words } : {}),

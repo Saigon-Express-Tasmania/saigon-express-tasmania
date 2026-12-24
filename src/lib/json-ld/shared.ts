@@ -59,6 +59,32 @@ export function buildBreadcrumbList(items: BreadcrumbItem[], locale: string) {
   };
 }
 
+/**
+ * The entries of a list page, each a link to its own page (which carries the
+ * full Product, MenuItem or Article). `null` for an empty list.
+ */
+export function buildItemListNode(input: {
+  /** Absolute URL of the list page, with its query string if it has one. */
+  pageUrl: string;
+  name: string;
+  items: { name: string; url: string }[];
+}) {
+  if (input.items.length === 0) return null;
+
+  return {
+    "@type": "ItemList",
+    "@id": `${input.pageUrl}#items`,
+    name: input.name,
+    numberOfItems: input.items.length,
+    itemListElement: input.items.map((item, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: item.name,
+      url: item.url,
+    })),
+  };
+}
+
 /** Wrap one or more nodes in a single JSON-LD document. */
 export function schemaGraph(...nodes: (object | null | undefined)[]) {
   return {

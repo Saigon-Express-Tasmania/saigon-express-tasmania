@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import PageMessages from "@/components/PageMessages";
 import { getCategoryCatalogByKind } from "@/lib/supabase/categories";
 import { getPopulatedCategoryIdsByProductType } from "@/lib/supabase/product-categories";
 import { getWholesaleProductsPage } from "@/lib/supabase/wholesale-products";
@@ -59,7 +59,7 @@ export default async function LocaleWholesaleLandingShopPage({
   });
 
   return (
-    <Suspense fallback={null}>
+    <PageMessages locale={locale} namespaces={["WholesaleShop"]}>
       <WholesaleLandingShop
         products={productPage.items}
         categoriesContent={categoriesContent}
@@ -73,6 +73,6 @@ export default async function LocaleWholesaleLandingShopPage({
         initialSearch={resolved.search}
         pricingTiers={pricingTiers}
       />
-    </Suspense>
+    </PageMessages>
   );
 }

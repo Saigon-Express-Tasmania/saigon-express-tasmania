@@ -4,5 +4,5 @@ import { staticPageMetadata } from "@/lib/seo-metadata";
 
 export const generateMetadata = staticPageMetadata("ourStory");
 
-export default createPage(OurStory);
+export default createPage(OurStory, { messages: ["OurStory"] });
 

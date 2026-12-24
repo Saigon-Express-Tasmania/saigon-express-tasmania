@@ -42,6 +42,7 @@ function ZoomableImage({ displaySrc, magnifySrc, alt }: ZoomableImageProps) {
         alt={alt}
         fill
         priority
+        fetchPriority="high"
         sizes={IMAGE_SIZES}
         className="object-cover object-center"
         onLoad={(event) => setLoadedSrc(event.currentTarget.currentSrc)}

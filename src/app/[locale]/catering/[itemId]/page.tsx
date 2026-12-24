@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import JsonLd from "@/components/JsonLd";
+import PageMessages from "@/components/PageMessages";
 import OpenGraphTags from "@/components/OpenGraphTags";
 import TrackViewItem from "@/components/TrackViewItem";
 import {
@@ -132,7 +133,9 @@ export default async function LocaleCateringItemPage({ params }: PageProps) {
         price={productTags["product:price:amount"]}
         channel="catering"
       />
-      <CateringItemView item={item} packs={data.packs} />
+      <PageMessages locale={locale} namespaces={["Catering", "CateringItem"]}>
+        <CateringItemView item={item} packs={data.packs} />
+      </PageMessages>
     </ProductCustomizationsProvider>
   );
 }

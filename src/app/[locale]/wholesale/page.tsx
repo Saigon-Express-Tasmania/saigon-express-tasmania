@@ -1,4 +1,5 @@
 import JsonLd from "@/components/JsonLd";
+import PageMessages from "@/components/PageMessages";
 import { buildServiceNode } from "@/lib/json-ld/services";
 import { schemaGraph } from "@/lib/json-ld/shared";
 import { getStaticPageSeo, staticPageMetadata } from "@/lib/seo-metadata";
@@ -34,7 +35,9 @@ export default async function WholesaleLocalePage({ params }: PageProps) {
   return (
     <>
       <JsonLd data={jsonLd} />
-      <Wholesale products={products} pricingTiers={pricingTiers} />
+      <PageMessages locale={locale} namespaces={["Wholesale"]}>
+        <Wholesale products={products} pricingTiers={pricingTiers} />
+      </PageMessages>
     </>
   );
 }

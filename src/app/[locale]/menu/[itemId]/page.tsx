@@ -9,6 +9,7 @@ import { buildMenuItemNode } from "@/lib/json-ld/menu";
 import { buildBreadcrumbList, schemaGraph } from "@/lib/json-ld/shared";
 import { menuCategoryUrlParam } from "@/lib/menu-category-url";
 import { loadMenuItemForRequest, loadMenuItemPageData } from "@/lib/menu-item-page";
+import { getRelatedMenuItems } from "@/lib/menu-related-items";
 import {
   menuItemDetailPath,
   menuItemDetailSegment,
@@ -132,7 +133,7 @@ export default async function LocaleMenuItemPage({ params }: PageProps) {
       />
       <MenuItemView
         item={item}
-        menuItems={data.menuItems}
+        relatedItems={getRelatedMenuItems(item, data.menuItems)}
         categoriesContent={data.categoriesContent}
         storeLocations={data.storeLocations}
       />

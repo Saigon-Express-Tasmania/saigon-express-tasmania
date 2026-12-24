@@ -20,7 +20,6 @@ import MenuItemImageZoom from "@/components/MenuItemImageZoom";
 import FoodContentLabels from "@/components/FoodContentLabels";
 import ItemFoodSafetyNotice from "@/components/ItemFoodSafetyNotice";
 import LazyImage from "@/components/LazyImage";
-import { getRelatedMenuItems } from "@/lib/menu-related-items";
 import { pickMenuImageUrl } from "@/types";
 import PickLocationModal from "@/components/PickLocationModal";
 import StoreLocationsDialog from "@/components/StoreLocationsDialog";
@@ -31,14 +30,15 @@ const DEFAULT_IMG = "/manus-storage/banh-mi-1_9ba4dcf0.jpg";
 
 type MenuItemViewProps = {
   item: MenuItem;
-  menuItems: MenuItem[];
+  /** Picked on the server, so the page does not carry the whole menu. */
+  relatedItems: MenuItem[];
   categoriesContent: SiteCategory[];
   storeLocations: StoreLocation[];
 };
 
 export default function MenuItemView({
   item,
-  menuItems,
+  relatedItems,
   categoriesContent,
   storeLocations,
 }: MenuItemViewProps) {
@@ -64,21 +64,6 @@ export default function MenuItemView({
     [categoriesContent],
   );
 
-  const catOrderMap = useMemo(() => {
-    const map = new Map<string, number>();
-    menuItems.forEach((m) => {
-      if (!map.has(m.category)) map.set(m.category, m.sortOrder ?? 99);
-    });
-    return map;
-  }, [menuItems]);
-
-  const categories = useMemo(() => {
-    const raw = Array.from(new Set(menuItems.map((m) => m.category)));
-    return raw.sort(
-      (a, b) => (catOrderMap.get(a) ?? 99) - (catOrderMap.get(b) ?? 99),
-    );
-  }, [menuItems, catOrderMap]);
-
   const menuItemPath = useCallback(
     (menuItem: MenuItem) => menuItemDetailPath(menuItem),
     [],
@@ -87,11 +72,6 @@ export default function MenuItemView({
   const backHref = menuListPath(
     menuCategoryUrlParam(categoriesContent, item.category) ?? item.category,
     MENU_CATEGORIES_ANCHOR,
-  );
-
-  const relatedItems = useMemo(
-    () => getRelatedMenuItems(item, menuItems),
-    [item, menuItems],
   );
 
   type GalleryOption = {

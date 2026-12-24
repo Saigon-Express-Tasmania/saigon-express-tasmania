@@ -134,7 +134,8 @@ export default function GetTheApp() {
               alt={t("hero.logoAlt")}
               width={LOGO_INTRINSIC.width}
               height={LOGO_INTRINSIC.height}
-              priority
+              loading="eager"
+              sizes="205px"
               className={`h-16 ${LOGO_IMG_CLASS} mx-auto mb-6`}
             />
             <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-white/20 text-xs font-semibold text-white/60 mb-6">

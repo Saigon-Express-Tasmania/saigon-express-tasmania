@@ -496,7 +496,8 @@ function MemberPortalContent() {
             alt="Saigon Express"
             width={LOGO_INTRINSIC.width}
             height={LOGO_INTRINSIC.height}
-            priority
+            loading="eager"
+            sizes="141px"
             className={`h-10 sm:h-11 max-w-full ${LOGO_IMG_CLASS}`}
           />
         </div>
