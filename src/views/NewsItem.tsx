@@ -198,7 +198,7 @@ export default function NewsItem({ post }: { post: BlogPostDetail }) {
         />
 
         {post.showWholesaleCta && (
-          <section className="mb-12 rounded-2xl bg-brand-dark px-6 py-8 text-center text-white sm:px-8">
+          <section className="mb-12 rounded-3xl bg-brand-teal-deep px-6 py-10 text-center text-white sm:px-8">
             <h2 className="mb-2 font-serif text-xl sm:text-2xl font-bold">
               {t("detail.wholesaleCta.title")}
             </h2>
@@ -207,7 +207,7 @@ export default function NewsItem({ post }: { post: BlogPostDetail }) {
             </p>
             <Link
               href="/wholesale/landing-shop"
-              className="inline-flex items-center gap-2 rounded-xl bg-brand-amber px-5 py-2.5 text-sm font-bold text-brand-dark transition-colors hover:bg-brand-amber/90"
+              className="btn-amber !px-6 !py-2.5 !text-sm"
             >
               {t("detail.wholesaleCta.button")}
               <ArrowRight className="h-4 w-4" />

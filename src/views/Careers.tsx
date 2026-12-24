@@ -44,17 +44,15 @@ export default function Careers({ jobs }: { jobs: JobListing[] }) {
             priority
             className="absolute inset-0 object-cover object-[50%_45%] w-full h-full"
           />
-        <div className="absolute inset-0 bg-black/50" />
+        <div className="absolute inset-0 bg-gradient-to-t from-brand-plum-deep/90 via-brand-plum/55 to-brand-plum-deep/35" />
 
         <div className="relative flex flex-col items-center justify-center text-right px-6 mt-30 h-fit max-h-[300px]">
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-700">
-            <div className="inline-block text-xs font-bold tracking-[0.25em] uppercase px-4 py-1.5 rounded-full mb-5 text-white border border-white/30 bg-white/10 backdrop-blur-sm">
-              {t("hero.badge")}
-            </div>
-            <h1 className="font-serif text-5xl lg:text-7xl font-bold text-white mb-5 leading-tight">
+            <div className="hero-eyebrow mx-auto mb-5">{t("hero.badge")}</div>
+            <h1 className="font-serif text-5xl lg:text-7xl text-white mb-5 leading-[1.05]">
               {t("hero.titleLine1")}
               <br />
-              <span style={{ color: "oklch(71% 0.155 62)" }}>
+              <span className="italic text-brand-gold">
                 {t("hero.titleLine2")}
               </span>
             </h1>
@@ -62,7 +60,7 @@ export default function Careers({ jobs }: { jobs: JobListing[] }) {
               {t("hero.description")}
             </p>
             <a href="#positions">
-              <button className="flex items-center gap-2 px-7 py-3.5 bg-primary text-white font-semibold rounded-xl hover:bg-primary/90 transition-colors mx-auto">
+              <button className="btn-red mx-auto">
                 {t("hero.cta")} <ChevronRight className="w-4 h-4" />
               </button>
             </a>
@@ -75,8 +73,7 @@ export default function Careers({ jobs }: { jobs: JobListing[] }) {
         <div className="container">
           <div className="text-center mb-12">
             <div
-              className="text-xs font-bold tracking-[0.2em] uppercase mb-3"
-              style={{ color: "oklch(71% 0.155 62)" }}
+              className="section-label mb-3"
             >
               {t("whyUs.label")}
             </div>
@@ -115,15 +112,13 @@ export default function Careers({ jobs }: { jobs: JobListing[] }) {
 
       
       {/* CTA — dark section */}
-      <section className="py-20 bg-[#1A1A1A] text-white">
-        <div className="container text-center">
-          <div
-            className="text-xs font-bold tracking-[0.2em] uppercase mb-4"
-            style={{ color: "oklch(71% 0.155 62)" }}
-          >
+      <section className="relative overflow-hidden py-20 lg:py-24 bg-brand-plum text-white">
+        <div className="tile-pattern text-brand-gold" />
+        <div className="container relative text-center">
+          <div className="section-label !text-brand-gold mb-4">
             {t("cta.label")}
           </div>
-          <h2 className="font-serif text-4xl lg:text-5xl font-bold text-white mb-5">
+          <h2 className="font-serif text-4xl lg:text-5xl text-white mb-5">
             {t("cta.titleLine1")}
             <br />
             {t("cta.titleLine2")}

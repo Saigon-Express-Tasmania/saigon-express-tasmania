@@ -12,7 +12,7 @@ function Section({
 }) {
   return (
     <section className="scroll-mt-24">
-      <h2 className="font-serif text-2xl font-bold text-stone-900 mb-4">
+      <h2 className="font-serif text-2xl text-stone-900 mb-4">
         {title}
       </h2>
       <div className="space-y-4 text-stone-600 leading-relaxed">{children}</div>
@@ -40,16 +40,17 @@ export default function PrivacyPolicy() {
   const contactEmail = useSiteSetting("contact_us_email")?.trim();
 
   return (
-    <div className="min-h-screen bg-[#FAF7F2] font-sans">
-      <div className="bg-[#1A1A1A] text-white py-16 px-4">
-        <div className="max-w-3xl mx-auto text-center">
-          <span className="inline-block bg-red-700 text-white text-xs font-semibold tracking-widest uppercase px-4 py-1.5 rounded-full mb-6">
+    <div className="min-h-screen bg-brand-cream font-sans">
+      <div className="relative overflow-hidden bg-brand-plum-deep text-white py-16 px-4">
+        <div className="absolute inset-0 tile-pattern text-white" aria-hidden />
+        <div className="relative max-w-3xl mx-auto text-center">
+          <span className="hero-eyebrow mx-auto mb-6">
             Legal
           </span>
-          <h1 className="font-serif text-4xl md:text-5xl font-bold mb-4">
+          <h1 className="font-serif text-4xl md:text-5xl mb-4">
             Privacy Policy
           </h1>
-          <p className="text-stone-400 text-sm">Effective Date: December 9, 2026</p>
+          <p className="text-white/60 text-sm">Effective Date: December 9, 2026</p>
         </div>
       </div>
 

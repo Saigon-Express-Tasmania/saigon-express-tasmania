@@ -30,7 +30,7 @@ export default function MemberPortalBackground({
 
   return (
     <div
-      className={`relative isolate min-h-screen ${isLight ? "bg-[#f5f5f5] text-gray-900" : "text-white"} ${className}`.trim()}
+      className={`relative isolate min-h-screen ${isLight ? "bg-brand-cream text-gray-900" : "text-white"} ${className}`.trim()}
     >
       {!isLight ? (
         <div

@@ -209,7 +209,7 @@ export default function CartDrawer() {
               </div>
               <button
                 onClick={handleGoToCheckout}
-                className="w-full bg-brand-red text-white py-3 font-semibold text-sm hover:bg-brand-red/90 transition-colors flex items-center justify-center gap-2"
+                className="rounded-full w-full bg-brand-red text-white py-3 font-semibold text-sm hover:bg-brand-red/90 transition-colors flex items-center justify-center gap-2"
               >
                 <CreditCard size={15} />
                 {t("footer.checkoutButton")}
@@ -217,7 +217,7 @@ export default function CartDrawer() {
               <Link
                 href={DELIVERY_STORES_PATH}
                 onClick={() => setCartOpen(false)}
-                className="w-full border border-brand-red text-brand-red py-2.5 font-semibold text-sm hover:bg-brand-red/5 transition-colors flex items-center justify-center gap-2"
+                className="rounded-full w-full border border-brand-red text-brand-red py-2.5 font-semibold text-sm hover:bg-brand-red/5 transition-colors flex items-center justify-center gap-2"
               >
                 <MapPin size={14} />
                 {t("footer.deliveryButton")}

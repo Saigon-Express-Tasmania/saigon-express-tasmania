@@ -1,6 +1,8 @@
 import Link from "@/components/link";
 import { getRandomCategoriesByKind } from "@/lib/supabase/categories";
 
+const PILL_COLORS = ["", "pill-amber", "pill-green", "pill-teal", "pill-plum"] as const;
+
 export default async function HomeOurFoodCategoryPills() {
   const categoryContents = await getRandomCategoriesByKind("menu", 6);
 
@@ -9,11 +11,11 @@ export default async function HomeOurFoodCategoryPills() {
   }
 
   return (
-    <div className="flex flex-wrap gap-3 mb-8">
-      {categoryContents.map((category) => (
+    <div className="flex flex-wrap gap-2.5 mb-9">
+      {categoryContents.map((category, i) => (
         <Link
           key={`ourfood-category-${category.id}`}
-          className="pill-tag"
+          className={`pill-tag ${PILL_COLORS[i % PILL_COLORS.length]}`}
           href={`/menu?category=${encodeURIComponent(category.alias)}`}
         >
           {category.name}

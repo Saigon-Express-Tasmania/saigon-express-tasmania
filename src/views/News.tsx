@@ -53,7 +53,7 @@ function PostCardBody({
             </span>
           )}
           {publishedLabel && post.publishedAt && (
-            <p className="text-xs font-semibold uppercase leading-snug tracking-wide text-[#666666]">
+            <p className="text-xs font-semibold uppercase leading-snug tracking-wide text-brand-dark/55">
               <time dateTime={post.publishedAt}>{publishedLabel}</time>
             </p>
           )}
@@ -73,7 +73,7 @@ function PostCardBody({
           {post.excerpt && (
             <p
               className={cn(
-                "mt-3 leading-relaxed text-[#444444]",
+                "mt-3 leading-relaxed text-brand-dark/70",
                 featured
                   ? "line-clamp-5 text-base sm:text-[17px]"
                   : "line-clamp-4 text-[15px]",
@@ -101,9 +101,9 @@ function FeaturedPostCard({
   readMoreLabel: string;
 }) {
   return (
-    <article className="group overflow-hidden rounded-xl border border-[#eaeaea] bg-white shadow-[0_4px_15px_rgba(0,0,0,0.08)] card-lift">
+    <article className="group overflow-hidden rounded-3xl border border-brand-dark/8 bg-white shadow-[0_18px_40px_-28px_rgba(74,22,56,0.45)] card-lift">
       <Link href={`/news/${post.slug}`} className="grid lg:grid-cols-2">
-        <div className="aspect-[65/32] overflow-hidden border-b border-[#f0f0f0] bg-[#e0e0e0] lg:aspect-auto lg:min-h-[320px] lg:border-b-0 lg:border-r lg:border-[#f0f0f0]">
+        <div className="aspect-[65/32] overflow-hidden border-b border-brand-dark/8 bg-brand-sand lg:aspect-auto lg:min-h-[320px] lg:border-b-0 lg:border-r lg:border-brand-dark/8">
           <LazyImage
             src={post.featuredImageUrl ?? FALLBACK_IMAGE}
             alt={post.title}
@@ -135,9 +135,9 @@ function PostCard({
   readMoreLabel: string;
 }) {
   return (
-    <article className="group h-full overflow-hidden rounded-xl border border-[#eaeaea] bg-white shadow-[0_4px_15px_rgba(0,0,0,0.08)] card-lift">
+    <article className="group h-full overflow-hidden rounded-3xl border border-brand-dark/8 bg-white shadow-[0_18px_40px_-28px_rgba(74,22,56,0.45)] card-lift">
       <Link href={`/news/${post.slug}`} className="flex h-full flex-col">
-        <div className="aspect-[65/32] overflow-hidden border-b border-[#f0f0f0] bg-[#e0e0e0]">
+        <div className="aspect-[65/32] overflow-hidden border-b border-brand-dark/8 bg-brand-sand">
           <LazyImage
             src={post.featuredImageUrl ?? FALLBACK_IMAGE}
             alt={post.title}
@@ -178,10 +178,10 @@ export default function News({ posts }: { posts: BlogPost[] }) {
     <div className="min-h-screen bg-brand-cream">
       <div className="h-16" />
 
-      <section className="border-b border-brand-dark/10 bg-white py-14 sm:py-16">
+      <section className="bg-brand-glow border-b border-brand-dark/10 bg-white py-14 sm:py-20">
         <div className="mx-auto max-w-[1280px] px-4 text-center">
           <span className="section-label">{t("hero.eyebrow")}</span>
-          <h1 className="mt-3 font-serif text-4xl sm:text-5xl text-brand-dark">
+          <h1 className="mt-4 font-serif text-4xl sm:text-5xl lg:text-6xl text-brand-dark">
             {t("hero.heading")}
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-base sm:text-lg text-brand-dark/65 leading-relaxed">
@@ -219,7 +219,7 @@ export default function News({ posts }: { posts: BlogPost[] }) {
           )}
 
           {filteredPosts.length === 0 ? (
-            <div className="rounded-sm border border-dashed border-brand-dark/15 bg-white py-20 text-center">
+            <div className="rounded-3xl border border-dashed border-brand-dark/15 bg-white py-20 text-center">
               <Newspaper className="mx-auto mb-4 h-10 w-10 text-brand-dark/25" />
               <p className="font-serif text-xl text-brand-dark">
                 {posts.length === 0

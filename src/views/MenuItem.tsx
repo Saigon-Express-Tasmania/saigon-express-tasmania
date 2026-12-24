@@ -299,10 +299,10 @@ export default function MenuItemView({
         <div className="mb-10 flex flex-col gap-10 lg:flex-row lg:items-start lg:gap-12">
           <div className="flex-[1.2] lg:sticky lg:top-20 lg:self-start">
             <Link href={backHref} className="inline-block mb-4">
-              <div className="flex items-center justify-between bg-brand-dark px-8 py-2 text-white transition-colors hover:bg-brand-dark/90 rounded">
-                <ChevronLeft size={18} className="text-white/50 mr-2" />
+              <div className="flex items-center justify-between rounded-full border border-brand-dark/15 bg-white py-2 pl-4 pr-6 text-brand-dark transition-colors hover:border-brand-red hover:text-brand-red">
+                <ChevronLeft size={18} className="text-brand-red mr-2" />
                 <div>
-                  <p className="font-serif text-lg">{t("backToMenu")}</p>
+                  <p className="text-sm font-semibold">{t("backToMenu")}</p>
                 </div>            
               </div>
             </Link>
@@ -441,9 +441,9 @@ export default function MenuItemView({
                 type="button"
                 onClick={handleOrderNow}
                 disabled={!item.isAvailable}
-                className={`flex h-10 flex-1 items-center justify-center gap-2 rounded px-4 text-sm font-semibold transition-colors ${
+                className={`flex h-11 flex-1 items-center justify-center gap-2 rounded-full px-4 text-sm font-bold transition-colors ${
                   item.isAvailable
-                    ? "bg-brand-amber text-white hover:bg-brand-amber/90"
+                    ? "bg-brand-amber text-brand-dark hover:bg-brand-gold"
                     : "cursor-not-allowed bg-gray-100 text-gray-400"
                 }`}
               >

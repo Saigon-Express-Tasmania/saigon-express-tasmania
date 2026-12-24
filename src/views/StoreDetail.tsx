@@ -51,9 +51,10 @@ export default function StoreDetail({
   return (
     <div className="min-h-screen bg-brand-cream font-sans">
       {/* Hero */}
-      <section className="bg-brand-dark">
-        <div className="max-w-[1280px] mx-auto px-6 md:px-16 pt-14 pb-10">
-          <p className="text-xs font-bold tracking-[0.2em] uppercase text-brand-amber mb-2">
+      <section className="relative overflow-hidden bg-brand-teal-deep">
+        <div className="tile-pattern text-brand-lime" />
+        <div className="relative max-w-[1280px] mx-auto px-6 md:px-16 pt-14 pb-10">
+          <p className="hero-eyebrow mb-4">
             {t(info.bar ? "eyebrowBar" : "eyebrow", { suburb })}
           </p>
           <div className="flex flex-wrap items-center gap-3">
@@ -97,7 +98,7 @@ export default function StoreDetail({
                   href={orderUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 bg-brand-red text-white px-6 py-3 font-semibold text-sm hover:bg-brand-red/90 transition-colors"
+                  className="rounded-full inline-flex items-center gap-2 bg-brand-red text-white px-6 py-3 font-semibold text-sm hover:bg-brand-red/90 transition-colors"
                 >
                   {t("cta.orderOnline")} <ExternalLink size={14} />
                 </a>
@@ -106,19 +107,19 @@ export default function StoreDetail({
                 href={directionsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 border border-brand-red text-brand-red px-6 py-3 font-semibold text-sm hover:bg-brand-red hover:text-white transition-colors"
+                className="rounded-full inline-flex items-center gap-2 border border-brand-red text-brand-red px-6 py-3 font-semibold text-sm hover:bg-brand-red hover:text-white transition-colors"
               >
                 {t("cta.getDirections")} <ExternalLink size={14} />
               </a>
               <Link
                 href="/menu"
-                className="inline-flex items-center gap-2 bg-brand-dark text-white px-6 py-3 font-semibold text-sm hover:bg-brand-dark/80 transition-colors"
+                className="rounded-full inline-flex items-center gap-2 bg-brand-dark text-white px-6 py-3 font-semibold text-sm hover:bg-brand-dark/80 transition-colors"
               >
                 {t("cta.viewMenu")}
               </Link>
             </div>
 
-            <div className="grid sm:grid-cols-2 gap-6 bg-white border border-gray-200 p-6">
+            <div className="rounded-2xl grid sm:grid-cols-2 gap-6 bg-white border border-gray-200 p-6">
               <div className="space-y-5">
                 <div>
                   <h2 className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.15em] text-brand-dark/50 mb-1.5">
@@ -189,7 +190,7 @@ export default function StoreDetail({
 
           {/* Map */}
           {mapEmbedUrl ? (
-            <div className="lg:col-span-2 overflow-hidden border border-gray-200 shadow-lg min-h-[360px] lg:min-h-0">
+            <div className="rounded-2xl lg:col-span-2 overflow-hidden border border-gray-200 shadow-lg min-h-[360px] lg:min-h-0">
               <iframe
                 src={mapEmbedUrl}
                 width="100%"
@@ -216,7 +217,7 @@ export default function StoreDetail({
                 <li key={category.href}>
                   <Link
                     href={category.href}
-                    className="inline-flex items-center border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-brand-dark hover:border-brand-red hover:text-brand-red transition-colors"
+                    className="rounded-full inline-flex items-center border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-brand-dark hover:border-brand-red hover:text-brand-red transition-colors"
                   >
                     {category.name}
                   </Link>
@@ -252,7 +253,7 @@ export default function StoreDetail({
         <section className="mt-12">
           <h2 className={SECTION_HEADING}>{t("services.heading")}</h2>
           <div className="grid sm:grid-cols-2 gap-4">
-            <div className="bg-white border border-gray-200 p-6">
+            <div className="rounded-2xl bg-white border border-gray-200 p-6">
               <h3 className="font-serif text-lg text-brand-dark mb-1.5">
                 {t("services.cateringTitle", { area: info.area })}
               </h3>
@@ -266,7 +267,7 @@ export default function StoreDetail({
                 {t("services.cateringCta")} <ArrowRight size={14} />
               </Link>
             </div>
-            <div className="bg-white border border-gray-200 p-6">
+            <div className="rounded-2xl bg-white border border-gray-200 p-6">
               <h3 className="font-serif text-lg text-brand-dark mb-1.5">
                 {t("services.dealsTitle")}
               </h3>
@@ -292,7 +293,7 @@ export default function StoreDetail({
                 <li key={other.href}>
                   <Link
                     href={other.href}
-                    className="group block h-full bg-white border border-gray-200 p-4 hover:border-brand-red/50 hover:shadow-sm transition-all"
+                    className="rounded-2xl group block h-full bg-white border border-gray-200 p-4 hover:border-brand-red/50 hover:shadow-sm transition-all"
                   >
                     <span className="block font-semibold text-sm text-brand-dark group-hover:text-brand-red transition-colors">
                       {other.name}

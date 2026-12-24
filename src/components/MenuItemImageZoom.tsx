@@ -83,7 +83,7 @@ export default function MenuItemImageZoom({
 
   return (
     <div
-      className={`menu-item-image-zoom relative w-full overflow-hidden rounded-lg border border-gray-200 bg-white aspect-[4/3] shadow-sm ${className ?? ""}`}
+      className={`menu-item-image-zoom relative w-full overflow-hidden rounded-3xl border border-brand-dark/10 bg-white aspect-[4/3] shadow-sm ${className ?? ""}`}
     >
       <div className="absolute inset-0">
         {/* Keyed so the zoom layer resets when a gallery thumbnail is picked. */}

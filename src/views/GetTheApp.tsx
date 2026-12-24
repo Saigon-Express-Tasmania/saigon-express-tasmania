@@ -83,8 +83,7 @@ function InstallColumn({
       className="bg-card rounded-2xl border border-border overflow-hidden"
     >
       <div
-        className="p-5 border-b border-border"
-        style={{ background: "oklch(13% 0.008 30)" }}
+        className="p-5 border-b border-border bg-brand-plum-deep"
       >
         <div className="text-2xl mb-1">{emoji}</div>
         <div className="font-bold text-white">{label}</div>
@@ -125,8 +124,7 @@ export default function GetTheApp() {
     <div className="min-h-screen bg-background">
       {/* Hero */}
       <section
-        className="py-20 text-center"
-        style={{ background: "oklch(13% 0.008 30)" }}
+        className="py-20 text-center bg-gradient-to-br from-brand-red-deep via-brand-plum to-brand-plum-deep"
       >
         <div className="container">
           {/* No entrance animation: the hero h1 must not start hidden. */}
@@ -188,7 +186,7 @@ export default function GetTheApp() {
       <section className="py-16" style={{ background: "oklch(98% 0.006 80)" }}>
         <div className="container">
           <div className="text-center mb-12">
-            <div className="text-xs font-bold tracking-[0.2em] uppercase mb-3 text-primary">
+            <div className="section-label mb-3">
               {t("install.eyebrow")}
             </div>
             <h2 className="font-serif text-4xl font-bold text-foreground">

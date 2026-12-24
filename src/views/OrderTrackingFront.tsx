@@ -139,7 +139,7 @@ export default function OrderTrackingFront() {
         <div
           className={`w-full max-w-[650px] px-6 py-8 shadow-lg shadow-gray-200/80 sm:px-12 sm:py-10 ${MEMBER_PORTAL_LIGHT_ROUNDED_PANEL_CLASS}`}
         >
-          <h1 className="text-center text-2xl font-semibold text-gray-900 sm:text-[28px]">
+          <h1 className="text-center font-serif text-3xl text-gray-900 sm:text-4xl">
             {t("title")}
           </h1>
           <p className="mt-2.5 text-center text-sm text-gray-600">
@@ -149,13 +149,13 @@ export default function OrderTrackingFront() {
           <form onSubmit={handleSubmit} className="mt-10">
             <div className="mb-8 flex flex-col items-stretch gap-4 sm:flex-row sm:items-center sm:gap-4">
               <div
-                className="flex items-center justify-center text-cyan-600 sm:text-[28px]"
+                className="flex items-center justify-center text-brand-teal sm:text-[28px]"
                 aria-hidden
               >
                 <KeyRound className="h-7 w-7 sm:h-8 sm:w-8" />
               </div>
 
-              <div className="flex-1 rounded-lg shadow-sm">
+              <div className="flex-1 rounded-xl shadow-sm">
                 <label htmlFor="tracking-token" className="sr-only">
                   {t("inputLabel")}
                 </label>
@@ -167,7 +167,7 @@ export default function OrderTrackingFront() {
                   placeholder={t("inputPlaceholder")}
                   autoComplete="off"
                   spellCheck={false}
-                  className={`w-full rounded-lg border border-cyan-500 bg-white px-4 py-4 font-mono text-[15px] uppercase tracking-[0.2em] text-gray-900 outline-none placeholder:font-sans placeholder:normal-case placeholder:tracking-normal placeholder:text-gray-400 focus:ring-2 focus:ring-cyan-500/30 ${MEMBER_PORTAL_LIGHT_BOX_SURFACE}`}
+                  className={`w-full rounded-xl border border-brand-teal bg-white px-4 py-4 font-mono text-[15px] uppercase tracking-[0.2em] text-gray-900 outline-none placeholder:font-sans placeholder:normal-case placeholder:tracking-normal placeholder:text-gray-400 focus:ring-2 focus:ring-brand-teal/30 ${MEMBER_PORTAL_LIGHT_BOX_SURFACE}`}
                 />
               </div>
             </div>
@@ -175,7 +175,7 @@ export default function OrderTrackingFront() {
             <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:gap-5">
               <button
                 type="submit"
-                className="w-full max-w-none rounded-lg bg-primary px-6 py-4 text-sm font-bold text-white transition-colors hover:bg-primary/90 sm:max-w-[240px]"
+                className="w-full max-w-none rounded-full bg-primary px-6 py-4 text-sm font-bold text-white transition-colors hover:bg-primary/90 sm:max-w-[240px]"
               >
                 {t("submit")}
               </button>

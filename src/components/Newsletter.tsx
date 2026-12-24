@@ -12,7 +12,7 @@ export default function Newsletter() {
   return (
     <div>
       {/* Get in Touch */}
-      <h4 className="text-white font-semibold text-sm mb-4 uppercase tracking-wider">
+      <h4 className="font-sans text-brand-gold font-bold text-xs mb-4 uppercase tracking-[0.16em]">
         {t("getInTouch")}
       </h4>
       <ul className="space-y-2 text-sm mb-6">
@@ -20,7 +20,7 @@ export default function Newsletter() {
           <li>
             <a
               href={`mailto:${contactEmail}`}
-              className="hover:text-white transition-colors"
+              className="hover:text-brand-gold transition-colors"
             >
               {contactEmail}
             </a>
@@ -30,7 +30,7 @@ export default function Newsletter() {
           <li>
             <a
               href={contactPhone.telHref}
-              className="hover:text-white transition-colors"
+              className="hover:text-brand-gold transition-colors"
             >
               {t("phoneLabel", { phone: contactPhone.display })}
             </a>

@@ -1,4 +1,4 @@
-import { DM_Sans, Noto_Sans, Noto_Serif } from "next/font/google";
+import { DM_Sans, Fraunces, Noto_Sans } from "next/font/google";
 
 /*
  * All three are variable fonts: leaving out `weight` downloads one file per
@@ -13,8 +13,11 @@ export const dmSans = DM_Sans({
   display: "swap",
 });
 
-/** Serif headings — full Vietnamese coverage (Playfair/DM Serif lack vi glyphs). */
-export const notoSerif = Noto_Serif({
+/**
+ * Display serif for headings. Fraunces has full Vietnamese coverage
+ * (Playfair/DM Serif lack vi glyphs) and a warm, soft italic.
+ */
+export const displaySerif = Fraunces({
   subsets: ["latin", "vietnamese"],
   style: ["normal", "italic"],
   variable: "--font-serif",

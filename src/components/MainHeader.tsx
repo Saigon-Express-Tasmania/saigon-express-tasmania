@@ -138,17 +138,17 @@ export default function MainHeader({ storeLocations }: MainHeaderProps) {
 
   const desktopNavClass = (active: boolean) =>
     cn(
-      "rounded-full px-3.5 py-2 text-sm font-semibold transition-all duration-200",
+      "rounded-full px-3.5 py-2 text-[0.925rem] font-semibold transition-all duration-200",
       active
-        ? "bg-brand-red/10 text-brand-red ring-1 ring-brand-red/25 shadow-sm"
-        : "text-brand-dark/75 hover:bg-brand-amber/15 hover:text-brand-red",
+        ? "bg-brand-red text-white shadow-[0_8px_18px_-10px_rgba(200,16,46,0.9)]"
+        : "text-brand-dark/80 hover:bg-brand-amber/20 hover:text-brand-dark",
     );
 
   const mobileNavClass = (active: boolean) =>
     cn(
       "flex w-full items-center rounded-xl border px-4 py-3 text-sm font-semibold shadow-sm transition-all duration-200",
       active
-        ? "border-brand-red/30 bg-red-50 text-brand-red shadow-[inset_3px_0_0_0_#C8102E]"
+        ? "border-brand-red bg-brand-red text-white"
         : "border-brand-red/10 bg-white text-brand-dark hover:border-brand-amber hover:bg-amber-50 hover:text-brand-red active:scale-[0.99]",
     );
 
@@ -228,8 +228,8 @@ export default function MainHeader({ storeLocations }: MainHeaderProps) {
           </div>
         </div>
       </div> */}
-      <header className="main-header-under-shade sticky-header-scroll-shadow relative sticky top-0 z-50 border-b border-brand-red/10 bg-gradient-to-r from-white via-brand-cream/50 to-white backdrop-blur-md">
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-brand-red via-brand-amber to-brand-red" />
+      <header className="main-header-under-shade sticky-header-scroll-shadow relative sticky top-0 z-50">
+        <div className="brand-ribbon pointer-events-none absolute inset-x-0 top-0 h-1" />
         <div className="max-w-[1280px] mx-auto px-4 h-16 flex items-center justify-between gap-6">
           <Link href="/" className="shrink-0">
             <AppImage
@@ -238,7 +238,7 @@ export default function MainHeader({ storeLocations }: MainHeaderProps) {
               width={LOGO_INTRINSIC.width}
               height={LOGO_INTRINSIC.height}
               preload
-              className={`h-10 ${LOGO_IMG_CLASS}`}
+              className={`h-11 ${LOGO_IMG_CLASS}`}
             />
           </Link>
 
@@ -262,14 +262,14 @@ export default function MainHeader({ storeLocations }: MainHeaderProps) {
                       <ChevronDown
                         className={cn(
                           "h-4 w-4 transition-transform duration-200",
-                          communityMenuOpen ? "rotate-180 text-brand-amber" : "",
+                          communityMenuOpen ? "rotate-180" : "",
                         )}
                       />
                     </button>
                   </PopoverTrigger>
                   <PopoverContent
                     align="start"
-                    className="w-52 border-brand-red/15 bg-gradient-to-b from-white to-brand-cream/90 p-2 shadow-xl"
+                    className="w-56 rounded-2xl border-brand-dark/10 bg-white p-2 shadow-[0_24px_50px_-20px_rgba(74,22,56,0.45)]"
                   >
                     {item.items.map((link) => (
                       <Link
@@ -310,7 +310,7 @@ export default function MainHeader({ storeLocations }: MainHeaderProps) {
             {/* My Account */}
             <Link
               href={myAccountHref}
-              className="hidden md:inline-flex items-center gap-2 rounded-full border border-brand-amber/35 bg-brand-amber/10 px-4 py-2 text-sm font-semibold text-brand-dark transition-all hover:border-brand-red/35 hover:bg-brand-red/10 hover:text-brand-red"
+              className="hidden md:inline-flex items-center gap-2 rounded-full border border-brand-dark/15 bg-white px-4 py-2.5 text-sm font-semibold text-brand-dark transition-all hover:border-brand-green hover:bg-brand-green hover:text-white [&>svg]:hover:text-white"
             >
               <User size={15} className="text-brand-red" />
               {/* on screen below lg, hide the label and show the icon only */}
@@ -322,7 +322,7 @@ export default function MainHeader({ storeLocations }: MainHeaderProps) {
               <button
                 type="button"
                 onClick={() => setLastOrderOpen(true)}
-                className="flex items-center gap-1.5 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-sm font-semibold text-emerald-700 transition-colors hover:bg-emerald-500/20"
+                className="flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-sm font-semibold text-emerald-700 transition-colors hover:bg-emerald-500/20"
               >
                 <ClipboardList size={15} />
                 <span className="hidden xl:inline">Last order</span>
@@ -330,10 +330,10 @@ export default function MainHeader({ storeLocations }: MainHeaderProps) {
             ) : activeCartCount > 0 ? (
               <button
                 onClick={openActiveCart}
-                className={`text-sm py-2 px-4 flex items-center gap-1.5 ${
+                className={`text-sm flex items-center gap-1.5 ${
                   showCateringCart
-                    ? "rounded-md border border-emerald-500/40 bg-emerald-500/10 font-semibold text-emerald-700 hover:bg-emerald-500/20"
-                    : "btn-red"
+                    ? "py-2.5 px-4 rounded-full border border-emerald-500/40 bg-emerald-500/10 font-semibold text-emerald-700 hover:bg-emerald-500/20"
+                    : "btn-red !py-2.5 !px-5 !text-sm"
                 }`}
               >
                 <ShoppingCart size={15} />
@@ -345,7 +345,7 @@ export default function MainHeader({ storeLocations }: MainHeaderProps) {
               <button
                 type="button"
                 onClick={openActiveCart}
-                className="flex items-center gap-1.5 rounded-md border border-brand-dark/15 px-4 py-2 text-sm font-medium text-brand-dark/70 transition-colors hover:border-emerald-500/40 hover:text-emerald-700"
+                className="flex items-center gap-1.5 rounded-full border border-brand-dark/15 px-4 py-2.5 text-sm font-medium text-brand-dark/70 transition-colors hover:border-emerald-500/40 hover:text-emerald-700"
               >
                 <ShoppingCart size={15} />
                 <span className="hidden xl:inline">Catering cart</span>
@@ -354,7 +354,7 @@ export default function MainHeader({ storeLocations }: MainHeaderProps) {
               <button
                 type="button"
                 onClick={handleOrderOnlineClick}
-                className="btn-red text-sm py-2 px-4 flex items-center gap-1.5"
+                className="btn-red !py-2.5 !px-5 !text-sm"
               >
                 <ShoppingCart size={15} />
                 <span className="hidden xl:inline">{tLinks("order_online")}</span>
@@ -364,8 +364,8 @@ export default function MainHeader({ storeLocations }: MainHeaderProps) {
               className={cn(
                 "lg:hidden rounded-full border p-2.5 transition-all duration-200",
                 mobileOpen
-                  ? "border-brand-red bg-brand-red text-white shadow-md"
-                  : "border-brand-red/25 bg-brand-red/8 text-brand-red hover:bg-brand-red hover:text-white",
+                  ? "border-brand-dark bg-brand-dark text-white shadow-md"
+                  : "border-brand-dark/15 bg-white text-brand-dark hover:bg-brand-dark hover:text-white",
               )}
               onClick={() => setMobileOpen((v) => !v)}
               aria-expanded={mobileOpen}
@@ -379,7 +379,7 @@ export default function MainHeader({ storeLocations }: MainHeaderProps) {
         {mobileMenuPhase !== "closed" && (
           <div
             className={cn(
-              "absolute top-full left-0 right-0 lg:hidden border-t-2 border-brand-red/15 bg-gradient-to-b from-white via-brand-cream/80 to-brand-cream px-4 py-5 shadow-[0_18px_40px_rgba(200,16,46,0.14)] z-50 max-h-[calc(100dvh-4rem)] overflow-y-auto",
+              "absolute top-full left-0 right-0 lg:hidden border-t border-brand-dark/8 bg-brand-cream px-4 py-5 shadow-[0_24px_40px_-12px_rgba(74,22,56,0.3)] z-50 max-h-[calc(100dvh-4rem)] overflow-y-auto",
               mobileMenuPanelAnimClass,
             )}
             style={mobileMenuMotionStyle}

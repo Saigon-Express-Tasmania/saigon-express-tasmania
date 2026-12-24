@@ -73,15 +73,15 @@ export default function Contact({ storeLocations }: ContactProps) {
   return (
     <div className="min-h-screen bg-brand-cream font-sans">
       {/* Hero */}
-      <section className="bg-brand-dark py-16 px-6">
-        <div className="max-w-[1280px] mx-auto">
-          <p className="text-xs font-bold tracking-[0.2em] uppercase text-brand-amber mb-3">
-            {t("hero.badge")}
-          </p>
-          <h1 className="font-serif text-white text-4xl md:text-5xl leading-tight mb-4">
+      <section className="relative overflow-hidden bg-brand-green-deep py-16 md:py-20 px-6">
+        <div className="tile-pattern text-brand-lime" />
+        <div className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-brand-green/50 blur-3xl" />
+        <div className="relative max-w-[1280px] mx-auto">
+          <p className="hero-eyebrow mb-4">{t("hero.badge")}</p>
+          <h1 className="font-serif text-white text-4xl md:text-5xl lg:text-6xl leading-[1.05] mb-4">
             {t("hero.title")}
           </h1>
-          <p className="text-white/60 text-base max-w-xl">
+          <p className="text-white/80 text-base md:text-lg max-w-xl">
             {t("hero.description")}
           </p>
         </div>
@@ -246,7 +246,7 @@ export default function Contact({ storeLocations }: ContactProps) {
                     value={form.name}
                     onChange={handleChange}
                     placeholder={t("form.placeholderName")}
-                    className="border-gray-200 focus:border-brand-red focus:ring-brand-red/20 bg-white"
+                    className="rounded-xl border-gray-200 focus:border-brand-red focus:ring-brand-red/20 bg-white"
                     required
                   />
                 </div>
@@ -260,7 +260,7 @@ export default function Contact({ storeLocations }: ContactProps) {
                     value={form.email}
                     onChange={handleChange}
                     placeholder={t("form.placeholderEmail")}
-                    className="border-gray-200 focus:border-brand-red focus:ring-brand-red/20 bg-white"
+                    className="rounded-xl border-gray-200 focus:border-brand-red focus:ring-brand-red/20 bg-white"
                     required
                   />
                 </div>
@@ -276,7 +276,7 @@ export default function Contact({ storeLocations }: ContactProps) {
                     value={form.phone}
                     onChange={handleChange}
                     placeholder={t("form.placeholderPhone")}
-                    className="border-gray-200 focus:border-brand-red focus:ring-brand-red/20 bg-white"
+                    className="rounded-xl border-gray-200 focus:border-brand-red focus:ring-brand-red/20 bg-white"
                   />
                 </div>
                 <div>
@@ -288,7 +288,7 @@ export default function Contact({ storeLocations }: ContactProps) {
                     value={form.subject}
                     onChange={handleChange}
                     placeholder={t("form.placeholderSubject")}
-                    className="border-gray-200 focus:border-brand-red focus:ring-brand-red/20 bg-white"
+                    className="rounded-xl border-gray-200 focus:border-brand-red focus:ring-brand-red/20 bg-white"
                   />
                 </div>
               </div>
@@ -302,7 +302,7 @@ export default function Contact({ storeLocations }: ContactProps) {
                   onChange={handleChange}
                   placeholder={t("form.placeholderMessage")}
                   rows={5}
-                  className="border-gray-200 focus:border-brand-red focus:ring-brand-red/20 resize-none bg-white"
+                  className="rounded-xl border-gray-200 focus:border-brand-red focus:ring-brand-red/20 resize-none bg-white"
                   required
                 />
               </div>

@@ -84,13 +84,13 @@ export default function MemberDashboardOverviewSection({
             <div className="flex flex-wrap gap-2">
               <Link
                 href="/wholesale/shop"
-                className="rounded-md border border-primary/50 bg-primary px-4 py-2 text-center text-xs font-bold uppercase tracking-wide text-white shadow-sm transition-colors hover:bg-primary/90"
+                className="rounded-full border border-primary/50 bg-primary px-4 py-2 text-center text-xs font-bold uppercase tracking-wide text-white shadow-sm transition-colors hover:bg-primary/90"
               >
                 Place New Order
               </Link>
               <Link
                 href="/wholesale/orders"
-                className={`inline-flex items-center justify-center gap-2 rounded-md border border-gray-200 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-gray-700 transition-colors hover:bg-gray-50 ${MEMBER_PORTAL_LIGHT_BOX_SURFACE}`}
+                className={`inline-flex items-center justify-center gap-2 rounded-full border border-gray-200 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-gray-700 transition-colors hover:bg-gray-50 ${MEMBER_PORTAL_LIGHT_BOX_SURFACE}`}
               >
                 <CreditCard className="h-4 w-4" />
                 View All Orders

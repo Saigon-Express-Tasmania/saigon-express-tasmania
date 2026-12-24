@@ -93,6 +93,16 @@ const CATERING_ENQUIRY_LAST_SUBMIT_KEY = "catering_enquiry_last_submit_at";
 const SHOW_CATERING_PACKS_SECTION = false;
 const CATERING_PACK_CARD_SIZES = "(max-width: 768px) 100vw, 50vw";
 
+/** Soft tints behind the "why us" icons. */
+const WHY_US_TINTS = [
+  "bg-brand-green/12",
+  "bg-brand-amber/20",
+  "bg-brand-red/10",
+  "bg-brand-teal/12",
+  "bg-brand-plum/10",
+  "bg-brand-lime/40",
+] as const;
+
 export default function Catering({
   packs,
   categoriesContent,
@@ -358,7 +368,7 @@ export default function Catering({
   return (
     <div className="min-h-screen bg-brand-cream font-sans">
       {/* Hero */}
-      <section className="relative h-[480px] overflow-hidden">
+      <section className="relative min-h-[520px] h-[62vh] max-h-[640px] overflow-hidden bg-brand-plum-deep">
         <Image
           src="/manus-storage/catering__hero.webp"
           alt={t("hero.titleLine1")}
@@ -366,37 +376,35 @@ export default function Catering({
           priority
           className="absolute inset-0 object-cover object-[75%] w-full h-full"
         />
-        <div className="absolute inset-0 bg-black/55" />
+        <div className="hero-wash absolute inset-0" />
         <div className="relative z-10 h-full flex flex-col items-start justify-center px-6 md:px-20 max-w-[1280px] mx-auto">
-          <p className="text-xs font-bold tracking-[0.2em] uppercase text-brand-amber mb-4">
-            {t("hero.badge")}
-          </p>
-          <h1 className="font-serif text-white text-5xl md:text-7xl leading-tight max-w-2xl mb-6">
+          <p className="hero-eyebrow mb-5">{t("hero.badge")}</p>
+          <h1 className="font-serif text-white text-5xl md:text-7xl leading-[1.04] max-w-2xl mb-6">
             {t("hero.titleLine1")}
             <br />
             {t("hero.titleLine2")}
           </h1>
-          <p className="text-white/65 text-lg max-w-xl leading-relaxed mb-8">
+          <p className="text-white/85 text-lg max-w-xl leading-relaxed mb-8">
             {t("hero.description")}
           </p>
           <div className="flex flex-wrap gap-3">
             {SHOW_CATERING_PACKS_SECTION ? (
               <a
                 href="#catering-packs"
-                className="bg-brand-red text-white px-6 py-3 font-semibold text-sm hover:bg-brand-red/90 transition-colors inline-flex items-center gap-2"
+                className="btn-red"
               >
                 {t("hero.ctaPacks")} <ChevronRight size={15} />
               </a>
             ) : null}
             <a
               href="#catering-menu"
-              className="bg-white/10 border border-white/40 text-white px-6 py-3 font-semibold text-sm hover:bg-white/20 transition-colors inline-flex items-center gap-2"
+              className="btn-amber"
             >
               {t("hero.ctaMenu")} <ChevronRight size={15} />
             </a>
             <a
               href="#catering-enquiry-form"
-              className="border border-white text-white px-6 py-3 font-semibold text-sm hover:bg-white hover:text-brand-dark transition-colors"
+              className="btn-outline-white"
             >
               {t("hero.ctaQuote")}
             </a>
@@ -405,12 +413,13 @@ export default function Catering({
       </section>
 
       {/* Stats strip */}
-      <section className="bg-brand-red text-white py-10">
-        <div className="max-w-[1280px] mx-auto px-6 grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
+      <section className="relative overflow-hidden bg-brand-green-deep text-white py-12">
+        <div className="tile-pattern text-brand-lime" />
+        <div className="relative max-w-[1280px] mx-auto px-6 grid grid-cols-2 md:grid-cols-4 gap-6 text-center md:divide-x md:divide-white/15">
           {statsList.map((s, i) => (
             <div key={i}>
-              <div className="font-serif text-4xl font-bold mb-1">{s.num}</div>
-              <div className="text-white/65 text-sm font-medium uppercase tracking-wider">
+              <div className="font-serif text-4xl md:text-5xl font-semibold text-brand-gold mb-1.5">{s.num}</div>
+              <div className="text-white/75 text-xs md:text-sm font-semibold uppercase tracking-[0.14em]">
                 {s.label}
               </div>
             </div>
@@ -419,13 +428,13 @@ export default function Catering({
       </section>
 
       {/* Why us */}
-      <section className="bg-white pt-10 pb-8">
+      <section className="bg-white pt-16 pb-12">
         <div className="max-w-[1280px] mx-auto px-6">
           <div className="text-center mb-10">
-            <p className="text-xs font-bold tracking-[0.2em] uppercase text-brand-red mb-3">
+            <p className="section-label mb-3">
               {t("whyUs.label")}
             </p>
-            <h2 className="font-serif text-brand-dark text-4xl">
+            <h2 className="font-serif text-brand-dark text-4xl md:text-5xl">
               {t("whyUs.titleLine1")}
               <br />
               {t("whyUs.titleLine2")}
@@ -433,8 +442,15 @@ export default function Catering({
           </div>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {whyUsList.map((item, i) => (
-              <div key={i} className="flex gap-4 p-5 bg-brand-cream">
-                <div className="text-3xl flex-shrink-0">{item.emoji}</div>
+              <div
+                key={i}
+                className="flex gap-4 rounded-2xl border border-brand-dark/8 bg-brand-cream p-6 transition-shadow hover:shadow-[0_18px_40px_-24px_rgba(74,22,56,0.4)]"
+              >
+                <div
+                  className={`flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-2xl text-3xl ${WHY_US_TINTS[i % WHY_US_TINTS.length]}`}
+                >
+                  {item.emoji}
+                </div>
                 <div>
                   <h3 className="font-serif text-brand-dark text-lg mb-1">
                     {item.title}
@@ -463,7 +479,7 @@ export default function Catering({
               </div>
             ) : null}
             <div className="text-center mb-12">
-              <p className="text-xs font-bold tracking-[0.2em] uppercase text-brand-red mb-3">
+              <p className="section-label mb-3">
                 {t("packs.label")}
               </p>
               <h2 className="font-serif text-brand-dark text-4xl">
@@ -565,7 +581,7 @@ export default function Catering({
             </div>
           ) : null}
           <div className="text-center mb-12">
-            <p className="text-xs font-bold tracking-[0.2em] uppercase text-brand-red mb-3">
+            <p className="section-label mb-3">
               {t("menu.label")}
             </p>
             <h2 className="font-serif text-brand-dark text-4xl">
@@ -605,14 +621,18 @@ export default function Catering({
       </section>
 
       {/* Testimonial */}
-      <section className="relative py-20 overflow-hidden">
-        <div className="absolute inset-0 bg-black" />
+      <section className="relative py-20 lg:py-24 overflow-hidden bg-brand-plum text-white">
+        <div className="tile-pattern text-brand-gold" />
         <div className="relative z-10 max-w-3xl mx-auto px-6 text-center">
-          <Star size={24} className="text-brand-amber mx-auto mb-6" />
+          <div className="mx-auto mb-6 flex w-fit items-center gap-1 rounded-full bg-white/10 px-4 py-2">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <Star key={i} size={16} className="fill-brand-gold text-brand-gold" />
+            ))}
+          </div>
           <blockquote className="font-serif text-white text-2xl md:text-3xl leading-relaxed mb-6">
             {t("testimonial.quote")}
           </blockquote>
-          <p className="text-white/50 text-sm font-medium">
+          <p className="text-brand-gold text-sm font-semibold tracking-wide">
             {t("testimonial.author")}
           </p>
         </div>
@@ -623,10 +643,10 @@ export default function Catering({
         <div className="max-w-[1280px] mx-auto px-6">
           <div className="grid lg:grid-cols-2 gap-12 items-start">
             <div>
-              <p className="text-xs font-bold tracking-[0.2em] uppercase text-brand-red mb-3">
+              <p className="section-label mb-3">
                 {t("form.label")}
               </p>
-              <h2 className="font-serif text-brand-dark text-4xl mb-4">
+              <h2 className="font-serif text-brand-dark text-4xl md:text-5xl mb-4">
                 {t("form.title")}
               </h2>
               <p className="text-brand-dark/55 leading-relaxed mb-6 text-sm">
@@ -650,7 +670,7 @@ export default function Catering({
                   {t("form.features.delivery")}
                 </div>
               </div>
-              <div className="mt-8 p-5 bg-brand-cream border-l-4 border-brand-red">
+              <div className="mt-8 rounded-2xl border border-brand-dark/8 border-l-4 border-l-brand-red bg-brand-cream p-6">
                 <p className="font-semibold text-brand-dark text-sm mb-2">
                   {t("form.directLabel")}
                 </p>
@@ -707,7 +727,7 @@ export default function Catering({
                             contactName: e.target.value,
                           }))
                         }
-                        className="w-full border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:border-brand-red transition-colors bg-brand-cream"
+                        className="rounded-xl w-full border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:border-brand-red transition-colors bg-brand-cream"
                       />
                     </div>
                     <div>
@@ -723,7 +743,7 @@ export default function Catering({
                             businessName: e.target.value,
                           }))
                         }
-                        className="w-full border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:border-brand-red transition-colors bg-brand-cream"
+                        className="rounded-xl w-full border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:border-brand-red transition-colors bg-brand-cream"
                       />
                     </div>
                   </div>
@@ -739,7 +759,7 @@ export default function Catering({
                         onChange={(e) =>
                           setForm((p) => ({ ...p, email: e.target.value }))
                         }
-                        className="w-full border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:border-brand-red transition-colors bg-brand-cream"
+                        className="rounded-xl w-full border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:border-brand-red transition-colors bg-brand-cream"
                       />
                     </div>
                     <div>
@@ -752,7 +772,7 @@ export default function Catering({
                         onChange={(e) =>
                           setForm((p) => ({ ...p, phone: e.target.value }))
                         }
-                        className="w-full border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:border-brand-red transition-colors bg-brand-cream"
+                        className="rounded-xl w-full border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:border-brand-red transition-colors bg-brand-cream"
                       />
                     </div>
                   </div>
@@ -775,7 +795,7 @@ export default function Catering({
                           d.setDate(d.getDate() + 1);
                           return d.toISOString().split("T")[0];
                         })()}
-                        className="w-full border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:border-brand-red transition-colors bg-brand-cream"
+                        className="rounded-xl w-full border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:border-brand-red transition-colors bg-brand-cream"
                       />
                     </div>
                     <div>
@@ -789,7 +809,7 @@ export default function Catering({
                         onChange={(e) =>
                           setForm((p) => ({ ...p, guestCount: e.target.value }))
                         }
-                        className="w-full border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:border-brand-red transition-colors bg-brand-cream"
+                        className="rounded-xl w-full border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:border-brand-red transition-colors bg-brand-cream"
                       />
                     </div>
                   </div>
@@ -804,13 +824,13 @@ export default function Catering({
                         setForm((p) => ({ ...p, message: e.target.value }))
                       }
                       placeholder={t("form.placeholder")}
-                      className="w-full border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:border-brand-red transition-colors bg-brand-cream resize-none"
+                      className="rounded-xl w-full border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:border-brand-red transition-colors bg-brand-cream resize-none"
                     />
                   </div>
                   <button
                     type="submit"
                     disabled={isSubmitting || cooldownSeconds > 0}
-                    className="w-full bg-brand-red text-white py-4 font-semibold text-sm hover:bg-brand-red/90 transition-colors disabled:opacity-50"
+                    className="w-full rounded-full bg-brand-red text-white py-4 font-semibold text-sm hover:bg-brand-red/90 transition-colors disabled:opacity-50"
                   >
                     {isSubmitting ? t("form.btnSending") : t("form.btnSubmit")}
                   </button>

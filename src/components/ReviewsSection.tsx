@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { FeaturedReview } from "@/types";
 import { useTranslations } from "next-intl";
 
@@ -19,7 +19,7 @@ function StarRating({ rating, max = 5 }: { rating: number; max?: number }) {
           fill={i < rating ? "currentColor" : "none"}
           stroke="currentColor"
           strokeWidth={i < rating ? 0 : 1.5}
-          className={`w-4 h-4 ${i < rating ? "text-amber-400" : "text-stone-500"}`}
+          className={`w-4 h-4 ${i < rating ? "text-brand-amber" : "text-brand-dark/25"}`}
         >
           <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
         </svg>
@@ -67,7 +67,7 @@ function ReviewerAvatar({
         height={40}
         loading="lazy"
         decoding="async"
-        className="w-10 h-10 rounded-full object-cover flex-shrink-0 bg-stone-800"
+        className="w-10 h-10 rounded-full object-cover flex-shrink-0 bg-brand-sand"
         onError={() => setImageFailed(true)}
       />
     );
@@ -99,16 +99,16 @@ function ReviewCard({
   location,
 }: ReviewCardProps) {
   return (
-    <div className="flex-shrink-0 w-80 bg-stone-900 border border-stone-800 rounded-2xl p-6 flex flex-col gap-4 mx-3 select-none">
+    <div className="flex-shrink-0 w-80 bg-white border border-brand-dark/8 rounded-3xl p-6 flex flex-col gap-4 mx-3 my-2 select-none shadow-[0_16px_34px_-22px_rgba(74,22,56,0.4)]">
       {/* Top row: avatar + name + location */}
       <div className="flex items-center gap-3">
         <ReviewerAvatar name={reviewerName} pictureUrl={reviewerPicture} />
         <div className="min-w-0">
-          <p className="text-white font-semibold text-sm leading-tight truncate">
+          <p className="text-brand-dark font-bold text-sm leading-tight truncate">
             {reviewerName}
           </p>
           {location && (
-            <p className="text-stone-400 text-xs mt-0.5 truncate">{location}</p>
+            <p className="text-brand-dark/55 text-xs mt-0.5 truncate">{location}</p>
           )}
         </div>
         {/* Google G badge */}
@@ -142,7 +142,7 @@ function ReviewCard({
       <StarRating rating={rating} />
 
       {/* Review text */}
-      <p className="text-stone-300 text-sm leading-relaxed line-clamp-4 flex-1">
+      <p className="text-brand-dark/75 text-sm leading-relaxed line-clamp-4 flex-1">
         &ldquo;{reviewText}&rdquo;
       </p>
     </div>
@@ -229,23 +229,31 @@ export default function ReviewsSection({ reviews }: ReviewsSectionProps) {
       : "5.0";
 
   return (
-    <section className="py-20 bg-stone-950 overflow-hidden">
+    <section className="relative py-20 lg:py-24 bg-brand-blush overflow-hidden">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-12 text-center">
         {/* Eyebrow */}
-        <p className="text-red-500 text-xs font-bold tracking-widest uppercase mb-3">
+        <p data-anim="up" className="section-label mb-4">
           What Our Customers Say
         </p>
 
         {/* Heading */}
-        <h2 className="font-serif text-4xl md:text-5xl text-white leading-tight mb-4">
-          Loved Across <em className="italic text-red-400">Tasmania</em>
+        <h2
+          data-anim="up"
+          style={{ "--d": 100 } as CSSProperties}
+          className="font-serif text-4xl md:text-5xl lg:text-6xl text-brand-dark leading-tight mb-4"
+        >
+          Loved Across <em className="italic text-brand-red">Tasmania</em>
         </h2>
 
         {/* Aggregate rating */}
-        <div className="flex items-center justify-center gap-3 mt-4">
+        <div
+          data-anim="pop"
+          style={{ "--d": 300 } as CSSProperties}
+          className="inline-flex items-center justify-center gap-3 mt-4 rounded-full bg-white px-5 py-2.5 shadow-sm border border-brand-dark/8"
+        >
           <StarRating rating={5} />
-          <span className="text-white font-bold text-lg">{avgRating}</span>
-          <span className="text-stone-400 text-sm">
+          <span className="text-brand-dark font-bold text-lg">{avgRating}</span>
+          <span className="text-brand-dark/60 text-sm">
             · {reviews?.length ?? 0} verified reviews
           </span>
         </div>
@@ -261,9 +269,9 @@ export default function ReviewsSection({ reviews }: ReviewsSectionProps) {
           onTouchEnd={() => setIsPaused(false)}
         >
           {/* Left fade */}
-          <div className="absolute left-0 top-0 bottom-0 w-24 bg-gradient-to-r from-stone-950 to-transparent z-10 pointer-events-none" />
+          <div className="absolute left-0 top-0 bottom-0 w-24 bg-gradient-to-r from-brand-blush to-transparent z-10 pointer-events-none" />
           {/* Right fade */}
-          <div className="absolute right-0 top-0 bottom-0 w-24 bg-gradient-to-l from-stone-950 to-transparent z-10 pointer-events-none" />
+          <div className="absolute right-0 top-0 bottom-0 w-24 bg-gradient-to-l from-brand-blush to-transparent z-10 pointer-events-none" />
 
           <div className="overflow-hidden">
             <div
@@ -287,7 +295,7 @@ export default function ReviewsSection({ reviews }: ReviewsSectionProps) {
       ) : null}
 
       {/* Trust badge */}
-      <div className="flex items-center justify-center gap-2 mt-10 text-stone-400 text-xs">
+      <div className="flex items-center justify-center gap-2 mt-10 text-brand-dark/55 text-xs">
         <svg viewBox="0 0 24 24" className="w-4 h-4" aria-hidden="true">
           <path
             fill="#4285F4"

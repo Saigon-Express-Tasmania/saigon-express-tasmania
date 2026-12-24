@@ -118,21 +118,21 @@ const CART_BUTTON_STYLES: Record<
 > = {
   wholesale: {
     button:
-      "bg-brand-amber/15 border-brand-amber/40 text-brand-amber hover:bg-brand-amber/25",
-    badge: "bg-brand-amber text-black",
+      "bg-brand-amber border-brand-amber text-brand-dark hover:bg-brand-gold",
+    badge: "bg-brand-red text-white",
   },
   catering: {
     button:
-      "bg-emerald-500/15 border-emerald-400/40 text-emerald-300 hover:bg-emerald-500/25",
-    badge: "bg-emerald-500 text-white",
+      "bg-brand-green border-brand-green text-white hover:bg-brand-green/90",
+    badge: "bg-brand-amber text-brand-dark",
   },
 };
 
 function navLinkClass(active: boolean, theme: MemberPortalTheme): string {
   if (theme === "light") {
-    return `px-3 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+    return `px-3.5 py-2 rounded-full text-sm font-medium transition-colors whitespace-nowrap ${
       active
-        ? "bg-primary/10 text-primary"
+        ? "bg-brand-red text-white shadow-sm"
         : "text-gray-600 hover:text-gray-900 hover:bg-gray-100"
     }`;
   }
@@ -238,7 +238,7 @@ function CartButton({
       type="button"
       onClick={onOpenCart}
       disabled={showCartSpinner}
-      className={`relative flex items-center gap-2 rounded-xl border px-4 py-2 transition-colors disabled:pointer-events-none disabled:opacity-70 ${styles.button} ${className}`}
+      className={`relative flex items-center gap-2 rounded-full border px-4 py-2 transition-colors disabled:pointer-events-none disabled:opacity-70 ${styles.button} ${className}`}
     >
       {showCartSpinner ? (
         <Loader2 className="h-4 w-4 animate-spin" />
@@ -323,6 +323,7 @@ export default function MemberHeader({
             : "bg-black/95 border-white/10"
         }`}
       >
+        <div className="brand-ribbon pointer-events-none absolute inset-x-0 top-0 h-1" aria-hidden />
         <div className="container flex items-center justify-between gap-4 h-16">
           <div className="flex items-center gap-6 min-w-0">
             <Link
