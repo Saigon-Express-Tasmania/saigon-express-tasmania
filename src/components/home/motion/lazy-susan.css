@@ -1,0 +1,230 @@
+/**
+ * Best sellers (HomeBestSellersSection.tsx): round plates on a turning table.
+ * Large screens show the top of the table with every plate on it; the plates
+ * sweep in along its edge. Smaller screens swipe through the plates instead.
+ */
+
+.hm-susan {
+  --plate: min(60vw, 17rem);
+  --table-r: max(110vw, 46rem);
+  --table-top: 1.5rem;
+  --names-after: 450ms;
+  position: relative;
+  overflow: hidden;
+  overflow: clip;
+}
+
+/* ── The table ─────────────────────────────────────────────────────────── */
+.hm-susan-table {
+  position: absolute;
+  top: var(--table-top);
+  left: calc(50% - var(--table-r));
+  width: calc(2 * var(--table-r));
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    #35102b 55%,
+    #4a1638 82%,
+    #5b1e46 97%,
+    #42122f 100%
+  );
+  box-shadow:
+    0 0 1.5rem -0.25rem rgba(74, 22, 56, 0.4),
+    inset 0 0 0 0.3rem #d99a2b,
+    inset 0 0 0 0.42rem rgba(29, 6, 20, 0.7);
+}
+/* Light on the lacquer: it stays put while the table turns. */
+.hm-susan-table::after {
+  content: "";
+  position: absolute;
+  inset: 0.42rem;
+  border-radius: 50%;
+  background: conic-gradient(
+    from -46deg,
+    rgba(255, 255, 255, 0),
+    rgba(255, 214, 236, 0.16) 14deg,
+    rgba(255, 255, 255, 0) 34deg,
+    rgba(255, 255, 255, 0) 58deg,
+    rgba(255, 214, 236, 0.1) 74deg,
+    rgba(255, 255, 255, 0) 92deg
+  );
+  mask: radial-gradient(closest-side, transparent 45%, #000 88%);
+}
+/* Inlay along the rim: what shows that the table turns */
+.hm-susan-ring {
+  position: absolute;
+  inset: 0.95rem;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    rgba(255, 201, 77, 0.75) 0 0.22deg,
+    transparent 0.22deg 0.9deg,
+    rgba(255, 249, 240, 0.6) 0.9deg 1.35deg,
+    transparent 1.35deg 2.25deg
+  );
+  mask: radial-gradient(
+    closest-side,
+    transparent calc(100% - 0.7rem),
+    #000 calc(100% - 0.65rem)
+  );
+}
+
+/* ── Plates: white china with a blue double rim ────────────────────────── */
+.hm-dish {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-radius: 1.5rem;
+  text-align: center;
+  color: #fff;
+}
+.hm-dish:focus-visible {
+  outline: 3px solid #ffc94d;
+  outline-offset: 6px;
+}
+.hm-plate {
+  position: relative;
+  width: var(--plate);
+}
+.hm-plate-china {
+  /* Not aspect-ratio: with it, Safari makes the plate oval. */
+  height: var(--plate);
+  border-radius: 50%;
+  padding: 7.5%;
+  background: radial-gradient(
+    closest-side,
+    #e9e1d5 82%,
+    #fffdf8 86%,
+    #f6efe4 100%
+  );
+  box-shadow:
+    inset 0 0 0 0.16rem rgba(38, 84, 150, 0.75),
+    inset 0 0 0 0.3rem #fffdf8,
+    inset 0 0 0 0.36rem rgba(38, 84, 150, 0.45),
+    0 1.6rem 2.2rem -0.9rem rgba(0, 0, 0, 0.75);
+}
+.hm-plate-food {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 50%;
+  box-shadow: 0 0 0 0.12rem rgba(120, 98, 70, 0.22);
+}
+.hm-plate-chip {
+  position: absolute;
+  left: 50%;
+  bottom: -0.35rem;
+  z-index: 2;
+  translate: -50% 0;
+  white-space: nowrap;
+}
+[data-motion="on"] .hm-plate-china {
+  transition: transform 0.7s var(--hm-out);
+}
+[data-motion="on"] .hm-plate-food {
+  transition: transform 1.1s var(--hm-out);
+}
+[data-motion="on"] .hm-dish:hover .hm-plate-china {
+  transform: translateY(-0.6rem) scale(1.045);
+}
+[data-motion="on"] .hm-dish:hover .hm-plate-food {
+  transform: rotate(14deg) scale(1.04);
+}
+
+/* ── Smaller screens: a swipe row ──────────────────────────────────────── */
+.hm-susan-dishes {
+  position: relative;
+  display: flex;
+  gap: 1rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  padding: calc(var(--table-top) + 2.25rem) calc(50% - min(70vw, 19rem) / 2)
+    3.5rem;
+}
+.hm-susan-dishes::-webkit-scrollbar {
+  display: none;
+}
+.hm-susan-dishes > li {
+  flex: 0 0 min(70vw, 19rem);
+  scroll-snap-align: center;
+}
+@supports (animation-timeline: view()) {
+  @media (max-width: 1023px) {
+    /* The food turns with the swipe, as if the plate rolled. */
+    [data-motion="on"] .hm-plate-food {
+      animation: hm-plate-roll linear both;
+      animation-timeline: view(inline);
+    }
+  }
+}
+@media (max-width: 1023px) {
+  .hm-ready [data-anim="susan"][data-inview] .hm-plate {
+    transition: transform 1.2s cubic-bezier(0.16, 1, 0.3, 1);
+    transition-delay: calc(var(--i) * 110ms);
+  }
+  .hm-ready [data-anim="susan"]:not([data-inview]) .hm-plate {
+    transform: translateX(90vw) rotate(200deg);
+  }
+}
+
+/* ── Large screens: the turning table ──────────────────────────────────── */
+@media (min-width: 1024px) {
+  .hm-susan {
+    /* Sizes follow the content width; HomeBestSellersSection places the
+       plates for this ratio of --orbit to --tw. */
+    --tw: min(100vw, 80rem);
+    --orbit: calc(var(--tw) * 0.86);
+    --table-r: calc(var(--tw) * 0.98);
+    --plate: calc(var(--tw) * 0.19);
+    --names-after: 1s;
+  }
+  .hm-susan-dishes {
+    display: grid;
+    grid-template-columns: repeat(var(--dishes), calc(var(--tw) / 4));
+    justify-content: center;
+    gap: 0;
+    overflow: visible;
+    padding: calc(
+        var(--table-top) + var(--table-r) - var(--orbit) - var(--plate) / 2
+      )
+      0 5rem;
+  }
+  .hm-susan-dishes > li {
+    margin-top: calc((1 - var(--cos)) * var(--orbit));
+    padding-inline: 0.75rem;
+  }
+  /* Every plate turns around the middle of the table. */
+  .hm-plate {
+    transform-origin: calc(50% - var(--sin) * var(--orbit))
+      calc(50% + var(--cos) * var(--orbit));
+  }
+  .hm-ready [data-anim="susan"][data-inview] :is(.hm-plate, .hm-susan-ring) {
+    transition: transform 2.3s cubic-bezier(0.12, 0.9, 0.25, 1);
+  }
+  .hm-ready [data-anim="susan"]:not([data-inview]) :is(.hm-plate, .hm-susan-ring) {
+    transform: rotate(-84deg);
+  }
+}
+
+/* The names follow once the plates are there. */
+.hm-ready [data-anim="susan"][data-inview] .hm-dish-text {
+  transition:
+    opacity 0.6s ease,
+    transform 0.8s var(--hm-out);
+  transition-delay: calc(var(--i) * 90ms + var(--names-after));
+}
+.hm-ready [data-anim="susan"]:not([data-inview]) .hm-dish-text {
+  opacity: 0;
+  transform: translateY(1.25rem);
+}
+
+@keyframes hm-plate-roll {
+  from {
+    rotate: 75deg;
+  }
+  to {
+    rotate: -75deg;
+  }
+}

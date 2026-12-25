@@ -546,17 +546,6 @@
     animation: catalog-fade-in 220ms ease-out both;
   }
 
-  /* Marquee ticker */
-  @keyframes marquee {
-    0%   { transform: translateX(0); }
-    100% { transform: translateX(-50%); }
-  }
-  .animate-marquee {
-    animation: marquee 30s linear infinite;
-    display: flex;
-    width: max-content;
-  }
-
   /* Card hover lift */
   .card-lift {
     transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease;

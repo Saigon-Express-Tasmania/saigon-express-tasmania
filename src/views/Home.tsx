@@ -8,7 +8,25 @@ import HomeWholesaleCategoryPills from "@/components/home/HomeWholesaleCategoryP
 import HeroVideo from "@/components/home/HeroVideo";
 import HomeMotion from "@/components/home/HomeMotion";
 import SplitWords, { countWords } from "@/components/home/SplitWords";
+import BanhMiScene from "@/components/home/motion/BanhMiScene";
+import DeliveryRoad from "@/components/home/motion/DeliveryRoad";
+import FloatingLanterns from "@/components/home/motion/FloatingLanterns";
+import HeatLayer, { type Heat } from "@/components/home/motion/HeatLayer";
+import LanternString, {
+  LanternSymbols,
+} from "@/components/home/motion/LanternString";
+import MotionInit from "@/components/home/motion/MotionInit";
+import MotionToggle from "@/components/home/motion/MotionToggle";
+import TickerRibbons from "@/components/home/motion/TickerRibbons";
 import "@/components/home/home-motion.css";
+import "@/components/home/motion/hero.css";
+import "@/components/home/motion/ticker.css";
+import "@/components/home/motion/banh-mi.css";
+import "@/components/home/motion/heat.css";
+import "@/components/home/motion/lazy-susan.css";
+import "@/components/home/motion/road.css";
+import "@/components/home/motion/floating-lanterns.css";
+import "@/components/home/motion/reviews.css";
 import LazyImage from "@/components/LazyImage";
 import Link from "@/components/link";
 
@@ -21,7 +39,6 @@ const IMGS = {
   ourFood: "/manus-storage/saigo_express__hero_Native_5d9afb69.webp",
   catering: "/manus-storage/catering-hero-counter_71eb7271.jpg",
   cateringBox: "/manus-storage/SaigonFeastBox_6c26a5d8.jpg",
-  signature: "/manus-storage/crispyroastporkbanhmi_ce355122.jpg",
   wholesale: "/manus-storage/wholesale-restaurant-counter_2d79d665.jpg",
 };
 
@@ -39,6 +56,9 @@ const CATEGORY_IMAGES = [
   "/manus-storage/saigo_express__Hot_plate_chicken_lemongrass_and_chilli_NativeLarge_421583fc.webp",
   "/manus-storage/saigo_express__Roasted_pork_and_roasted_duck_NativeLarge_aff2e8e9.webp",
 ] as const;
+
+/** What the heat does to each of those dishes. */
+const CATEGORY_HEAT: readonly Heat[] = ["steam", "sizzle", "shine"];
 
 /** One accent per "Something for everyone" card: chilli, saffron, herb. */
 const CATEGORY_ACCENTS = [
@@ -125,33 +145,32 @@ export default async function Home() {
   return (
     <div
       data-home-motion
+      // MotionInit adds data-motion before React starts.
+      suppressHydrationWarning
       className="home-motion min-h-screen bg-brand-cream text-brand-dark"
     >
+      <MotionInit />
       <HomeMotion />
+      <LanternSymbols />
 
       {/* ── HERO ────────────────────────────────────────────────────────── */}
       <section
         data-hero
-        className="hm-hero relative h-[88vh] min-h-[600px] overflow-hidden bg-brand-plum-deep"
+        className="hm-hero relative flex min-h-[max(88vh,600px)] overflow-hidden bg-brand-plum-deep"
       >
         <div className="hm-hero-media absolute inset-0">
           <HeroVideo />
         </div>
         <div className="hero-wash absolute inset-0" />
-        <div className="hm-orbs" aria-hidden>
-          <span className="hm-orb hm-orb-1" />
-          <span className="hm-orb hm-orb-2" />
-          <span className="hm-orb hm-orb-3" />
-          <span className="hm-orb hm-orb-4" />
-        </div>
         <div className="hm-spotlight" aria-hidden />
+        <LanternString />
 
-        <div className="hm-hero-content relative z-10 h-full flex flex-col justify-end pb-16 md:pb-20 px-5 md:px-12 lg:px-20 max-w-[1280px] mx-auto">
+        <div className="hm-hero-content relative z-10 w-full flex flex-col justify-end pt-10 pb-20 px-5 md:px-12 lg:px-20 max-w-[1280px] mx-auto">
           <span className="hm-hero-badge inline-flex items-center gap-2 mb-5 text-[0.7rem] md:text-xs font-bold tracking-[0.16em] uppercase text-brand-dark bg-brand-gold px-4 py-2 rounded-full w-fit shadow-lg shadow-black/20">
             <span className="h-1.5 w-1.5 rounded-full bg-brand-red" />
             {t("hero.badge")}
           </span>
-          <h1 className="hm-hero-title font-serif text-white text-[2.75rem] sm:text-6xl lg:text-[5.25rem] leading-[1.02] max-w-3xl mb-6 drop-shadow-[0_2px_18px_rgba(0,0,0,0.35)]">
+          <h1 className="hm-hero-title font-serif text-white text-[2.75rem] sm:text-6xl lg:text-[clamp(3.5rem,10.5vh,5.25rem)] leading-[1.02] max-w-3xl mb-6 drop-shadow-[0_2px_18px_rgba(0,0,0,0.35)]">
             <SplitWords text={heroLine1} />
             <br />
             <span className="relative inline-block italic text-brand-gold">
@@ -172,15 +191,15 @@ export default async function Home() {
           <p className="hm-hero-fade text-white/85 text-base md:text-lg max-w-xl mb-9 font-sans leading-relaxed">
             {t("hero.description")}
           </p>
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-wrap gap-2 sm:gap-3">
             <span
               data-magnetic
-              className="hm-hero-fade"
+              className="hm-hero-fade hm-pulse"
               style={{ "--hd": 120 } as CSSProperties}
             >
               <Link
                 href="/menu"
-                className="btn-red hm-pulse !px-7 !py-3.5 !text-base"
+                className="btn-red !px-7 !py-3.5 !text-base"
               >
                 <ShoppingCart size={18} /> {t("hero.orderOnline")}
               </Link>
@@ -190,7 +209,10 @@ export default async function Home() {
               className="hm-hero-fade"
               style={{ "--hd": 220 } as CSSProperties}
             >
-              <Link href="/catering" className="btn-outline-white !py-3.5">
+              <Link
+                href="/catering"
+                className="btn-outline-white !py-3.5 max-sm:!px-5"
+              >
                 {t("hero.catering")}
               </Link>
             </span>
@@ -199,10 +221,17 @@ export default async function Home() {
               className="hm-hero-fade"
               style={{ "--hd": 320 } as CSSProperties}
             >
-              <Link href="/stores" className="btn-outline-white !py-3.5">
+              <Link
+                href="/stores"
+                className="btn-outline-white !py-3.5 max-sm:!px-5"
+              >
                 <MapPin size={16} /> {t("hero.findUs")}
               </Link>
             </span>
+            <MotionToggle
+              playLabel={t("hero.playMotion")}
+              pauseLabel={t("hero.pauseMotion")}
+            />
           </div>
         </div>
 
@@ -232,19 +261,7 @@ export default async function Home() {
       </section>
 
       {/* ── MARQUEE TICKER ──────────────────────────────────────────────── */}
-      <div className="hm-marquee relative bg-brand-amber py-3.5 overflow-hidden">
-        <div className="flex animate-marquee whitespace-nowrap">
-          {[...marqueeItems, ...marqueeItems].map((item, i) => (
-            <span
-              key={i}
-              className="flex items-center gap-4 mx-4 text-brand-dark text-sm font-bold tracking-[0.12em] uppercase"
-            >
-              {item}
-              <span className="hm-star text-brand-red">✦</span>
-            </span>
-          ))}
-        </div>
-      </div>
+      <TickerRibbons items={marqueeItems} />
 
       {/* ── CATERING ─────────────────────────────────── */}
       <HomeCateringSection />
@@ -343,76 +360,13 @@ export default async function Home() {
                 }
                 className="group-hover:scale-105 transition-transform duration-700"
               />
+              {i === 0 ? <HeatLayer kind="embers" /> : null}
             </Link>
           ))}
         </div>
       </section>
 
-      {/* ── SIGNATURE ─────────────────────────────────── */}
-      <section className="relative overflow-hidden bg-brand-red text-white">
-        <div className="tile-pattern text-white" />
-        <div className="hm-ghost hidden md:block" aria-hidden>
-          {t("signature.titleLine1")} {t("signature.titleLine2")}{" "}
-          {t("signature.titleLine1")} {t("signature.titleLine2")}
-        </div>
-        <div className="relative max-w-[1280px] mx-auto grid lg:grid-cols-2 items-stretch">
-          <div className="px-5 md:px-10 lg:pl-4 lg:pr-14 py-16 lg:py-24 flex flex-col justify-center">
-            <span
-              data-anim="up"
-              className="section-label !text-brand-gold mb-4"
-            >
-              {t("signature.label")}
-            </span>
-            <h2
-              data-anim="words"
-              style={delay(100)}
-              className="font-serif text-white text-5xl md:text-6xl lg:text-7xl mb-5"
-            >
-              <SplitWords text={t("signature.titleLine1")} />
-              <br />
-              <span className="italic text-brand-gold">
-                <SplitWords
-                  text={t("signature.titleLine2")}
-                  start={countWords(t("signature.titleLine1"))}
-                />
-              </span>
-            </h2>
-            <p
-              data-anim="up"
-              style={delay(300)}
-              className="text-white/85 text-lg max-w-md mb-8"
-            >
-              {t("signature.description")}
-            </p>
-            <div data-anim="up" style={delay(400)}>
-              <Link href="/menu" className="btn-white">
-                {t("signature.cta")} <ChevronRight size={16} />
-              </Link>
-            </div>
-          </div>
-          <div
-            data-anim="zoom"
-            style={delay(150)}
-            className="relative min-h-[18rem] lg:min-h-[30rem] lg:my-10 lg:mr-4"
-          >
-            <div className="hm-steam hidden lg:block" aria-hidden>
-              <i />
-              <i />
-              <i />
-            </div>
-            <div className="hm-parallax absolute inset-0 overflow-hidden lg:rounded-[2.5rem] lg:shadow-[0_30px_60px_-25px_rgba(38,10,30,0.8)] lg:rotate-1">
-              <AppImage
-                src={IMGS.signature}
-                alt={t("signature.imageAlt")}
-                fill
-                sizes="(max-width: 1024px) 100vw, 640px"
-                quality={90}
-                className="object-cover object-center"
-              />
-            </div>
-          </div>
-        </div>
-      </section>
+      <BanhMiScene />
 
       {/* ── SOMETHING FOR EVERYONE ────────────────── */}
       <section className="py-20 lg:py-28 bg-brand-cream">
@@ -451,6 +405,9 @@ export default async function Home() {
                         wrapperClassName="w-full h-full"
                         className="group-hover:scale-105 transition-transform duration-700"
                       />
+                      {CATEGORY_HEAT[i] ? (
+                        <HeatLayer kind={CATEGORY_HEAT[i]} />
+                      ) : null}
                       <span
                         className={`absolute left-4 top-4 z-[2] flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold shadow-md ${accent.chip}`}
                       >
@@ -488,6 +445,7 @@ export default async function Home() {
       {/* ── WHOLESALE ─────────────────────────────── */}
       <section className="relative overflow-hidden bg-brand-teal-deep py-20 lg:py-28 text-white">
         <div className="tile-pattern text-brand-lime" />
+        <DeliveryRoad />
         <div className="relative max-w-[1280px] mx-auto px-4 grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
           <div className="hm-parallax-soft relative">
             <div
@@ -535,9 +493,11 @@ export default async function Home() {
             </p>
             <div data-anim="up" style={delay(350)}>
               <HomeWholesaleCategoryPills />
-              <Link href="/wholesale/landing-shop" className="btn-amber">
-                {t("wholesale.cta")} <ChevronRight size={16} />
-              </Link>
+              <span data-road-end>
+                <Link href="/wholesale/landing-shop" className="btn-amber">
+                  {t("wholesale.cta")} <ChevronRight size={16} />
+                </Link>
+              </span>
             </div>
           </div>
         </div>
@@ -618,6 +578,7 @@ export default async function Home() {
             className="hm-float-slow pointer-events-none absolute -left-24 -bottom-28 h-72 w-72 rounded-full bg-brand-gold/25 blur-3xl"
             style={delay(400)}
           />
+          <FloatingLanterns />
           <div className="relative">
             <h2
               data-anim="words"

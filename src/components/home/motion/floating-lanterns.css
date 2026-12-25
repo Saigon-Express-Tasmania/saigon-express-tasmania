@@ -1,0 +1,54 @@
+/* Become a Partner: lanterns rising behind the text (FloatingLanterns.tsx). */
+
+.hm-rising {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  /* The card's height, for the climb */
+  container-type: size;
+}
+.hm-rising .hm-lantern {
+  --lantern-scale: 1;
+  --strength: 0.9;
+  top: 100%;
+  left: var(--x);
+  opacity: 0;
+  animation: hm-rise var(--rise) linear var(--from) infinite;
+  animation-play-state: paused;
+}
+[data-motion="on"] .hm-rising .hm-lantern {
+  animation-play-state: running;
+}
+/* On phones the text is as wide as the card, so they all pass behind it. */
+@media (max-width: 767px) {
+  .hm-rising .hm-lantern {
+    --lantern-scale: 0.62;
+    --strength: 0.5;
+  }
+}
+.hm-rising .hm-lantern-faint {
+  --strength: 0.35;
+}
+
+@keyframes hm-rise {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  12% {
+    opacity: var(--strength);
+  }
+  30% {
+    transform: translate(0.9rem, calc((100cqh + 11rem) * -0.3));
+  }
+  65% {
+    transform: translate(-0.9rem, calc((100cqh + 11rem) * -0.65));
+  }
+  80% {
+    opacity: var(--strength);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(0.4rem, calc((100cqh + 11rem) * -1));
+  }
+}

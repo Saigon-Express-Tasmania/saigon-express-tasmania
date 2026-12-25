@@ -1,0 +1,22 @@
+/* The reviews strip (ReviewsSection.tsx). */
+
+/* A plain scrolling row, unless review-strip.ts keeps it moving. */
+.hm-reviews {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(200, 16, 46, 0.45) transparent;
+}
+[data-motion="on"] .hm-reviews {
+  scrollbar-width: none;
+}
+[data-motion="on"] .hm-reviews::-webkit-scrollbar {
+  display: none;
+}
+.hm-reviews[data-looping] {
+  overflow: hidden;
+  cursor: grab;
+  touch-action: pan-y;
+}
+.hm-reviews[data-dragging] {
+  cursor: grabbing;
+}

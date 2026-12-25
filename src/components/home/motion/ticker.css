@@ -1,0 +1,103 @@
+/* Two ribbons fanning out over the edge between the hero and catering. */
+
+/* No height of its own: the ribbons cover the seam, whatever is behind them. */
+.hm-ticker {
+  position: relative;
+  z-index: 5;
+  height: 0;
+}
+.hm-ticker-ribbon {
+  position: absolute;
+  left: -5vw;
+  width: 110vw;
+  top: 0;
+  overflow: hidden;
+  padding-block: 0.8rem;
+  translate: 0 calc(-50% + var(--ribbon-y));
+  box-shadow: 0 14px 30px -14px rgba(29, 20, 18, 0.55);
+}
+.hm-ticker-front {
+  background: #f5a623;
+  color: #1d1412;
+  --ribbon-y: -1.3rem;
+  rotate: -1.4deg;
+}
+.hm-ticker-back {
+  background: #8f0a20;
+  color: #ffc94d;
+  --ribbon-y: 1.3rem;
+  rotate: 1deg;
+}
+/* The wider the screen, the flatter: otherwise the two would cross. */
+@media (min-width: 1920px) {
+  .hm-ticker-front {
+    rotate: -0.9deg;
+  }
+  .hm-ticker-back {
+    rotate: 0.6deg;
+  }
+}
+.hm-ticker-track {
+  display: flex;
+}
+/* Every set moves by its own width, so the next one takes its place unseen.
+   One of them is always on its way out: the others must fill the ribbon. */
+.hm-ticker-set {
+  display: flex;
+  flex: none;
+  justify-content: space-around;
+  min-width: 100%;
+}
+.hm-ticker-set:nth-child(3) {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .hm-ticker-set {
+    min-width: 50%;
+  }
+  .hm-ticker-set:nth-child(3) {
+    display: flex;
+  }
+}
+/* Another font means other widths: the whole ribbon would jump (font-wait.ts). */
+[data-fonts="loading"] .hm-ticker-track {
+  visibility: hidden;
+}
+[data-motion="on"] .hm-ticker-set {
+  animation: hm-ticker 38s linear infinite;
+}
+.hm-ticker-back .hm-ticker-set {
+  animation-direction: reverse;
+  animation-duration: 46s;
+}
+.hm-ticker-ribbon:hover .hm-ticker-set {
+  animation-play-state: paused;
+}
+.hm-ticker-item {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-inline: 1rem;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  transform: skewX(calc(var(--lean, 0deg) * -1));
+}
+.hm-star {
+  display: inline-block;
+  color: #c8102e;
+}
+.hm-ticker-back .hm-star {
+  color: #fff9f0;
+}
+[data-motion="on"] .hm-star {
+  animation: hm-spin 6s linear infinite;
+}
+
+@keyframes hm-ticker {
+  to {
+    transform: translateX(-100%);
+  }
+}

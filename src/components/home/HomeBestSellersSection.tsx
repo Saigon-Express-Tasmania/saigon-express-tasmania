@@ -15,13 +15,26 @@ const FALLBACK_IMAGES = [
   "/manus-storage/saigo_express__Vietnamese_Roasted_pork_baguette_Native_81be063f.jpg",
 ] as const;
 
-/** Category chip colours, cycled across the cards. */
+/** Category chip colours, cycled across the plates. */
 const CHIP_STYLES = [
   "bg-brand-red text-white",
   "bg-brand-amber text-brand-dark",
   "bg-brand-green text-white",
   "bg-brand-teal text-white",
 ] as const;
+
+/**
+ * Where a plate sits on the table: its column's distance from the middle, on a
+ * circle of 0.86 times the content width (`--orbit` in lazy-susan.css).
+ */
+function platePlace(index: number, count: number): CSSProperties {
+  const sin = ((index - (count - 1) / 2) * 0.25) / 0.86;
+  return {
+    "--i": index,
+    "--sin": sin.toFixed(4),
+    "--cos": Math.sqrt(1 - sin * sin).toFixed(4),
+  } as CSSProperties;
+}
 
 export default async function HomeBestSellersSection() {
   const [t, menuItems] = await Promise.all([
@@ -36,9 +49,9 @@ export default async function HomeBestSellersSection() {
   }
 
   return (
-    <section className="py-20 lg:py-24 bg-white">
+    <section className="pt-20 lg:pt-24 bg-white">
       <div className="max-w-[1280px] mx-auto px-4">
-        <div className="flex flex-wrap items-end justify-between gap-4 mb-10">
+        <div className="flex flex-wrap items-end justify-between gap-4 mb-6 lg:mb-2">
           <div>
             <span data-anim="up" className="section-label">
               {t("bestSellers.label")}
@@ -57,59 +70,57 @@ export default async function HomeBestSellersSection() {
             </Link>
           </div>
         </div>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-6">
+      </div>
+
+      <div data-anim="susan" data-anim-late className="hm-susan">
+        <div className="hm-susan-table" aria-hidden>
+          <div className="hm-susan-ring" />
+        </div>
+        <ul
+          className="hm-susan-dishes"
+          style={{ "--dishes": bestSellers.length } as CSSProperties}
+        >
           {bestSellers.map((item, i) => (
-            <div
-              key={item.id}
-              data-anim="up"
-              style={{ "--d": i * 110 } as CSSProperties}
-              className="flex"
-            >
-              {/* Each card opens its own dish page, so the homepage links
+            <li key={item.id} style={platePlace(i, bestSellers.length)}>
+              {/* Each plate opens its own dish page, so the homepage links
                   straight to the dishes people search for by name. */}
-              <Link
-                href={menuItemDetailPath(item)}
-                data-tilt
-                className="group flex w-full flex-col overflow-hidden rounded-3xl border border-brand-dark/8 bg-brand-cream hover:shadow-[0_26px_50px_-20px_rgba(74,22,56,0.32)]"
-              >
-                <div className="relative aspect-square overflow-hidden bg-brand-sand">
-                  <LazyImage
-                    src={
-                      item.imageUrl ??
-                      FALLBACK_IMAGES[i % FALLBACK_IMAGES.length]
-                    }
-                    alt={item.name}
-                    wrapperClassName="w-full h-full"
-                    className="group-hover:scale-105 transition-transform duration-700"
-                  />
+              <Link href={menuItemDetailPath(item)} className="group hm-dish">
+                <div className="hm-plate">
+                  <div className="hm-plate-china">
+                    <div className="hm-plate-food">
+                      <LazyImage
+                        src={
+                          item.imageUrl ??
+                          FALLBACK_IMAGES[i % FALLBACK_IMAGES.length]
+                        }
+                        alt={item.name}
+                        sizes="(max-width: 1023px) 60vw, 260px"
+                      />
+                    </div>
+                  </div>
                   {item.category ? (
                     <span
-                      className={`absolute left-3 top-3 z-[2] rounded-full px-3 py-1 text-[0.68rem] font-bold uppercase tracking-[0.1em] shadow-md ${CHIP_STYLES[i % CHIP_STYLES.length]}`}
+                      className={`hm-plate-chip rounded-full px-3 py-1 text-[0.68rem] font-bold uppercase tracking-[0.1em] shadow-md ${CHIP_STYLES[i % CHIP_STYLES.length]}`}
                     >
                       {item.category}
                     </span>
                   ) : null}
                 </div>
-                <div className="flex flex-1 flex-col p-5">
-                  <h3 className="font-serif text-xl text-brand-dark leading-tight mb-2">
+                <div className="hm-dish-text mt-6 flex flex-col items-center">
+                  <h3 className="font-serif text-xl leading-tight mb-2">
                     {item.name}
                   </h3>
-                  <p className="text-sm text-brand-dark/60 line-clamp-2 mb-4">
+                  <p className="text-sm text-white/75 line-clamp-2 mb-4">
                     {item.description}
                   </p>
-                  <div className="mt-auto flex items-center justify-end">
-                    {/* <span className="font-bold text-brand-dark">
-                    ${Number(item.price).toFixed(2)}
-                  </span> */}
-                    <span className="inline-flex items-center rounded-full bg-brand-red/10 px-4 py-2 text-xs font-bold text-brand-red transition-colors group-hover:bg-brand-red group-hover:text-white">
-                      {t("bestSellers.order")}
-                    </span>
-                  </div>
+                  <span className="inline-flex items-center rounded-full bg-white/12 px-4 py-2 text-xs font-bold text-brand-gold transition-colors group-hover:bg-brand-gold group-hover:text-brand-dark">
+                    {t("bestSellers.order")}
+                  </span>
                 </div>
               </Link>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       </div>
     </section>
   );

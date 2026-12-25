@@ -1,12 +1,8 @@
 "use client";
 
-import {
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type CSSProperties,
-} from "react";
+import { startReviewStrip } from "@/components/home/motion/review-strip";
+import { useMotionState } from "@/components/home/motion/useMotionState";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { FeaturedReview } from "@/types";
 import { useTranslations } from "next-intl";
 
@@ -66,13 +62,24 @@ function GoogleIcon({
 }
 
 // ─── Star Rating ──────────────────────────────────────────────────────────────
-function StarRating({ rating, max = 5 }: { rating: number; max?: number }) {
+const MAX_STARS = 5;
+
+function StarRating({
+  rating,
+  max = MAX_STARS,
+  isDecorative = false,
+}: {
+  rating: number;
+  max?: number;
+  isDecorative?: boolean;
+}) {
   return (
     <svg
       viewBox={`0 0 ${max * 18 - 2} 16`}
       className="h-4 w-auto"
-      role="img"
-      aria-label={`${rating} out of ${max} stars`}
+      {...(isDecorative
+        ? { "aria-hidden": true }
+        : { role: "img", "aria-label": `${rating} out of ${max} stars` })}
     >
       {Array.from({ length: max }).map((_, i) => (
         <use
@@ -88,6 +95,64 @@ function StarRating({ rating, max = 5 }: { rating: number; max?: number }) {
         />
       ))}
     </svg>
+  );
+}
+
+// ─── Average rating ───────────────────────────────────────────────────────────
+const COUNT_DELAY_MS = 450;
+const COUNT_MS = 1400;
+
+/** The average, with the stars filling up as the number climbs to it. */
+function AverageRating({ average }: { average: number }) {
+  const isMoving = useMotionState() === "on";
+  const ref = useRef<HTMLSpanElement>(null);
+  const [counted, setCounted] = useState(average);
+  const shown = isMoving ? counted : average;
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !isMoving) return;
+    let frame = 0;
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      const start = performance.now() + COUNT_DELAY_MS;
+      const step = (now: number) => {
+        const t = Math.min(1, Math.max(0, (now - start) / COUNT_MS));
+        setCounted(average * (1 - (1 - t) ** 3));
+        if (t < 1) frame = requestAnimationFrame(step);
+      };
+      frame = requestAnimationFrame(step);
+    });
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [isMoving, average]);
+
+  return (
+    <span
+      ref={ref}
+      role="img"
+      aria-label={`${average.toFixed(1)} out of ${MAX_STARS} stars`}
+      className="inline-flex items-center gap-3"
+    >
+      <span className="relative">
+        <StarRating rating={0} isDecorative />
+        <span
+          className="absolute inset-0"
+          style={{
+            clipPath: `inset(0 ${(100 - (shown / MAX_STARS) * 100).toFixed(2)}% 0 0)`,
+          }}
+        >
+          <StarRating rating={MAX_STARS} isDecorative />
+        </span>
+      </span>
+      <span className="text-brand-dark font-bold text-lg tabular-nums">
+        {shown.toFixed(1)}
+      </span>
+    </span>
   );
 }
 
@@ -130,6 +195,8 @@ function ReviewerAvatar({
         height={40}
         loading="lazy"
         decoding="async"
+        // The strip is dragged by hand: don't pick up the picture instead.
+        draggable={false}
         className="w-10 h-10 rounded-full object-cover flex-shrink-0 bg-brand-sand"
         onError={() => setImageFailed(true)}
       />
@@ -197,32 +264,20 @@ type ReviewsSectionProps = {
   reviews: FeaturedReview[];
 };
 
-const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
-
-function subscribeToReducedMotion(onChange: () => void) {
-  const query = window.matchMedia(REDUCED_MOTION_QUERY);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-
 export default function ReviewsSection({ reviews }: ReviewsSectionProps) {
   const t = useTranslations("ReviewCard");
 
   const sectionRef = useRef<HTMLElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
-  const pausedRef = useRef(false);
-  // The OS "reduce motion" setting leaves the track static.
-  const motionAllowed = useSyncExternalStore(
-    subscribeToReducedMotion,
-    () => !window.matchMedia(REDUCED_MOTION_QUERY).matches,
-    () => true,
-  );
+  // Paused, the strip is a plain row to scroll by hand.
+  const isMoving = useMotionState() === "on";
   // The server sends each review once. The second copy that makes the strip
   // loop is added in the browser, and only once the strip is about to scroll
   // into view: it sits at the bottom of the page, and building it while the
   // page loads kept the browser busy for nothing.
   const [isNearViewport, setIsNearViewport] = useState(false);
-  const isLooping = motionAllowed && isNearViewport && reviews.length > 0;
+  const isLooping = isMoving && isNearViewport && reviews.length > 0;
 
   useEffect(() => {
     const section = sectionRef.current;
@@ -239,65 +294,14 @@ export default function ReviewsSection({ reviews }: ReviewsSectionProps) {
   }, [isNearViewport]);
 
   useEffect(() => {
-    const track = trackRef.current;
-    if (!track || !isLooping) return;
-
-    const SPEED = 0.4; // px per frame
-    let position = 0;
-    let frame = 0;
-
-    // Read the width once, not on every frame.
-    let halfWidth = track.scrollWidth / 2;
-
-    // Only animate while the carousel is on screen, so the loop does not
-    // run every frame for the whole time the page is open.
-    let isVisible = false;
-
-    const animate = () => {
-      if (!isVisible) return;
-      if (!pausedRef.current) {
-        position += SPEED;
-        if (position >= halfWidth) {
-          position = 0;
-        }
-        track.style.transform = `translateX(-${position}px)`;
-      }
-      frame = requestAnimationFrame(animate);
-    };
-
-    const visibilityObserver = new IntersectionObserver(([entry]) => {
-      const nowVisible = entry.isIntersecting;
-      if (nowVisible && !isVisible) {
-        isVisible = true;
-        frame = requestAnimationFrame(animate);
-      }
-      isVisible = nowVisible;
-    });
-    visibilityObserver.observe(track);
-
-    const handleResize = () => {
-      halfWidth = track.scrollWidth / 2;
-    };
-    window.addEventListener("resize", handleResize);
-
-    return () => {
-      visibilityObserver.disconnect();
-      cancelAnimationFrame(frame);
-      window.removeEventListener("resize", handleResize);
-    };
+    if (!isLooping || !viewportRef.current || !trackRef.current) return;
+    return startReviewStrip(viewportRef.current, trackRef.current);
   }, [isLooping, reviews.length]);
 
-  const setPaused = (paused: boolean) => {
-    pausedRef.current = paused;
-  };
-
-  const avgRating =
+  const average =
     reviews.length > 0
-      ? (
-          reviews.reduce((sum, review) => sum + review.rating, 0) /
-          reviews.length
-        ).toFixed(1)
-      : "5.0";
+      ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length
+      : MAX_STARS;
 
   const renderCards = (copy: "first" | "repeat") =>
     reviews.map((review) => (
@@ -338,8 +342,7 @@ export default function ReviewsSection({ reviews }: ReviewsSectionProps) {
           style={{ "--d": 300 } as CSSProperties}
           className="inline-flex items-center justify-center gap-3 mt-4 rounded-full bg-white px-5 py-2.5 shadow-sm border border-brand-dark/8"
         >
-          <StarRating rating={5} />
-          <span className="text-brand-dark font-bold text-lg">{avgRating}</span>
+          <AverageRating average={average} />
           <span className="text-brand-dark/70 text-sm">
             · {reviews.length} verified reviews
           </span>
@@ -348,19 +351,17 @@ export default function ReviewsSection({ reviews }: ReviewsSectionProps) {
 
       {/* Scrolling carousel */}
       {reviews.length > 0 ? (
-        <div
-          className="relative"
-          onMouseEnter={() => setPaused(true)}
-          onMouseLeave={() => setPaused(false)}
-          onTouchStart={() => setPaused(true)}
-          onTouchEnd={() => setPaused(false)}
-        >
+        <div className="relative">
           {/* Left fade */}
-          <div className="absolute left-0 top-0 bottom-0 w-24 bg-gradient-to-r from-brand-blush to-transparent z-10 pointer-events-none" />
+          <div className="absolute left-0 top-0 bottom-0 w-6 sm:w-24 bg-gradient-to-r from-brand-blush to-transparent z-10 pointer-events-none" />
           {/* Right fade */}
-          <div className="absolute right-0 top-0 bottom-0 w-24 bg-gradient-to-l from-brand-blush to-transparent z-10 pointer-events-none" />
+          <div className="absolute right-0 top-0 bottom-0 w-6 sm:w-24 bg-gradient-to-l from-brand-blush to-transparent z-10 pointer-events-none" />
 
-          <div className="overflow-hidden">
+          <div
+            ref={viewportRef}
+            data-looping={isLooping || undefined}
+            className="hm-reviews"
+          >
             <div
               ref={trackRef}
               className="flex will-change-transform"

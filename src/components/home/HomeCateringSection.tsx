@@ -86,13 +86,15 @@ export default async function HomeCateringSection() {
         </div>
 
         {cells.length > 0 ? (
-          <div className="mt-14 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-4 sm:gap-5">
-            {cells.map((cell, i) => (
+          <div
+            data-deal
+            className="mt-14 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-4 sm:gap-5"
+          >
+            {cells.map((cell) => (
               <Link
                 key={`catering-group-${cell.groupId}`}
                 href={cell.href}
-                data-anim="pop"
-                style={{ "--d": 120 + i * 90 } as CSSProperties}
+                data-anim="deal"
                 className="group flex flex-col items-center text-center"
               >
                 <div className="relative w-full aspect-square rounded-3xl bg-white p-1.5 shadow-[0_18px_30px_-18px_rgba(0,0,0,0.7)] ring-1 ring-white/20 transition-all duration-300 group-hover:-translate-y-1.5 group-hover:-rotate-3 group-hover:ring-4 group-hover:ring-brand-amber">
@@ -106,7 +108,7 @@ export default async function HomeCateringSection() {
                     />
                   </div>
                 </div>
-                <span className="mt-3.5 text-xs font-bold uppercase tracking-[0.08em] leading-tight text-white/90 group-hover:text-brand-gold transition-colors">
+                <span className="hm-deal-name mt-3.5 text-xs font-bold uppercase tracking-[0.08em] leading-tight text-white/90 group-hover:text-brand-gold transition-colors">
                   {cell.name}
                 </span>
               </Link>

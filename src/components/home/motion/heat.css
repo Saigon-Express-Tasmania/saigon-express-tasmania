@@ -1,0 +1,96 @@
+/* Heat over the food photos (HeatLayer.tsx). Nothing shows while paused. */
+
+.hm-heat {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: none;
+  overflow: hidden;
+  pointer-events: none;
+}
+[data-motion="on"] .hm-heat {
+  display: block;
+}
+.hm-heat canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.hm-heat canvas[data-heat="steam"] {
+  mix-blend-mode: screen;
+}
+
+/* The wok: the fire lights up the kitchen, unevenly. */
+.hm-heat-embers::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    45% 60% at 45% 58%,
+    rgba(255, 150, 40, 0.75),
+    rgba(255, 90, 20, 0) 100%
+  );
+  mix-blend-mode: overlay;
+  animation: hm-flicker 2.3s linear infinite;
+}
+
+/* The duck: light runs over the glaze now and then. The blending sits on the
+   masked box: inside it, there would be no photo to blend with. */
+.hm-heat-shine {
+  mix-blend-mode: color-dodge;
+  mask: radial-gradient(
+    26% 26% at 67% 59%,
+    #000 55%,
+    transparent 100%
+  );
+}
+.hm-heat-shine::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    112deg,
+    rgba(214, 160, 96, 0) 40%,
+    rgba(214, 160, 96, 0.62) 50%,
+    rgba(214, 160, 96, 0) 60%
+  );
+  animation: hm-glaze 4.8s cubic-bezier(0.45, 0, 0.4, 1) infinite;
+}
+
+@keyframes hm-flicker {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  9% {
+    opacity: 0.95;
+  }
+  17% {
+    opacity: 0.6;
+  }
+  31% {
+    opacity: 0.85;
+  }
+  43% {
+    opacity: 0.45;
+  }
+  58% {
+    opacity: 1;
+  }
+  66% {
+    opacity: 0.65;
+  }
+  84% {
+    opacity: 0.9;
+  }
+}
+@keyframes hm-glaze {
+  0% {
+    transform: translateX(-35%);
+  }
+  55%,
+  100% {
+    transform: translateX(62%);
+  }
+}

@@ -241,7 +241,9 @@
       "description": "Ngôi nhà của Hobart dành cho bánh mì, phở, bún và ẩm thực đường phố Việt Nam tươi ngon — được chế biến từ đầu tại {storeCount} chi nhánh khắp Tasmania.",
       "orderOnline": "Đặt Hàng Online",
       "catering": "🍱 Tiệc & Sự Kiện",
-      "findUs": "Tìm Cửa Hàng"
+      "findUs": "Tìm Cửa Hàng",
+      "playMotion": "Bật hiệu ứng",
+      "pauseMotion": "Tạm dừng hiệu ứng"
     },
     "marquee": {
       "items": [
@@ -306,7 +308,15 @@
       "titleLine2": "Biểu Tượng.",
       "description": "Đây mới là hương vị bánh mì đích thực.",
       "imageAlt": "Bánh mì thịt heo quay giòn",
-      "cta": "Xem Thực Đơn"
+      "cta": "Xem Thực Đơn",
+      "inside": "Bên trong có gì",
+      "ingredients": {
+        "pork": "Heo quay giòn",
+        "carrot": "Cà rốt ngâm chua",
+        "coriander": "Ngò tươi",
+        "chilli": "Ớt tươi",
+        "cucumber": "Dưa leo"
+      }
     },
     "categories": {
       "label": "HƠN CẢ BÁNH MÌ",

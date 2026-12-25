@@ -1,0 +1,347 @@
+/**
+ * The signature bánh mì (BanhMiScene.tsx), in two layouts:
+ * - flow: the photo with its labels above and below, one after another;
+ * - held: large screens only, with motion on, in browsers with CSS scroll
+ *   timelines. The section stays put for a screen and a half of scrolling.
+ */
+
+.hm-bm {
+  position: relative;
+}
+.hm-bm-stage {
+  position: relative;
+  overflow: clip;
+}
+.hm-bm-copy {
+  position: relative;
+  z-index: 2;
+}
+.hm-bm-figure {
+  position: relative;
+  z-index: 1;
+}
+.hm-bm-box {
+  position: relative;
+  width: 100%;
+  max-width: 36rem;
+  /* Room for the title above the box */
+  margin: 2.5rem auto 0;
+  aspect-ratio: 390 / 400;
+}
+.hm-bm-photo {
+  position: absolute;
+  inset: 19% 0;
+  overflow: hidden;
+}
+@media (min-width: 640px) {
+  .hm-bm-photo {
+    border-radius: 2rem;
+    box-shadow: 0 30px 60px -25px rgba(38, 10, 30, 0.8);
+  }
+}
+
+/* Outlined words drifting behind the section */
+.hm-ghost {
+  position: absolute;
+  left: 0;
+  bottom: -0.18em;
+  white-space: nowrap;
+  font-family: var(--font-serif), serif;
+  font-style: italic;
+  font-size: clamp(6rem, 17vw, 15rem);
+  line-height: 1;
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.16);
+  pointer-events: none;
+  user-select: none;
+}
+
+/* ── Ingredient names ──────────────────────────────────────────────────── */
+.hm-bm-title {
+  position: absolute;
+  inset: auto 0 calc(100% + 0.5rem);
+  text-align: center;
+  font-family: var(--font-serif), serif;
+  font-style: italic;
+  font-size: 1.5rem;
+  line-height: 1.2;
+  color: #ffc94d;
+}
+.hm-bm-callouts,
+.hm-bm-callouts li,
+.hm-bm-line {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.hm-bm-line {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.hm-bm-line path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+}
+/* A dark edge, so the white line also shows on pale bread. */
+.hm-bm-line .hm-bm-line-edge {
+  stroke: rgba(38, 10, 30, 0.35);
+  stroke-width: 5;
+}
+.hm-bm-dot {
+  fill: var(--dot);
+  stroke: #fff;
+  stroke-width: 2.5;
+}
+.hm-bm-ring {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.5;
+  opacity: 0;
+}
+.hm-bm-dot,
+.hm-bm-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.hm-bm-label {
+  position: absolute;
+  left: var(--flow-x);
+  top: var(--flow-y);
+  translate: var(--flow-shift, -50%) -50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.85rem 0.45rem 0.7rem;
+  border-radius: 999px;
+  background: #fff;
+  color: #1d1412;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: 0 10px 24px -8px rgba(38, 10, 30, 0.7);
+}
+.hm-bm-label::before {
+  content: "";
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 999px;
+  background: var(--dot);
+}
+.hm-bm-line-wide,
+.hm-bm-cta {
+  display: none;
+}
+
+/* Each name: a dot lands on the food, a line runs out, the label pops. */
+[data-motion="on"] .hm-bm-dot {
+  transition:
+    transform 0.5s var(--hm-spring),
+    opacity 0.15s linear;
+}
+[data-motion="on"] .hm-bm-line path {
+  transition: stroke-dashoffset 0.45s cubic-bezier(0.5, 0, 0.3, 1) 0.12s;
+}
+[data-motion="on"] .hm-bm-label {
+  transition:
+    transform 0.6s var(--hm-spring) 0.42s,
+    opacity 0.2s linear 0.42s;
+}
+[data-motion="on"] .hm-bm-callouts [data-on] .hm-bm-ring {
+  animation: hm-bm-ring 2.4s ease-out 0.6s infinite;
+}
+.hm-ready .hm-bm-callouts li:not([data-on]) .hm-bm-dot {
+  opacity: 0;
+  transform: scale(0);
+}
+.hm-ready .hm-bm-callouts li:not([data-on]) path {
+  stroke-dashoffset: 1;
+  /* The round end would still show as a speck. */
+  opacity: 0;
+}
+.hm-ready .hm-bm-callouts li:not([data-on]) .hm-bm-label {
+  opacity: 0;
+  transform: scale(0.5);
+}
+/* Scrolling back up folds them away without the long pauses. */
+.hm-ready .hm-bm-callouts li:not([data-on]) :is(.hm-bm-dot, .hm-bm-label, path) {
+  transition-delay: 0s;
+  transition-duration: 0.2s;
+}
+
+@supports (animation-timeline: view()) {
+  [data-motion="on"] .hm-ghost {
+    animation: hm-ghost linear both;
+    animation-timeline: view();
+    animation-range: entry 0% exit 100%;
+  }
+
+  @media (min-width: 1024px) and (min-height: 560px) {
+    [data-motion="on"] .hm-bm {
+      height: 250vh;
+      view-timeline: --hm-bm block;
+      /* The site header covers the top 4rem of the window. */
+      view-timeline-inset: 4rem 0;
+    }
+    [data-motion="on"] .hm-bm-stage {
+      position: sticky;
+      top: 4rem;
+      height: calc(100vh - 4rem);
+      display: flex;
+      align-items: center;
+    }
+    [data-motion="on"] .hm-bm .hm-ghost {
+      animation-timeline: --hm-bm;
+      animation-range: entry 0% exit 100%;
+    }
+
+    /* The copy makes way for the photo, unless its button has the focus. */
+    [data-motion="on"] .hm-bm-copy {
+      animation: hm-bm-copy linear both;
+      animation-timeline: --hm-bm;
+      animation-range: contain 6% contain 22%;
+    }
+    [data-motion="on"] .hm-bm-copy:focus-within {
+      animation: none;
+    }
+    [data-motion="on"] .hm-bm[data-open] .hm-bm-copy:not(:focus-within) {
+      pointer-events: none;
+    }
+
+    [data-motion="on"] .hm-bm-figure {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 0;
+    }
+    [data-motion="on"] .hm-bm-box {
+      width: min(100vw - 4rem, (100vh - 7rem) * 16 / 9, 1500px);
+      max-width: none;
+      margin: 0;
+      aspect-ratio: 16 / 9;
+      animation: hm-bm-grow cubic-bezier(0.4, 0, 0.4, 1) both;
+      animation-timeline: --hm-bm;
+      animation-range: contain 0% contain 34%;
+    }
+    [data-motion="on"] .hm-bm-photo {
+      inset: 0;
+      border-radius: 2.5rem;
+    }
+    /* Shade towards the edges, so the labels stand out. */
+    [data-motion="on"] .hm-bm-photo::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(
+        75% 85% at 58% 52%,
+        rgba(38, 10, 30, 0) 45%,
+        rgba(38, 10, 30, 0.6) 100%
+      );
+      animation: hm-fade linear both;
+      animation-timeline: --hm-bm;
+      animation-range: contain 18% contain 34%;
+    }
+
+    [data-motion="on"] .hm-bm-line-flow {
+      display: none;
+    }
+    [data-motion="on"] .hm-bm-line-wide {
+      display: block;
+    }
+    [data-motion="on"] .hm-bm-line-wide path {
+      stroke-width: 3;
+    }
+    [data-motion="on"] .hm-bm-line-wide .hm-bm-line-edge {
+      stroke-width: 7;
+    }
+    [data-motion="on"] .hm-bm-line-wide .hm-bm-dot {
+      stroke-width: 4;
+    }
+    [data-motion="on"] .hm-bm-label {
+      left: var(--wide-x);
+      top: var(--wide-y);
+      translate: -50% -50%;
+      padding: 0.7rem 1.35rem 0.7rem 1.1rem;
+      gap: 0.6rem;
+      font-size: 1.0625rem;
+    }
+    [data-motion="on"] .hm-bm-label::before {
+      width: 0.75rem;
+      height: 0.75rem;
+    }
+    [data-motion="on"] .hm-bm-title {
+      inset: 6.5% auto auto 4.5%;
+      font-size: clamp(2.25rem, 4vw, 3.75rem);
+      text-shadow: 0 2px 18px rgba(38, 10, 30, 0.7);
+      transition:
+        opacity 0.4s ease,
+        transform 0.7s var(--hm-out);
+    }
+    [data-motion="on"] .hm-bm-cta {
+      display: block;
+      position: absolute;
+      left: 50%;
+      bottom: 6%;
+      translate: -50% 0;
+      transition:
+        opacity 0.25s ease,
+        transform 0.6s var(--hm-spring);
+    }
+    .hm-ready .hm-bm-title:not([data-on]) {
+      opacity: 0;
+      transform: translateY(1.5rem);
+    }
+    .hm-ready .hm-bm-cta:not([data-on]) {
+      opacity: 0;
+      transform: translateY(1rem) scale(0.7);
+      pointer-events: none;
+    }
+  }
+}
+
+@keyframes hm-ghost {
+  from {
+    transform: translateX(6%);
+  }
+  to {
+    transform: translateX(-32%);
+  }
+}
+@keyframes hm-bm-copy {
+  to {
+    opacity: 0;
+    transform: translateX(-3rem);
+  }
+}
+@keyframes hm-bm-grow {
+  from {
+    transform: translateX(min(20vw, 20.5rem)) rotate(1.2deg) scale(0.53);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes hm-bm-ring {
+  0% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(3.4);
+  }
+}
+@keyframes hm-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

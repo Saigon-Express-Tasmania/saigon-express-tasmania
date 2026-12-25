@@ -265,7 +265,9 @@
       "description": "Hobart's home for fresh bánh mì, pho, bún bowls and Vietnamese street food — crafted from scratch at {storeCount} locations across Tasmania.",
       "orderOnline": "Order Online",
       "catering": "🍱 Catering",
-      "findUs": "Find Us"
+      "findUs": "Find Us",
+      "playMotion": "Play animations",
+      "pauseMotion": "Pause animations"
     },
     "marquee": {
       "items": [
@@ -330,7 +332,15 @@
       "titleLine2": "The Iconic.",
       "description": "This is what bánh mì is meant to taste like.",
       "imageAlt": "Crispy roast pork bánh mì",
-      "cta": "See Our Menu"
+      "cta": "See Our Menu",
+      "inside": "What's inside",
+      "ingredients": {
+        "pork": "Crispy roast pork",
+        "carrot": "Pickled carrot",
+        "coriander": "Fresh coriander",
+        "chilli": "Fresh chilli",
+        "cucumber": "Cucumber"
+      }
     },
     "categories": {
       "label": "MORE THAN BÁNH MÌ",
